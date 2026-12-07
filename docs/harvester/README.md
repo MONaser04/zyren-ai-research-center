@@ -4,7 +4,7 @@
 
 **A Portable, 100% Free Multi-Source, Rate-Limit-Safe, Dual-Direction (*Forward Watch + Backward Historical Drill*) Research Harvester with a Modality-Stratified SQLite WAL Queue & ŽYREN FRAME Mission Control UI**
 
-[![Status](https://img.shields.io/badge/Status-Production%20Live%20%7C%2023%2F23%20Tests-10B981?style=for-the-badge)]()
+[![Status](https://img.shields.io/badge/Status-Production%20Live%20%7C%2024%2F24%20Tests-10B981?style=for-the-badge)]()
 [![Sources](https://img.shields.io/badge/Free%20Sources-12%2B%20Multi--Modal%20APIs-6366F1?style=for-the-badge)]()
 [![Models](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20(High%20Reasoning)-76B900?style=for-the-badge)]()
 [![Rate Limit](https://img.shields.io/badge/Safety-30%20RPM%20%7C%20DomainPacer%20%7C%20YT%20Breaker-8B5CF6?style=for-the-badge)]()
@@ -35,8 +35,8 @@
 - **Continuous Stream + 24/7 Windows Schedule + Automatic ZRC Promotion (`--auto-promote`):**
   - Runs continuously in **Continuous Stream** mode (no artificial idle sleeps while digging/draining, relying on exact per-domain politeness delays) OR on fixed intervals (`5 / 15 / 60 min`) for `6h / 12h / 24h / Unlimited`, plus hourly background Windows Task Scheduler (`ZRC-Harvester-Hourly`), auto-promoting every committed slot cleanly via `main`'s `zrc` CLI with zero index pollution.
 - **ŽYREN FRAME Mission Control Web UI (`http://127.0.0.1:8787`):**
-  - Offline, zero-CDN `FastAPI` + single-worker `Uvicorn` + `SSE` Pub/Sub dashboard reading `SQLite WAL` strictly read-only (`?mode=ro` + `PRAGMA query_only=ON`) with per-session `CSRF` protection and Windows process-tree stop (`taskkill /T /F`).
-  - Styled faithfully to the official **ŽYREN FRAME** brand identity (`#070B14` Void, `#0B101E` spotlight `.frame-card`s, `#6366F1`/`#8B5CF6` Indigo/Violet, official 2D isometric `Ž` mark) across 4 clean tabs: **`Live Status`**, **`Research Feed`**, **`Topic & Schedule`**, and **`System`**.
+  - Offline, zero-CDN `FastAPI` + single-worker `Uvicorn` + `SSE` Pub/Sub dashboard reading `SQLite WAL` strictly read-only (`?mode=ro` + `PRAGMA query_only=ON`) with per-session `CSRF` protection, one-click portable Windows launch (`start-harvester.bat`), and Windows process-tree stop (`taskkill /T /F`).
+  - Styled faithfully to the official **ŽYREN FRAME** brand identity (`#070B14` Void, `#0B101E` spotlight `.frame-card`s, `#6366F1`/`#8B5CF6` Indigo/Violet, official 2D isometric `Ž` mark) across 4 clean tabs: **`Live Status`**, **`Research Feed`** (with live category counts, **`⏳ Pending Sync`** view, 7 sort modes, and `10–90`/page pagination), **`Topic & Schedule`**, and **`System`**.
 
 ---
 
@@ -85,7 +85,7 @@ uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest run --once
 # 4. Inspect or reset historical backward drill cursors
 uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest cursors --topic path-tracing-neural-rendering
 
-# 5. Run the automated test suite (23/23 passing)
+# 5. Run the automated test suite (24/24 passing)
 uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester pytest -v
 ```
 

@@ -14,6 +14,7 @@ build/
 .zrc/*.db
 .zrc/*.db-wal
 .zrc/*.db-shm
+.zrc/*.sqlite*
 .zrc/*.lock
 .zrc/keys/
 
