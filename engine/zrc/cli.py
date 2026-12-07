@@ -29,7 +29,14 @@ from zrc.reporting.renderer import render_verified_report
 from zrc.runner.evaluator import pin_verifier_sha, run_domain_evaluation
 from zrc.runner.predicates import PredicateSpec
 from zrc.runner.ratchet import run_ratchet_loop
+from zrc.storage.blobs import remove_from_sources_lock
 from zrc.storage.db import ZRCIndexDB
+from zrc.storage.hygiene import (
+    ContentHygieneError,
+    audit_vault_hygiene,
+    quarantine_artifact,
+    sanitize_vault,
+)
 
 app = typer.Typer(
     name="zrc",
@@ -95,6 +102,22 @@ def doctor(
             gpu_name = p.stdout.strip().splitlines()[0] if p.stdout.strip() else None
 
     ncu_bin = shutil.which("ncu")
+    hygiene = audit_vault_hygiene(paths, db)
+    hygiene_summary = {
+        "status": hygiene["status"],
+        "polluted_source_count": hygiene["polluted_source_count"],
+        "oversized_chunk_count": hygiene["oversized_chunk_count"],
+        "missing_blob_count": hygiene["missing_blob_count"],
+        "lockfile_orphan_count": hygiene["lockfile_orphan_count"],
+        "prompt_injection_flagged_count": len(hygiene["prompt_injection_flagged_sources"]),
+    }
+    if not (fts5_ok and iso_ok):
+        overall = "DEGRADED"
+    elif hygiene["status"] != "CLEAN":
+        overall = "POLLUTED"
+    else:
+        overall = "OK"
+
     report = {
         "zrc_version": __version__,
         "os": f"{platform.system()} {platform.release()}",
@@ -113,12 +136,58 @@ def doctor(
         "recommended_profile": "smoke" if (not gpu_name or "1650" in (gpu_name or "")) else "dev",
         "filesystem_warning": fs_warning,
         "index_stats": db.stats(),
+        "hygiene": hygiene_summary,
         "budget_max_usd": budget.runner.max_usd_per_run,
-        "status": "OK" if (fts5_ok and iso_ok) else "DEGRADED",
+        "status": overall,
     }
     _emit(report)
     if report["status"] != "OK":
         raise typer.Exit(code=1)
+
+
+@app.command()
+def sanitize(
+    fix: bool = typer.Option(False, "--fix", help="Quarantine and purge detected polluted sources and rebuild FTS5."),
+    prune_lock_orphans: bool = typer.Option(
+        False, "--prune-lock-orphans", help="Also prune lockfile entries missing from SQLite index (requires --fix)."
+    ),
+    root: Optional[Path] = typer.Option(None, "--root", help="Explicit ZRC workspace root."),
+) -> None:
+    """Audit or safely sanitize the ZRC vault against binary/UTF-8/FTS5 pollution (recoverable via .zrc/quarantine/)."""
+    paths, db = _ctx(root)
+    res = sanitize_vault(paths, db, apply=fix, remove_lock_orphans=prune_lock_orphans)
+    _emit(res)
+    audit = res.get("audit_after") if fix else res.get("audit")
+    if audit and audit.get("status") != "CLEAN":
+        raise typer.Exit(code=2)
+
+
+@app.command()
+def purge(
+    source_id: str = typer.Argument(..., help="Indexed source_id to quarantine and remove cleanly."),
+    reason: str = typer.Option("manual_purge", "--reason", help="Audit reason recorded in quarantine manifest."),
+    root: Optional[Path] = typer.Option(None, "--root", help="Explicit ZRC workspace root."),
+) -> None:
+    """Safely quarantine a source's blob and atomically purge it from SQLite FTS5 and vault/sources.lock.json."""
+    paths, db = _ctx(root)
+    src = db.get_source(source_id)
+    if not src:
+        _emit({"status": "NOT_FOUND", "source_id": source_id})
+        raise typer.Exit(code=1)
+    bp = (paths.root / src["blob_path"]).resolve() if src.get("blob_path") else None
+    q_dir = quarantine_artifact(paths, source_id=source_id, reason=reason, blob_path=bp, metadata=src)
+    deleted = db.delete_source(source_id)
+    removed_lock = remove_from_sources_lock(paths, source_id)
+    db.rebuild_fts()
+    _emit(
+        {
+            "status": "PURGED",
+            "source_id": source_id,
+            "deleted_from_db": deleted,
+            "removed_from_lock": removed_lock,
+            "quarantine_dir": str(q_dir.relative_to(paths.root)).replace("\\", "/"),
+        }
+    )
 
 
 @ingest_app.command("arxiv")
@@ -142,7 +211,11 @@ def ingest_pdf_cmd(
 ) -> None:
     """Ingest a PDF on CPU with TOC extraction and display-math zoom flags."""
     paths, db = _ctx(root)
-    _emit(ingest_pdf(paths, db, pdf_path=pdf_path, title=title, source_id=source_id))
+    try:
+        _emit(ingest_pdf(paths, db, pdf_path=pdf_path, title=title, source_id=source_id))
+    except ContentHygieneError as exc:
+        _emit({"status": "REJECTED_HYGIENE", "code": exc.code, "reason": exc.reason, "path": str(pdf_path)})
+        raise typer.Exit(code=2)
 
 
 @ingest_app.command("pptx")
@@ -189,9 +262,13 @@ def ingest_web_cmd(
     force: bool = typer.Option(False, "--force", help="Ingest even if duplicate content hash exists"),
     root: Optional[Path] = typer.Option(None, "--root"),
 ) -> None:
-    """Archive and index any web page/article/talk URL with smart content deduplication."""
+    """Archive and index any web page/article/talk URL with smart content deduplication & PDF auto-routing."""
     paths, db = _ctx(root)
-    _emit(ingest_web(paths, db, url=url, title=title, notes=notes, force=force))
+    try:
+        _emit(ingest_web(paths, db, url=url, title=title, notes=notes, force=force))
+    except ContentHygieneError as exc:
+        _emit({"status": "REJECTED_HYGIENE", "code": exc.code, "reason": exc.reason, "url": url})
+        raise typer.Exit(code=2)
 
 
 @ingest_app.command("auto")
@@ -202,7 +279,11 @@ def ingest_auto_cmd(
 ) -> None:
     """Auto-detect and ingest a single file or entire folder recursively with 3-tier smart deduplication."""
     paths, db = _ctx(root)
-    _emit(ingest_auto(paths, db, target_path=path, force=force))
+    try:
+        _emit(ingest_auto(paths, db, target_path=path, force=force))
+    except ContentHygieneError as exc:
+        _emit({"status": "REJECTED_HYGIENE", "code": exc.code, "reason": exc.reason, "path": str(path)})
+        raise typer.Exit(code=2)
 
 
 @app.command()

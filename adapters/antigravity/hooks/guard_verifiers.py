@@ -19,6 +19,7 @@ PROTECTED_SEGMENTS = (
     "/verifiers/",
     "/eval.py",
     "/vault/ledger/runs/",
+    "/vault/sources.lock.json",
     "/sealed_suite/",
     "/sealed/",
 )

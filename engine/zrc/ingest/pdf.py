@@ -9,8 +9,9 @@ from typing import Any, Optional
 import pymupdf as fitz  # PyMuPDF
 
 from zrc.config import ZRCPaths
-from zrc.storage.blobs import store_blob, update_sources_lock, utc_now_iso
+from zrc.storage.blobs import sha256_file, store_blob, update_sources_lock, utc_now_iso
 from zrc.storage.db import ZRCIndexDB
+from zrc.storage.hygiene import ContentHygieneError, validate_pdf_file
 
 
 MATH_HINT_RE = re.compile(
@@ -30,17 +31,36 @@ def ingest_pdf(
     pdf_path: Path,
     title: Optional[str] = None,
     source_id: Optional[str] = None,
+    origin_override: Optional[str] = None,
 ) -> dict[str, Any]:
     """
     Ingest a local PDF on CPU:
+    - Validates %PDF- magic bytes, minimum size, and PyMuPDF parseability BEFORE storing any blob
     - Content-addresses PDF into .zrc/blobs/pdfs/
     - Extracts per-page markdown/text and native PDF TOC bookmarks
     - Flags pages containing likely display equations or figures with
       NEEDS_VISUAL_ZOOM_FOR_DISPLAY_MATH (because pymupdf4llm scores 0.29/10 on display math).
     """
     pdf_path = pdf_path.resolve()
-    if not pdf_path.exists():
-        raise FileNotFoundError(f"PDF not found: {pdf_path}")
+    validate_pdf_file(pdf_path)
+
+    # Pre-validate structure with PyMuPDF before copying anything into .zrc/blobs/pdfs/
+    try:
+        probe = fitz.open(str(pdf_path))
+        try:
+            if len(probe) < 1:
+                raise ContentHygieneError(
+                    f"PDF has 0 pages: {pdf_path.name}", code="EMPTY_PDF"
+                )
+        finally:
+            probe.close()
+    except ContentHygieneError:
+        raise
+    except Exception as exc:
+        raise ContentHygieneError(
+            f"Corrupt or unreadable PDF ({pdf_path.name}): {exc}",
+            code="UNREADABLE_PDF",
+        ) from exc
 
     digest, blob_path = store_blob(paths, pdf_path, subdir="pdfs")
     doc_title = title or pdf_path.stem
@@ -117,7 +137,7 @@ def ingest_pdf(
         kind="pdf",
         title=doc_title,
         sha256=digest,
-        origin=str(pdf_path),
+        origin=origin_override or str(pdf_path),
         rel_blob=rel_blob,
     )
     return {

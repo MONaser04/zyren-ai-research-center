@@ -23,12 +23,18 @@ from zrc.ingest.video import ingest_video
 from zrc.ingest.web import ingest_web
 from zrc.storage.blobs import sha256_file, store_blob, update_sources_lock, utc_now_iso
 from zrc.storage.db import ZRCIndexDB, compute_normalized_content_hash
+from zrc.storage.hygiene import (
+    ContentHygieneError,
+    chunk_text_bounded,
+    detect_magic_format,
+    validate_and_sanitize_text,
+)
 
 
 VIDEO_EXTS = {".mp4", ".mkv", ".webm", ".mov", ".avi"}
 TEXT_EXTS = {".md", ".txt", ".rst", ".csv", ".tsv", ".json", ".yaml", ".yml", ".py", ".slang", ".cu", ".cpp", ".h"}
 HTML_EXTS = {".html", ".htm"}
-SKIP_DIR_NAMES = {".git", ".venv", "__pycache__", ".zrc", "node_modules"}
+SKIP_DIR_NAMES = {".git", ".venv", "__pycache__", ".zrc", "node_modules", "drafts", "quarantine"}
 OMML_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
@@ -142,7 +148,24 @@ def _slugify(text: str) -> str:
 
 
 def _ingest_text_file(paths: ZRCPaths, db: ZRCIndexDB, file_path: Path, force: bool = False) -> dict[str, Any]:
+    with file_path.open("rb") as f:
+        head = f.read(4096)
+    magic = detect_magic_format(head)
+    if magic is not None:
+        raise ContentHygieneError(
+            f"Refusing binary file ({magic}) disguised with text extension: {file_path.name}",
+            code="REJECTED_DISGUISED_BINARY",
+        )
+    if b"\x00" in head:
+        raise ContentHygieneError(
+            f"Null bytes detected in text file: {file_path.name}",
+            code="NULL_BYTES_IN_TEXT",
+        )
+
     raw_text = file_path.read_text(encoding="utf-8", errors="replace")
+    sanitized = validate_and_sanitize_text(raw_text, kind="note", allow_large=True)
+    raw_text = sanitized.text
+
     file_sha = sha256_file(file_path)
     content_sha = compute_normalized_content_hash(raw_text)
     if not force:
@@ -160,14 +183,24 @@ def _ingest_text_file(paths: ZRCPaths, db: ZRCIndexDB, file_path: Path, force: b
     title = file_path.stem
     sid = f"note:{_slugify(title)}-{digest[:8]}"
     rel_blob = str(blob_path.relative_to(paths.root)).replace("\\", "/")
-    chunks = [
-        {
-            "location": "line:1",
-            "heading": title,
-            "content": raw_text,
-            "flags": ["TEXT_NOTE"],
-        }
-    ]
+    base_flags = ["TEXT_NOTE", *sanitized.extra_flags]
+    if len(raw_text) <= 8_000:
+        chunks = [
+            {
+                "location": "line:1",
+                "heading": title,
+                "content": raw_text,
+                "flags": base_flags,
+            }
+        ]
+    else:
+        chunks = chunk_text_bounded(
+            raw_text,
+            max_chars=8_000,
+            location_prefix="sec",
+            heading_prefix=title,
+            base_flags=base_flags,
+        )
     n_chunks = db.upsert_source(
         source_id=sid,
         kind="note",
@@ -177,7 +210,7 @@ def _ingest_text_file(paths: ZRCPaths, db: ZRCIndexDB, file_path: Path, force: b
         blob_path=rel_blob,
         ingested_at=utc_now_iso(),
         chunks=chunks,
-        toc=[{"level": 1, "title": title, "location": "line:1"}],
+        toc=[{"level": 1, "title": c["heading"], "location": c["location"]} for c in chunks[:20]],
     )
     update_sources_lock(
         paths,

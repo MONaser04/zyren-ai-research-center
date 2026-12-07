@@ -188,10 +188,13 @@ class ZRCIndexDB:
         metadata: Optional[dict[str, Any]] = None,
         content_sha256: str = "",
     ) -> int:
-        """Atomically replace a source, its chunks, FTS5 entries, and TOC tree."""
-        if not content_sha256 and chunks:
+        """Atomically validate, sanitize, and replace a source, its chunks, FTS5 entries, and TOC tree."""
+        from zrc.storage.hygiene import validate_chunks_for_index
+
+        clean_chunks = validate_chunks_for_index(kind, chunks)
+        if not content_sha256 and clean_chunks:
             content_sha256 = compute_normalized_content_hash(
-                "\n".join(str(c.get("content", "")) for c in chunks)
+                "\n".join(str(c.get("content", "")) for c in clean_chunks)
             )
         with self.connect() as conn:
             conn.execute("DELETE FROM sources WHERE source_id = ?", (source_id,))
@@ -211,7 +214,7 @@ class ZRCIndexDB:
                     ingested_at,
                 ),
             )
-            for ch in chunks:
+            for ch in clean_chunks:
                 conn.execute(
                     """
                     INSERT INTO chunks (source_id, kind, location, heading, content, flags_json)
@@ -239,7 +242,19 @@ class ZRCIndexDB:
                         str(node.get("location", "")),
                     ),
                 )
-        return len(chunks)
+        return len(clean_chunks)
+
+    def delete_source(self, source_id: str) -> bool:
+        """Atomically remove a source and cascade-delete its chunks, FTS5 entries, TOC, and embeddings."""
+        with self.connect() as conn:
+            cur = conn.execute("DELETE FROM sources WHERE source_id = ?", (source_id,))
+            return cur.rowcount > 0
+
+    def rebuild_fts(self) -> None:
+        """Rebuild and optimize the SQLite FTS5 virtual table after purges or sanitization."""
+        with self.connect() as conn:
+            conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild');")
+            conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('optimize');")
 
     def get_source(self, source_id: str) -> Optional[dict[str, Any]]:
         with self.connect() as conn:

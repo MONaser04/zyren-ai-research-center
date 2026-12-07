@@ -30,8 +30,23 @@
       "effect": "deny"
     },
     {
+      "action": "edit",
+      "resource": "*vault/sources.lock.json",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*vault\\sources.lock.json",
+      "effect": "deny"
+    },
+    {
       "action": "shell",
       "resource": "uv run zrc doctor*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "uv run zrc sanitize*",
       "effect": "allow"
     },
     {

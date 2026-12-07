@@ -83,6 +83,10 @@ uv run zrc critique <RUN_ULID> --bundle-only
 
 # 7. Render hallucination-free report with machine-verified metrics
 uv run zrc render-report report_template.md -o verified_report.md
+
+# 8. Audit & sanitize vault hygiene (OWASP ASI06:2026 anti-pollution shield)
+uv run zrc sanitize          # dry-run audit
+uv run zrc sanitize --fix    # quarantine & purge polluted artifacts + rebuild FTS5
 ```
 
 ---
@@ -106,7 +110,8 @@ All research, critical audits, red-team records, architectural specifications, v
 
 ## Live Verified Status (December 2026)
 
-- **Core Harness (`ZRC v1.0` on `main`):** `23/23` automated tests passing (`0` failures), `zrc doctor = OK`, SQLite WAL `PRAGMA integrity_check = ok`, `830+` multi-modal sources indexed (`2,560+` FTS5 chunks, `2,432+` TOC nodes), and `0` leaked secrets.
+- **Core Harness (`ZRC v1.0` on `main`):** `29/29` automated tests passing (`0` failures, including `6` adversarial Vault Hygiene Shield tests), `zrc doctor = OK` (`hygiene = CLEAN`), SQLite WAL `PRAGMA integrity_check = ok`, `1,140+` multi-modal sources indexed (`3,570+` FTS5 chunks, `3,220+` TOC nodes), and `0` leaked secrets.
+- **Vault Hygiene & Anti-Pollution Shield (`OWASP ASI06:2026`):** 5-layer deterministic ingestion firewall (`engine/zrc/storage/hygiene.py`) enforcing ISO 32000-1 `%PDF-` magic-byte checks, SSRF blocking, automatic PDF-URL routing (`zrc ingest web` → `ingest_pdf`), null-byte / `U+FFFD` / bot-wall rejection, Unicode smuggling stripping & indirect prompt-injection taint tagging (`SUSPECT_PROMPT_INJECTION`), hard FTS5 chunk ceilings, recoverable `.zrc/quarantine/` isolation, and `zrc sanitize` / `zrc purge` commands.
 - **Proven Research Advantage:** In our independently audited benchmark ([`docs/benchmarks/zrc-3way-benchmark-dec-2026.md`](docs/benchmarks/zrc-3way-benchmark-dec-2026.md)), `ZRC` outperformed standalone Raw AI by **`+33.3` percentage points** (`+55.6%` relative lift overall; **`+23.1` pts / `+33.3%` relative** on pure output quality & reliability alone) using `50%` fewer web searches (`12` vs. `24`) while visually verifying `28` PDF equation pages via `zrc zoom` and permanently archiving `18` primary full-text artifacts.
 
 ---

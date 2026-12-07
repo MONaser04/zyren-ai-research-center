@@ -71,6 +71,22 @@ def update_sources_lock(
     )
 
 
+def remove_from_sources_lock(paths: ZRCPaths, source_id: str) -> bool:
+    """Remove a purged source entry from Git-tracked vault/sources.lock.json deterministically."""
+    if not paths.sources_lock.exists():
+        return False
+    data = json.loads(paths.sources_lock.read_text(encoding="utf-8"))
+    sources = data.get("sources", {})
+    if source_id not in sources:
+        return False
+    del sources[source_id]
+    data["sources"] = dict(sorted(sources.items()))
+    paths.sources_lock.write_text(
+        json.dumps(data, indent=2, ensure_ascii=True) + "\n", encoding="utf-8"
+    )
+    return True
+
+
 def enforce_lru_cache(cache_dir: Path, max_mb: int = 500) -> int:
     """Evict oldest-accessed files in cache_dir until total size <= max_mb. Returns evicted count."""
     if not cache_dir.exists():
