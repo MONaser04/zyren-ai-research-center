@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import random
 import re
 import shutil
@@ -12,6 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+import certifi
 import httpx
 
 from zrc_harvester.config import TopicConfig, get_secret
@@ -255,6 +257,8 @@ class VideoAgent:
                     url,
                 ]
                 try:
+                    env = dict(os.environ)
+                    env["SSL_CERT_FILE"] = certifi.where()
                     proc = await asyncio.to_thread(
                         subprocess.run,
                         cmd,
@@ -262,6 +266,7 @@ class VideoAgent:
                         text=True,
                         timeout=60,
                         check=False,
+                        env=env,
                     )
                     if proc.returncode == 0:
                         vtt_files = list(Path(tmpdir).glob("*.vtt"))

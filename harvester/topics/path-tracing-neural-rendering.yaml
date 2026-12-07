@@ -7,10 +7,10 @@ prompt: >
 seed_youtube_channels:
   - name: "Two Minute Papers"
     channel_id: "UCbfYPyITQ-7l4upoX8nvctg"
-  - name: "NVIDIA Developer"
-    channel_id: "UCBHcMCGaiJhv-ESTcgzjpug"
-  - name: "SIGGRAPH"
-    channel_id: "UCo8bcnJLbOCpgs2-i3n4q_A"
+  - name: "ACM SIGGRAPH"
+    channel_id: "UCbaxUExGKrH2zxY4AkY9wCg"
+  - name: "NVIDIA"
+    channel_id: "UCL-g3eGJi1omSDSz48AML-g"
 
 seed_blog_feeds:
   - "https://developer.nvidia.com/blog/feed/"
