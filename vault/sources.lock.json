@@ -1,6 +1,182 @@
 {
   "schema_version": "zrc.sources.v1",
   "sources": {
+    "arxiv:2606.28635v2": {
+      "kind": "arxiv_latex",
+      "title": "AEGIR: Modeling Area Emitters for Indoor Inverse Rendering using Gaussian Splatting",
+      "sha256": "570a2c75b3f03827f01afe667698a5b1727bfefc8199de5c679c884e84214ec7",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\17-00Z\\papers\\2606.28635v2.tar.gz",
+      "blob": ".zrc/blobs/arxiv/2606.28635v2_570a2c75b3f0.src",
+      "ingested_at": "2026-12-07T17:59:21Z"
+    },
+    "arxiv:2607.22780v1": {
+      "kind": "arxiv_latex",
+      "title": "\\paperTitle",
+      "sha256": "8988ca84720d3f27a9223c72e0d965c4d58b2217235d63bd7f222c457abd4df1",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\17-00Z\\papers\\2607.22780v1.tar.gz",
+      "blob": ".zrc/blobs/arxiv/2607.22780v1_8988ca84720d.src",
+      "ingested_at": "2026-12-07T17:59:18Z"
+    },
+    "note:paper-265e94a3-generalized-resampled-importance--68141ef5": {
+      "kind": "note",
+      "title": "paper_265e94a3_generalized-resampled-importance-sam",
+      "sha256": "68141ef5b724057bfc09974c6f959953dc090c25ce6be06e692bb8d0ec582d42",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-08-40Z_01M98V\\papers\\paper_265e94a3_generalized-resampled-importance-sam.md",
+      "blob": ".zrc/blobs/notes/68141ef5b724057bfc09974c6f959953dc090c25ce6be06e692bb8d0ec582d42.md",
+      "ingested_at": "2026-12-07T18:09:10Z"
+    },
+    "note:paper-29dcfe34-modeling-of-light-transport-using-245e01bd": {
+      "kind": "note",
+      "title": "paper_29dcfe34_modeling-of-light-transport-using-a-",
+      "sha256": "245e01bd7a86becba19014c59a92afbe2765e20185fe3a2b283f9fde9bc3086e",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-02-52Z_01M98T\\papers\\paper_29dcfe34_modeling-of-light-transport-using-a-.md",
+      "blob": ".zrc/blobs/notes/245e01bd7a86becba19014c59a92afbe2765e20185fe3a2b283f9fde9bc3086e.md",
+      "ingested_at": "2026-12-07T18:03:32Z"
+    },
+    "note:paper-39818ede-guiding-based-importance-sampling-158a3dd7": {
+      "kind": "note",
+      "title": "paper_39818ede_guiding-based-importance-sampling-fo",
+      "sha256": "158a3dd7897d5c0f30ab0ab91c86e5982b5b013085c6d8f769bc7cdaff9fc5fc",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-02-52Z_01M98T\\papers\\paper_39818ede_guiding-based-importance-sampling-fo.md",
+      "blob": ".zrc/blobs/notes/158a3dd7897d5c0f30ab0ab91c86e5982b5b013085c6d8f769bc7cdaff9fc5fc.md",
+      "ingested_at": "2026-12-07T18:03:25Z"
+    },
+    "note:paper-451b6d26-correct-your-balance-heuristic-op-c481fc32": {
+      "kind": "note",
+      "title": "paper_451b6d26_correct-your-balance-heuristic-optim",
+      "sha256": "c481fc3248e5d3e15a74eb8b9b90d15560bbf6692bc0d9278c1f01364012be2f",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-02-52Z_01M98T\\papers\\paper_451b6d26_correct-your-balance-heuristic-optim.md",
+      "blob": ".zrc/blobs/notes/c481fc3248e5d3e15a74eb8b9b90d15560bbf6692bc0d9278c1f01364012be2f.md",
+      "ingested_at": "2026-12-07T18:03:29Z"
+    },
+    "note:paper-5172fa0b-restir-gi-path-resampling-for-rea-b3a55a5b": {
+      "kind": "note",
+      "title": "paper_5172fa0b_restir-gi-path-resampling-for-realti",
+      "sha256": "b3a55a5bfb8bfedfe2edf3ec7b10011203ac7fe8d552db36609f4cdf86f03077",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-08-40Z_01M98V\\papers\\paper_5172fa0b_restir-gi-path-resampling-for-realti.md",
+      "blob": ".zrc/blobs/notes/b3a55a5bfb8bfedfe2edf3ec7b10011203ac7fe8d552db36609f4cdf86f03077.md",
+      "ingested_at": "2026-12-07T18:09:07Z"
+    },
+    "note:paper-83708347-rcpg-real-time-product-path-guidi-bc0c1134": {
+      "kind": "note",
+      "title": "paper_83708347_rcpg-real-time-product-path-guiding-",
+      "sha256": "bc0c113444d4cb52c6667198ce8fea67230ec599b628ad1e25d5538bb81b2d6e",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-02-52Z_01M98T\\papers\\paper_83708347_rcpg-real-time-product-path-guiding-.md",
+      "blob": ".zrc/blobs/notes/bc0c113444d4cb52c6667198ce8fea67230ec599b628ad1e25d5538bb81b2d6e.md",
+      "ingested_at": "2026-12-07T18:03:34Z"
+    },
+    "note:paper-8a4c4c17-a-shadowing-aware-pdf-of-multiple-1bead9a2": {
+      "kind": "note",
+      "title": "paper_8a4c4c17_a-shadowing-aware-pdf-of-multiple-bo",
+      "sha256": "1bead9a21fde17bd11a3395765eebe50a280425959e484e7c5d5a767b8fd12b9",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-02-52Z_01M98T\\papers\\paper_8a4c4c17_a-shadowing-aware-pdf-of-multiple-bo.md",
+      "blob": ".zrc/blobs/notes/1bead9a21fde17bd11a3395765eebe50a280425959e484e7c5d5a767b8fd12b9.md",
+      "ingested_at": "2026-12-07T18:03:26Z"
+    },
+    "note:paper-8f6e1533-restir-pt-enhanced-algorithmic-ad-ae09434a": {
+      "kind": "note",
+      "title": "paper_8f6e1533_restir-pt-enhanced-algorithmic-advan",
+      "sha256": "ae09434ac67e0d2b304309ab76fce74f8e5ef395c842da759cef8db28a686972",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-08-40Z_01M98V\\papers\\paper_8f6e1533_restir-pt-enhanced-algorithmic-advan.md",
+      "blob": ".zrc/blobs/notes/ae09434ac67e0d2b304309ab76fce74f8e5ef395c842da759cef8db28a686972.md",
+      "ingested_at": "2026-12-07T18:09:15Z"
+    },
+    "note:paper-9b081f36-multiple-importance-sampling-opti-8a55c14e": {
+      "kind": "note",
+      "title": "paper_9b081f36_multiple-importance-sampling-optimiz",
+      "sha256": "8a55c14ea883c8cdbb2e64ee8f31a39013744791a9b832fcbdda6ef94c97ce24",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-02-52Z_01M98T\\papers\\paper_9b081f36_multiple-importance-sampling-optimiz.md",
+      "blob": ".zrc/blobs/notes/8a55c14ea883c8cdbb2e64ee8f31a39013744791a9b832fcbdda6ef94c97ce24.md",
+      "ingested_at": "2026-12-07T18:03:37Z"
+    },
+    "note:paper-a3e735ff-multiple-importance-reweighting-f-5f46feac": {
+      "kind": "note",
+      "title": "paper_a3e735ff_multiple-importance-reweighting-for-",
+      "sha256": "5f46feac3c472fa51c8071e5a7f04806f5f137343352934433b644ce7e4e5640",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-02-52Z_01M98T\\papers\\paper_a3e735ff_multiple-importance-reweighting-for-.md",
+      "blob": ".zrc/blobs/notes/5f46feac3c472fa51c8071e5a7f04806f5f137343352934433b644ce7e4e5640.md",
+      "ingested_at": "2026-12-07T18:03:27Z"
+    },
+    "note:paper-b93211ff-spatial-multiple-importance-sampl-cb7c5715": {
+      "kind": "note",
+      "title": "paper_b93211ff_spatial-multiple-importance-sampling",
+      "sha256": "cb7c5715c9a43d2a52f2de6ccaf207bd5baf9644213a3697890f29e9b616afb8",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-02-52Z_01M98T\\papers\\paper_b93211ff_spatial-multiple-importance-sampling.md",
+      "blob": ".zrc/blobs/notes/cb7c5715c9a43d2a52f2de6ccaf207bd5baf9644213a3697890f29e9b616afb8.md",
+      "ingested_at": "2026-12-07T18:03:30Z"
+    },
+    "note:paper-c1b801c6-worldspace-spatiotemporal-path-re-a593637a": {
+      "kind": "note",
+      "title": "paper_c1b801c6_worldspace-spatiotemporal-path-resam",
+      "sha256": "a593637acf849b31ef843d97484a812a8a0f6a638c5463deb156c3f35b820c3a",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-08-40Z_01M98V\\papers\\paper_c1b801c6_worldspace-spatiotemporal-path-resam.md",
+      "blob": ".zrc/blobs/notes/a593637acf849b31ef843d97484a812a8a0f6a638c5463deb156c3f35b820c3a.md",
+      "ingested_at": "2026-12-07T18:09:13Z"
+    },
+    "note:paper-cc7956df-restir-pt-with-mcmc-decoupled-sha-5bffe670": {
+      "kind": "note",
+      "title": "paper_cc7956df_restir-pt-with-mcmc-decoupled-shadin",
+      "sha256": "5bffe6706c102b15e8c7cafc40224197d795ebc918c67faeb04c2ca5ace9d286",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-08-40Z_01M98V\\papers\\paper_cc7956df_restir-pt-with-mcmc-decoupled-shadin.md",
+      "blob": ".zrc/blobs/notes/5bffe6706c102b15e8c7cafc40224197d795ebc918c67faeb04c2ca5ace9d286.md",
+      "ingested_at": "2026-12-07T18:09:18Z"
+    },
+    "note:paper-d90d0b49-conditional-resampled-importance--f6af251b": {
+      "kind": "note",
+      "title": "paper_d90d0b49_conditional-resampled-importance-sam",
+      "sha256": "f6af251bc4bd202d882f45302f9f4d762c3d56999cedfe7b2c45effcce369f0c",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-08-40Z_01M98V\\papers\\paper_d90d0b49_conditional-resampled-importance-sam.md",
+      "blob": ".zrc/blobs/notes/f6af251bc4bd202d882f45302f9f4d762c3d56999cedfe7b2c45effcce369f0c.md",
+      "ingested_at": "2026-12-07T18:09:12Z"
+    },
+    "note:paper-e3d959ce-a-restir-gi-method-using-the-samp-760f3ea4": {
+      "kind": "note",
+      "title": "paper_e3d959ce_a-restir-gi-method-using-the-sample-",
+      "sha256": "760f3ea4b426139d3a034f116f45b37eb13d47be19118fc05248bb5746b52b0f",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-08-40Z_01M98V\\papers\\paper_e3d959ce_a-restir-gi-method-using-the-sample-.md",
+      "blob": ".zrc/blobs/notes/760f3ea4b426139d3a034f116f45b37eb13d47be19118fc05248bb5746b52b0f.md",
+      "ingested_at": "2026-12-07T18:09:17Z"
+    },
+    "note:repo-0de14ed9-evanluo42-restir-pt-enhanced-resti-7bc628ee": {
+      "kind": "note",
+      "title": "repo_0de14ed9_evanluo42-restir-pt-enhanced-restir-",
+      "sha256": "7bc628ee180d4f806045d1091d7790a03e70f68146ad742af60ef32c38055305",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\17-58-24Z_01M98T\\web_social\\repo_0de14ed9_evanluo42-restir-pt-enhanced-restir-.md",
+      "blob": ".zrc/blobs/notes/7bc628ee180d4f806045d1091d7790a03e70f68146ad742af60ef32c38055305.md",
+      "ingested_at": "2026-12-07T17:59:27Z"
+    },
+    "note:repo-157c4e7a-artguerra-path-tracer-path-tracer--183c8013": {
+      "kind": "note",
+      "title": "repo_157c4e7a_artguerra-path-tracer-path-tracer-w-",
+      "sha256": "183c8013b6148af404a1cb6fbce149531d3d400fcd204e9af0f3dc7abf6232be",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-20-35Z_01M98V\\web_social\\repo_157c4e7a_artguerra-path-tracer-path-tracer-w-.md",
+      "blob": ".zrc/blobs/notes/183c8013b6148af404a1cb6fbce149531d3d400fcd204e9af0f3dc7abf6232be.md",
+      "ingested_at": "2026-12-07T18:21:17Z"
+    },
+    "note:repo-1c2dd600-shuta-ochiai-splatelier-capture-tr-452fb9b5": {
+      "kind": "note",
+      "title": "repo_1c2dd600_shuta-ochiai-splatelier-capture-trai",
+      "sha256": "452fb9b5706664e92109514354ec8e80fc18a40b37935cdb3c59e5dbf4835eee",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-19-19Z_01M98V\\web_social\\repo_1c2dd600_shuta-ochiai-splatelier-capture-trai.md",
+      "blob": ".zrc/blobs/notes/452fb9b5706664e92109514354ec8e80fc18a40b37935cdb3c59e5dbf4835eee.md",
+      "ingested_at": "2026-12-07T18:20:25Z"
+    },
+    "note:repo-1e2cd09f-elite-sheep-gradient-restir-implem-7073f3eb": {
+      "kind": "note",
+      "title": "repo_1e2cd09f_elite-sheep-gradient-restir-implemen",
+      "sha256": "7073f3ebcc557f80dbe7469a73b69475f76b84293cc859a270dc8426561dcee9",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\17-58-24Z_01M98T\\web_social\\repo_1e2cd09f_elite-sheep-gradient-restir-implemen.md",
+      "blob": ".zrc/blobs/notes/7073f3ebcc557f80dbe7469a73b69475f76b84293cc859a270dc8426561dcee9.md",
+      "ingested_at": "2026-12-07T17:59:28Z"
+    },
+    "note:repo-295cd53b-weiyixue999-4k4world-4k4world-phot-8e1f3e8e": {
+      "kind": "note",
+      "title": "repo_295cd53b_weiyixue999-4k4world-4k4world-photor",
+      "sha256": "8e1f3e8e689c6de4080d77bf97ab7caf44c4c4c03872c4402156cb9d7336e0d3",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-19-19Z_01M98V\\web_social\\repo_295cd53b_weiyixue999-4k4world-4k4world-photor.md",
+      "blob": ".zrc/blobs/notes/8e1f3e8e689c6de4080d77bf97ab7caf44c4c4c03872c4402156cb9d7336e0d3.md",
+      "ingested_at": "2026-12-07T18:20:15Z"
+    },
     "note:repo-30a1367b-mrnerf-lichtfeld-studio-train-insp-8938c78b": {
       "kind": "note",
       "title": "repo_30a1367b_mrnerf-lichtfeld-studio-train-inspec",
@@ -8,6 +184,62 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\16-00Z\\web_social\\repo_30a1367b_mrnerf-lichtfeld-studio-train-inspec.md",
       "blob": ".zrc/blobs/notes/8938c78bb9d40a802ad32a947364877f45a5fec773e48444d907b29d70a48fd7.md",
       "ingested_at": "2026-12-07T16:30:58Z"
+    },
+    "note:repo-3f052332-trylz-restir-gi-cpp-restir-gi-impl-aebb3136": {
+      "kind": "note",
+      "title": "repo_3f052332_trylz-restir-gi-cpp-restir-gi-implem",
+      "sha256": "aebb3136d91698926f42c3cbdb0a7380f9354bdc9a0a7c6bf0eedf56c7510b6b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-20-35Z_01M98V\\web_social\\repo_3f052332_trylz-restir-gi-cpp-restir-gi-implem.md",
+      "blob": ".zrc/blobs/notes/aebb3136d91698926f42c3cbdb0a7380f9354bdc9a0a7c6bf0eedf56c7510b6b.md",
+      "ingested_at": "2026-12-07T18:21:10Z"
+    },
+    "note:repo-401ff5d0-electronicarts-perf-gs-fast-lean-c-d229dde0": {
+      "kind": "note",
+      "title": "repo_401ff5d0_electronicarts-perf-gs-fast-lean-cro",
+      "sha256": "d229dde01a0272ec1b5ec89e00810ddbf80cd3eac70dff9eda672721be14864b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-19-19Z_01M98V\\web_social\\repo_401ff5d0_electronicarts-perf-gs-fast-lean-cro.md",
+      "blob": ".zrc/blobs/notes/d229dde01a0272ec1b5ec89e00810ddbf80cd3eac70dff9eda672721be14864b.md",
+      "ingested_at": "2026-12-07T18:20:09Z"
+    },
+    "note:repo-5bdda54d-unclearness-cross3dgs-cross3dgs-un-afea4edf": {
+      "kind": "note",
+      "title": "repo_5bdda54d_unclearness-cross3dgs-cross3dgs-unif",
+      "sha256": "afea4edf41566263dcb797b9fe37233d8722eabf6b60d9587c308c5e3f30b95c",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-19-19Z_01M98V\\web_social\\repo_5bdda54d_unclearness-cross3dgs-cross3dgs-unif.md",
+      "blob": ".zrc/blobs/notes/afea4edf41566263dcb797b9fe37233d8722eabf6b60d9587c308c5e3f30b95c.md",
+      "ingested_at": "2026-12-07T18:20:24Z"
+    },
+    "note:repo-5c871010-james-fleming12-restir-implementat-c510519a": {
+      "kind": "note",
+      "title": "repo_5c871010_james-fleming12-restir-implementatio",
+      "sha256": "c510519abb49d1e7cf88b096147cf511765c2989cdf2e002fac4c33150470c72",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-20-35Z_01M98V\\web_social\\repo_5c871010_james-fleming12-restir-implementatio.md",
+      "blob": ".zrc/blobs/notes/c510519abb49d1e7cf88b096147cf511765c2989cdf2e002fac4c33150470c72.md",
+      "ingested_at": "2026-12-07T18:21:07Z"
+    },
+    "note:repo-601cc092-evanluo42-restir-bdpt-restir-bdpt--2168e631": {
+      "kind": "note",
+      "title": "repo_601cc092_evanluo42-restir-bdpt-restir-bdpt-bi",
+      "sha256": "2168e6318de5193a5448c5267af1bf9ad5a715676e8f6c03e9361f12df01cd17",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-20-35Z_01M98V\\web_social\\repo_601cc092_evanluo42-restir-bdpt-restir-bdpt-bi.md",
+      "blob": ".zrc/blobs/notes/2168e6318de5193a5448c5267af1bf9ad5a715676e8f6c03e9361f12df01cd17.md",
+      "ingested_at": "2026-12-07T18:20:57Z"
+    },
+    "note:repo-6e4906f6-jingong-chen-gradsplat-gradsplat-g-85f3841e": {
+      "kind": "note",
+      "title": "repo_6e4906f6_jingong-chen-gradsplat-gradsplat-gra",
+      "sha256": "85f3841ec1a957361ff1afd236006f04c5d900096b726e9bf7389eede925fb9b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-19-19Z_01M98V\\web_social\\repo_6e4906f6_jingong-chen-gradsplat-gradsplat-gra.md",
+      "blob": ".zrc/blobs/notes/85f3841ec1a957361ff1afd236006f04c5d900096b726e9bf7389eede925fb9b.md",
+      "ingested_at": "2026-12-07T18:20:18Z"
+    },
+    "note:repo-6fe9725a-thelogarhythm-awesome-restir-a-cur-0e5f3814": {
+      "kind": "note",
+      "title": "repo_6fe9725a_thelogarhythm-awesome-restir-a-curat",
+      "sha256": "0e5f381431a2c31c65bf59c34b94dd329ae73efc7e86774190699fd9f80ab75d",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-20-35Z_01M98V\\web_social\\repo_6fe9725a_thelogarhythm-awesome-restir-a-curat.md",
+      "blob": ".zrc/blobs/notes/0e5f381431a2c31c65bf59c34b94dd329ae73efc7e86774190699fd9f80ab75d.md",
+      "ingested_at": "2026-12-07T18:21:02Z"
     },
     "note:repo-7b2dab70-maxcastelcast-restir-for-mitsuba-f-337ec583": {
       "kind": "note",
@@ -17,6 +249,62 @@
       "blob": ".zrc/blobs/notes/337ec5835d662a9fbc943e30c60816a615d9fe24f3d4572876ef85d083d7c9fa.md",
       "ingested_at": "2026-12-07T16:31:03Z"
     },
+    "note:repo-a5484f55-shabaazxh-restir-di-a-vulkan-rende-cb6cc804": {
+      "kind": "note",
+      "title": "repo_a5484f55_shabaazxh-restir-di-a-vulkan-rendere",
+      "sha256": "cb6cc8046992c619f8d7ec7fc6a393bb68c892e4752c07c1aa545141d5ec6a06",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-20-35Z_01M98V\\web_social\\repo_a5484f55_shabaazxh-restir-di-a-vulkan-rendere.md",
+      "blob": ".zrc/blobs/notes/cb6cc8046992c619f8d7ec7fc6a393bb68c892e4752c07c1aa545141d5ec6a06.md",
+      "ingested_at": "2026-12-07T18:20:59Z"
+    },
+    "note:repo-a5c29013-zezeaaa-x-splat-siggraph-asia-2026-8540a1f0": {
+      "kind": "note",
+      "title": "repo_a5c29013_zezeaaa-x-splat-siggraph-asia-2026-x",
+      "sha256": "8540a1f064c524680cc6b036c695dfde98a1e0953007b959cc10c49f8e4f21d2",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-19-19Z_01M98V\\web_social\\repo_a5c29013_zezeaaa-x-splat-siggraph-asia-2026-x.md",
+      "blob": ".zrc/blobs/notes/8540a1f064c524680cc6b036c695dfde98a1e0953007b959cc10c49f8e4f21d2.md",
+      "ingested_at": "2026-12-07T18:20:27Z"
+    },
+    "note:repo-b330d7e6-norrishe-orbelio-a-unified-windows-c5429176": {
+      "kind": "note",
+      "title": "repo_b330d7e6_norrishe-orbelio-a-unified-windows-v",
+      "sha256": "c542917634d566e7abfd24554f6509a79531a4372b362739838ce58718fe9e08",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-19-19Z_01M98V\\web_social\\repo_b330d7e6_norrishe-orbelio-a-unified-windows-v.md",
+      "blob": ".zrc/blobs/notes/c542917634d566e7abfd24554f6509a79531a4372b362739838ce58718fe9e08.md",
+      "ingested_at": "2026-12-07T18:20:11Z"
+    },
+    "note:repo-be0f8c68-vanmeruso-unified-loss-aware-densi-d8351281": {
+      "kind": "note",
+      "title": "repo_be0f8c68_vanmeruso-unified-loss-aware-density",
+      "sha256": "d835128174eedd3b48a97a78877a38f000a25c8447104fd8633f4cfab45fb80f",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-19-19Z_01M98V\\web_social\\repo_be0f8c68_vanmeruso-unified-loss-aware-density.md",
+      "blob": ".zrc/blobs/notes/d835128174eedd3b48a97a78877a38f000a25c8447104fd8633f4cfab45fb80f.md",
+      "ingested_at": "2026-12-07T18:20:21Z"
+    },
+    "note:repo-c0070c51-stnamjef-3dconsistencytokens-neuri-1fe0c696": {
+      "kind": "note",
+      "title": "repo_c0070c51_stnamjef-3dconsistencytokens-neurips",
+      "sha256": "1fe0c696874a6e68bfe79cb87134083f18b0ce31fb04b9548acb3a170c98a6d4",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\17-58-24Z_01M98T\\web_social\\repo_c0070c51_stnamjef-3dconsistencytokens-neurips.md",
+      "blob": ".zrc/blobs/notes/1fe0c696874a6e68bfe79cb87134083f18b0ce31fb04b9548acb3a170c98a6d4.md",
+      "ingested_at": "2026-12-07T17:59:25Z"
+    },
+    "note:repo-cd2a4c2f-hydragon516-densitok-densitok-maki-79d7e3d8": {
+      "kind": "note",
+      "title": "repo_cd2a4c2f_hydragon516-densitok-densitok-making",
+      "sha256": "79d7e3d89a3dbf0b593c74b19b2276d8a6a9ae91a46aea6dbf11f3fa1bfb731b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-19-19Z_01M98V\\web_social\\repo_cd2a4c2f_hydragon516-densitok-densitok-making.md",
+      "blob": ".zrc/blobs/notes/79d7e3d89a3dbf0b593c74b19b2276d8a6a9ae91a46aea6dbf11f3fa1bfb731b.md",
+      "ingested_at": "2026-12-07T18:20:22Z"
+    },
+    "note:repo-e5bc1864-niloux-geosunsplat-native-c-23-cud-0637ac8f": {
+      "kind": "note",
+      "title": "repo_e5bc1864_niloux-geosunsplat-native-c-23-cuda-",
+      "sha256": "0637ac8f9422f81ce9faa66b50dfd73f31fa71a577d73f8319e8e64f3e2ce893",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\17-58-24Z_01M98T\\web_social\\repo_e5bc1864_niloux-geosunsplat-native-c-23-cuda-.md",
+      "blob": ".zrc/blobs/notes/0637ac8f9422f81ce9faa66b50dfd73f31fa71a577d73f8319e8e64f3e2ce893.md",
+      "ingested_at": "2026-12-07T17:59:23Z"
+    },
     "note:repo-e96d2d53-txst54-webgl-pathtracer-webgl-impl-b99c5613": {
       "kind": "note",
       "title": "repo_e96d2d53_txst54-webgl-pathtracer-webgl-implem",
@@ -24,6 +312,30 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\16-00Z\\web_social\\repo_e96d2d53_txst54-webgl-pathtracer-webgl-implem.md",
       "blob": ".zrc/blobs/notes/b99c5613c02803e5a6de3128db1fe911f6bcb3471b14d5467c561df2bbe59851.md",
       "ingested_at": "2026-12-07T16:31:09Z"
+    },
+    "note:repo-f20ab2ab-kuleeee-ue5-restir-di-an-experimen-3bb10f2c": {
+      "kind": "note",
+      "title": "repo_f20ab2ab_kuleeee-ue5-restir-di-an-experimenta",
+      "sha256": "3bb10f2cfcb62c3e8edace8bf168df69c83999ba72ffd350c834f80519062139",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-20-35Z_01M98V\\web_social\\repo_f20ab2ab_kuleeee-ue5-restir-di-an-experimenta.md",
+      "blob": ".zrc/blobs/notes/3bb10f2cfcb62c3e8edace8bf168df69c83999ba72ffd350c834f80519062139.md",
+      "ingested_at": "2026-12-07T18:21:14Z"
+    },
+    "note:repo-faf4958e-ronatello-restir-mis-vol-path-trac-80c60a65": {
+      "kind": "note",
+      "title": "repo_faf4958e_ronatello-restir-mis-vol-path-tracer",
+      "sha256": "80c60a65fc5fbf395c95db9b92390945feb142e8176213c078666e68bd8eaed3",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-20-35Z_01M98V\\web_social\\repo_faf4958e_ronatello-restir-mis-vol-path-tracer.md",
+      "blob": ".zrc/blobs/notes/80c60a65fc5fbf395c95db9b92390945feb142e8176213c078666e68bd8eaed3.md",
+      "ingested_at": "2026-12-07T18:21:05Z"
+    },
+    "note:web-064a8d6c-the-3d-gaussian-splatting-adventure-b8224aa0": {
+      "kind": "note",
+      "title": "web_064a8d6c_the-3d-gaussian-splatting-adventure-",
+      "sha256": "b8224aa0bd3ad269929235fc3d83e215f09a985f445f581b808b85440db9ca8f",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-00-03Z_01M98T\\web_social\\web_064a8d6c_the-3d-gaussian-splatting-adventure-.md",
+      "blob": ".zrc/blobs/notes/b8224aa0bd3ad269929235fc3d83e215f09a985f445f581b808b85440db9ca8f.md",
+      "ingested_at": "2026-12-07T18:00:25Z"
     },
     "note:web-9fca2621-mojosplat-3d-gaussian-splatting-tra-026f95e2": {
       "kind": "note",
@@ -40,6 +352,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\16-00Z\\web_social\\web_bc12346c_3d-gaussian-splatting-for-real-time-.md",
       "blob": ".zrc/blobs/notes/74fd758624b155e49a26e26b539988de61ae6fe29dac54f10e830ff5fd8d479c.md",
       "ingested_at": "2026-12-07T16:31:06Z"
+    },
+    "pdf:pdf-feb4ca27-rgb-restir-decorrelating-spatiotemp-ac33c970": {
+      "kind": "pdf",
+      "title": "pdf_feb4ca27_rgb-restir-decorrelating-spatiotempo",
+      "sha256": "ac33c970b4696dc963d666cfe760ac48c7287c9529c1159fc623ef0f6ad6baf4",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\18-08-40Z_01M98V\\papers\\pdf_feb4ca27_rgb-restir-decorrelating-spatiotempo.pdf",
+      "blob": ".zrc/blobs/pdfs/ac33c970b4696dc963d666cfe760ac48c7287c9529c1159fc623ef0f6ad6baf4.pdf",
+      "ingested_at": "2026-12-07T18:09:30Z"
     }
   }
 }

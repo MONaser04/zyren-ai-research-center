@@ -105,7 +105,7 @@ All research, critical audits, red-team records, architectural specifications, v
 
 ## Subsystems
 
-- **[ZRC Harvester (`v1.0`) — 24/7 Autonomous Multi-Source Research Ingestion](docs/harvester/README.md):** Dedicated branch (`harvester` + isolated `git worktree`) subsystem powered by free NVIDIA NIM (`<= 30 RPM / 3 concurrent`), `<= 4` agents, modality-partitioned 4-tier deduplication, normalized hybrid ranking, atomic UTC hourly/daily packaging, and a typed promotion bridge into `ZRC v1.0`. *(Architecture & Execution Plan finalized; pre-build).*
+- **[ZRC Harvester (`v1.0`) — 24/7 Dual-Direction Autonomous Research Harvester & ŽYREN Mission Control](docs/harvester/README.md):** Built, live-verified (`17/17` Harvester tests + `23/23` ZRC core tests passing), and running on dedicated branch `harvester` inside an isolated `git worktree` (`d:\PROJECTS\zrc-harvester-wt`). Features **Dual-Direction Discovery** (*Forward Watch* + persistent *Backward Historical Drill* to `2018`), a **Durable SQLite WAL Producer-Consumer Queue** (zero dropped items past batch caps + per-item crash recovery), locked **NVIDIA Nemotron 3.5** models (`Super-VL-120B` at `reasoning_effort="high"`, calibrated `Rerank-8B -> 1B`, `Embed-8B -> 1B`) guarded by a cross-process `30 RPM / 3 concurrent` gateway, automatic promotion (`--auto-promote`) into `ZRC v1.0`, `24/7` Windows Task Scheduler + **Continuous Stream** mode, and a **ŽYREN FRAME**-branded local Mission Control Web UI (`http://127.0.0.1:8787`).
 
 ---
 
