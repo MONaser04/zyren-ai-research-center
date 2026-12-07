@@ -123,3 +123,16 @@ def test_mission_control_ui_readonly_wal_alerts_and_csrf(tmp_path: Path) -> None
     # 4. Path traversal on batch detail -> 400/404
     r_bad = client.get("/api/batch/..%2F..%2Fetc/passwd")
     assert r_bad.status_code in (400, 404)
+
+    # 5. Topic save requires CSRF, and succeeds cleanly with valid CSRF
+    r_topic_403 = client.post("/api/topics/save", json={"slug": "quantum-optics", "prompt": "Quantum optics and photonics research"})
+    assert r_topic_403.status_code == 403
+    with patch("zrc_harvester.ui.server.subprocess.run") as mock_sched:
+        mock_sched.return_value.returncode = 0
+        r_topic_ok = client.post(
+            "/api/topics/save",
+            headers={"X-ZRC-CSRF": app.state.csrf_token},
+            json={"slug": "quantum-optics", "prompt": "Quantum optics, single-photon detectors, and cavity QED papers."},
+        )
+        assert r_topic_ok.status_code == 200
+        assert (paths.topics_dir / "quantum-optics.yaml").is_file()

@@ -16,12 +16,20 @@ from typing import Any
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
+import re
+import yaml
 
 from zrc_harvester.agents.video import detect_js_runtime
 from zrc_harvester.config import HarvesterPaths, has_secret, list_topics, load_env_safely, load_models_config
 from zrc_harvester.gateway.security import get_disk_usage_gb
 from zrc_harvester.state.store import HarvesterStore
+
+
+class TopicUpdateRequest(BaseModel):
+    slug: str = Field(min_length=2, max_length=64)
+    prompt: str = Field(min_length=10, max_length=4000)
 
 
 class SSEBroker:
@@ -202,6 +210,8 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         "ts_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "overall_status": overall,
         "alerts": alerts,
+        "active_topic": ro_store.get_watermark("active_topic") if paths.db_path.is_file() else (topics[0].slug if topics else "path-tracing-neural-rendering"),
+        "topics_detail": [{"slug": t.slug, "prompt": t.prompt.strip()} for t in topics],
         "nim": {
             **nim,
             "max_rpm": models_cfg.provider.max_rpm,
@@ -368,7 +378,70 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
     @app.post("/api/actions/run")
     async def action_run(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
         _verify_csrf(x_zrc_csrf)
-        return await _dispatch_cli("run_once", ["run", "--once", "--auto-promote", "--zrc-root", str(resolved_zrc)])
+        rw = HarvesterStore(resolved_paths.db_path)
+        active = rw.get_watermark("active_topic") or "path-tracing-neural-rendering"
+        return await _dispatch_cli(
+            "run_once", ["run", "--once", "--auto-promote", "--topic", active, "--zrc-root", str(resolved_zrc)]
+        )
+
+    @app.post("/api/topics/save")
+    async def save_topic(body: TopicUpdateRequest, x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        clean_slug = re.sub(r"[^a-z0-9-]+", "-", body.slug.strip().lower()).strip("-")
+        if len(clean_slug) < 2:
+            raise HTTPException(status_code=400, detail="Topic slug must contain at least 2 letters or digits")
+
+        topic_file = (resolved_paths.topics_dir / f"{clean_slug}.yaml").resolve()
+        if not str(topic_file).startswith(str(resolved_paths.topics_dir.resolve())):
+            raise HTTPException(status_code=400, detail="Invalid topic slug")
+
+        # Preserve existing cadence/limits/channels if editing an existing topic; otherwise clone defaults
+        if topic_file.is_file():
+            data = yaml.safe_load(topic_file.read_text(encoding="utf-8")) or {}
+        else:
+            default_file = resolved_paths.topics_dir / "path-tracing-neural-rendering.yaml"
+            data = yaml.safe_load(default_file.read_text(encoding="utf-8")) if default_file.is_file() else {}
+            # Reset domain-specific YouTube/blog seeds for brand-new topics so they stay clean
+            data["seed_youtube_channels"] = []
+            data["seed_blog_feeds"] = []
+
+        data["slug"] = clean_slug
+        data["prompt"] = body.prompt.strip()
+        topic_file.parent.mkdir(parents=True, exist_ok=True)
+        topic_file.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+        # Invalidate cached weekly query plan so planner_llm regenerates for the updated prompt
+        plan_file = resolved_paths.topics_dir / f"{clean_slug}.plan.yaml"
+        if plan_file.is_file():
+            plan_file.unlink()
+
+        # Persist active_topic watermark & update Windows 24/7 Task Scheduler to use the new topic
+        rw = HarvesterStore(resolved_paths.db_path)
+        rw.set_watermark("active_topic", clean_slug)
+        rw.log_event("INFO", "topic_updated", "ui", f"Saved and activated research topic '{clean_slug}'")
+
+        uv_bin = shutil.which("uv") or "uv"
+        task_cmd = (
+            f'"{uv_bin}" run --directory "{resolved_paths.harvester_dir}" '
+            f'zrc-harvest run --once --auto-promote --topic {clean_slug} --zrc-root "{resolved_zrc}"'
+        )
+        sched = await asyncio.to_thread(
+            subprocess.run,
+            ["schtasks", "/Create", "/F", "/SC", "HOURLY", "/MO", "1", "/TN", "ZRC-Harvester-Hourly", "/TR", task_cmd],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        return JSONResponse(
+            {
+                "status": "OK",
+                "slug": clean_slug,
+                "topic_file": str(topic_file),
+                "schedule_updated": sched.returncode == 0,
+                "output": f"Topic '{clean_slug}' saved & activated. Weekly plan cache cleared; 24/7 hourly schedule updated.",
+            }
+        )
 
     @app.post("/api/actions/promote")
     async def action_promote(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:

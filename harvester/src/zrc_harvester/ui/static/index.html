@@ -78,6 +78,22 @@
       </article>
     </section>
 
+    <!-- Research Topic & Prompt Manager -->
+    <section class="panel topic-panel">
+      <div class="panel-head">
+        <h2>Research Topic & 24/7 Prompt Manager</h2>
+        <span class="tag" id="active-topic-tag">Active: path-tracing-neural-rendering</span>
+      </div>
+      <div class="topic-form">
+        <div class="topic-row">
+          <select id="topic-select" class="input" onchange="onTopicSelect()"></select>
+          <input id="topic-slug" class="input" type="text" placeholder="topic-slug (e.g. neural-physics-sim)" />
+          <button class="btn btn-primary" onclick="saveTopic()">💾 Save & Activate 24/7 Topic</button>
+        </div>
+        <textarea id="topic-prompt" class="input textarea" rows="3" placeholder="Describe the research field, algorithms, tools, and topics you want harvested 24/7..."></textarea>
+      </div>
+    </section>
+
     <!-- Locked Models & Source Health Matrix -->
     <section class="split-grid">
       <article class="panel">

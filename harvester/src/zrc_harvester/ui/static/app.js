@@ -1,6 +1,8 @@
 const CSRF = document.querySelector('meta[name="zrc-csrf"]').getAttribute("content");
 let latestEvents = [];
 let eventFilter = "ALL";
+let topicsCache = [];
+let topicFormInitialized = false;
 
 function esc(str) {
   return String(str ?? "")
@@ -69,6 +71,21 @@ function renderSnapshot(snap) {
   document.getElementById("kpi-wal-kb").textContent = `${disk.wal_kb ?? 0} KB`;
   document.getElementById("bar-disk").style.width = `${Math.min(100, ((disk.harvest_gb || 0) / (disk.max_harvest_gb || 30)) * 100)}%`;
   document.getElementById("kpi-updated").textContent = `Live SSE · Updated ${snap.ts_utc}`;
+
+  // Topic selector & active badge
+  const activeSlug = snap.active_topic || "path-tracing-neural-rendering";
+  document.getElementById("active-topic-tag").textContent = `Active: ${activeSlug}`;
+  topicsCache = snap.topics_detail || [];
+  const sel = document.getElementById("topic-select");
+  if (!topicFormInitialized && topicsCache.length > 0) {
+    sel.innerHTML = topicsCache
+      .map((t) => `<option value="${esc(t.slug)}" ${t.slug === activeSlug ? "selected" : ""}>${esc(t.slug)}</option>`)
+      .join("") + `<option value="__new__">+ New Topic...</option>`;
+    const cur = topicsCache.find((t) => t.slug === activeSlug) || topicsCache[0];
+    document.getElementById("topic-slug").value = cur.slug;
+    document.getElementById("topic-prompt").value = cur.prompt;
+    topicFormInitialized = true;
+  }
 
   // Models list
   const models = (nim.models) || {};
@@ -204,6 +221,44 @@ async function triggerSchedule(mode) {
   const data = await resp.json();
   document.getElementById("action-title").textContent = `Scheduler ${mode}: ${data.status}`;
   document.getElementById("action-output").textContent = data.output || "Done.";
+}
+
+function onTopicSelect() {
+  const val = document.getElementById("topic-select").value;
+  if (val === "__new__") {
+    document.getElementById("topic-slug").value = "";
+    document.getElementById("topic-prompt").value = "";
+    document.getElementById("topic-slug").focus();
+    return;
+  }
+  const found = topicsCache.find((t) => t.slug === val);
+  if (found) {
+    document.getElementById("topic-slug").value = found.slug;
+    document.getElementById("topic-prompt").value = found.prompt;
+  }
+}
+
+async function saveTopic() {
+  const slug = document.getElementById("topic-slug").value.trim();
+  const prompt = document.getElementById("topic-prompt").value.trim();
+  const banner = document.getElementById("action-banner");
+  banner.classList.remove("hidden");
+  document.getElementById("action-title").textContent = "Saving & Activating Topic...";
+  document.getElementById("action-output").textContent = "Updating topic YAML, clearing weekly plan cache, and updating 24/7 schedule...";
+  try {
+    const resp = await fetch("/api/topics/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ZRC-CSRF": CSRF },
+      body: JSON.stringify({ slug, prompt }),
+    });
+    const data = await resp.json();
+    document.getElementById("action-title").textContent = resp.ok ? `Topic Active: ${data.slug}` : `Error (${resp.status})`;
+    document.getElementById("action-output").textContent = data.output || data.detail || JSON.stringify(data, null, 2);
+    if (resp.ok) topicFormInitialized = false;
+  } catch (err) {
+    document.getElementById("action-title").textContent = "Save Topic Error";
+    document.getElementById("action-output").textContent = String(err);
+  }
 }
 
 function connectSSE() {
