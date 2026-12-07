@@ -313,6 +313,11 @@ class HarvesterOrchestrator:
         self.store.start_run(run_ulid, self.topic.slug, slot_utc)
 
         try:
+            # Crash recovery: return any orphaned RUNNING downloads from a prior power/network cut back to QUEUED
+            reaped = self.store.reap_stale_running_items(stale_seconds=600)
+            if reaped > 0:
+                self.store.log_event("WARNING", "crash_recovery", "orchestrator", f"Recovered {reaped} interrupted items back to QUEUED")
+
             # Real disk guard enforcement (prunes old binaries & switches to metadata-only if still over cap)
             harvest_gb, free_gb = get_disk_usage_gb(self.paths.harvest_dir)
             metadata_only = False
@@ -336,10 +341,15 @@ class HarvesterOrchestrator:
             plan = await self.ensure_query_plan()
             plan_hash = self._plan_hash(plan)
             pages = drill_pages if drill_pages is not None else self.topic.limits.drill_pages_per_cycle
+            drain_cap = max_downloads if max_downloads is not None else max(15, self.topic.limits.max_binary_downloads_per_hour)
 
-            # 1. Dual-Direction Discovery (Forward Watch + Backward Drill)
+            # Backpressure: if durable queue already holds >= drain_cap items, drain them FIRST before advancing backward cursors!
+            queued_before = self.store.count_queued_items()
+            effective_drill_pages = 0 if queued_before >= drain_cap else pages
+
+            # 1. Dual-Direction Discovery (Forward Watch + Backpressure-Gated Backward Drill)
             raw_candidates, dir_stats = await self._discover_dual_direction(
-                plan, mode=mode, drill_pages=pages, seminal_backfill=seminal_backfill
+                plan, mode=mode, drill_pages=effective_drill_pages, seminal_backfill=seminal_backfill
             )
 
             # Deduplicate within the same run by canonical_id
@@ -351,7 +361,7 @@ class HarvesterOrchestrator:
             candidates = list(seen_in_run.values())
             discovered_count = len(candidates)
 
-            # 2. Tier 0/1/3 pre-download dedup + persistent seen_candidates skip (saves NIM quota!)
+            # 2. Tier 0/1/3 pre-download dedup + persistent seen_candidates skip (NO [:64] truncation!)
             novel_candidates: list[dict[str, Any]] = []
             dedup_dropped = 0
             for c in candidates:
@@ -376,10 +386,7 @@ class HarvesterOrchestrator:
                 c["supersedes_item_id"] = pre.supersedes_item_id
                 novel_candidates.append(c)
 
-            # Cap NIM rerank input to <= 64 novel items per cycle (2 NIM calls @ 32/batch)
-            novel_candidates = novel_candidates[:64]
-
-            # 3. Reranking (Nemotron-3.5-Rerank-8B -> 1B, or BM25 fallback)
+            # 3. Reranking ALL novel candidates (gateway.rerank() batches in chunks of 32 automatically!)
             passages = [f"{c['title']}\n{c.get('abstract', '')}" for c in novel_candidates]
             rerank_model_used = "local:bm25"
             if novel_candidates:
@@ -407,22 +414,17 @@ class HarvesterOrchestrator:
                     self.topic.slug, plan_hash, rej["canonical_id"], rej["source"], "REJECTED_FLOOR", rej.get("rerank_prob")
                 )
 
-            # 40% Forward / 60% Backward fair partition with dynamic spillover
-            cap = max_downloads if max_downloads is not None else self.topic.limits.max_binary_downloads_per_hour
-            fwd_acc = [c for c in accepted if c.get("direction") != "backward"]
-            bwd_acc = [c for c in accepted if c.get("direction") == "backward"]
-            fwd_quota = max(1, int(round(cap * 0.4))) if fwd_acc else 0
-            bwd_quota = cap - fwd_quota
-            chosen_fwd = fwd_acc[:fwd_quota]
-            chosen_bwd = bwd_acc[:bwd_quota]
-            rem = cap - (len(chosen_fwd) + len(chosen_bwd))
-            if rem > 0:
-                spill = [c for c in accepted if c not in chosen_fwd and c not in chosen_bwd][:rem]
-                top_k = chosen_fwd + chosen_bwd + spill
+            # DURABLE ENQUEUE: Save 100% of relevant items (#1, #11, #50, #80...) to SQLite QUEUED — ZERO SILENT DROPS!
+            enqueued_now = 0
+            if not dry_run:
+                for c in accepted:
+                    if self.store.enqueue_item(c):
+                        enqueued_now += 1
+                top_k = self.store.claim_queued_items(limit=drain_cap)
             else:
-                top_k = chosen_fwd + chosen_bwd
+                top_k = accepted[:drain_cap]
 
-            # 5. Embeddings & Tier-4 Cross-Modal Soft Clustering (guarded against transient NIM errors!)
+            # 5. Embeddings & Tier-4 Cross-Modal Soft Clustering on claimed batch
             embed_model_used = "none"
             final_winners: list[dict[str, Any]] = []
             if top_k:
@@ -447,12 +449,14 @@ class HarvesterOrchestrator:
                     )
                     if dec.action != "KEEP":
                         dedup_dropped += 1
+                        if not dry_run:
+                            self.store.set_item_state(c["item_id"], "DROPPED_DUP")
                         continue
                     c["work_cluster_id"] = dec.work_cluster_id
                     c["_vec"] = vec
                     final_winners.append(c)
 
-            # 6. Tool-less Triage (Nemotron-3.5-Super-VL-120B high) — ACTUALLY HONORS `keep=False`!
+            # 6. Tool-less Triage (Nemotron-3.5-Super-VL-120B high) — honors keep=False cleanly!
             if final_winners and not self.gateway.degraded_mode and not dry_run:
                 final_winners = await self._run_toolless_triage(final_winners, plan_hash)
 
@@ -518,21 +522,22 @@ class HarvesterOrchestrator:
                     ],
                 }
 
-            # 7. Stage Artifacts Atomically
+            # 7. Per-item crash-safe download + immediate incremental commit to target_slot_dir & SQLite!
             stage_root = self.paths.staging_dir / run_ulid
-            for sub in ("papers", "videos", "web_social"):
-                (stage_root / sub).mkdir(parents=True, exist_ok=True)
-
-            manifest_items = await self._materialize_staged_artifacts(
-                final_winners, stage_root, skip_captions=skip_captions, metadata_only=metadata_only
-            )
-
             target_slot_dir = self.paths.harvest_dir / day_str / slot_name
             for sub in ("papers", "videos", "web_social"):
+                (stage_root / sub).mkdir(parents=True, exist_ok=True)
                 (target_slot_dir / sub).mkdir(parents=True, exist_ok=True)
-                for f in (stage_root / sub).iterdir():
-                    if f.is_file():
-                        atomic_replace_win(f, target_slot_dir / sub / f.name)
+
+            manifest_items = await self._materialize_staged_artifacts(
+                final_winners,
+                stage_root,
+                target_slot_dir=target_slot_dir,
+                slot_utc=slot_utc,
+                embed_model_used=embed_model_used,
+                skip_captions=skip_captions,
+                metadata_only=metadata_only,
+            )
 
             report_md = self._build_hour_report(
                 run_ulid, slot_utc, mode, dir_stats, discovered_count, dedup_dropped, manifest_items, rerank_model_used, embed_model_used
@@ -541,6 +546,7 @@ class HarvesterOrchestrator:
             tmp_report.write_text(report_md, encoding="utf-8")
             atomic_replace_win(tmp_report, target_slot_dir / "HOUR_REPORT.md")
 
+            queued_remaining = self.store.count_queued_items()
             manifest = {
                 "schema_version": "zrc.harvest.manifest.v1",
                 "run_ulid": run_ulid,
@@ -555,6 +561,8 @@ class HarvesterOrchestrator:
                 "stats": {
                     **dir_stats,
                     "discovered": discovered_count,
+                    "enqueued_now": enqueued_now,
+                    "queued_remaining": queued_remaining,
                     "dedup_dropped": dedup_dropped,
                     "accepted": len(manifest_items),
                 },
@@ -564,37 +572,6 @@ class HarvesterOrchestrator:
             tmp_manifest.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
             atomic_replace_win(tmp_manifest, target_slot_dir / "MANIFEST.json")
 
-            for c, mitem in zip(final_winners, manifest_items):
-                self.store.upsert_item(
-                    {
-                        "item_id": c["item_id"],
-                        "canonical_id": c["canonical_id"],
-                        "kind": mitem["kind"],
-                        "modality": c["modality"],
-                        "source": c["source"],
-                        "state": "COMMITTED",
-                        "title": c["title"],
-                        "canonical_url": c["canonical_url"],
-                        "published_date": c.get("published_date"),
-                        "file_sha256": mitem.get("file_sha256"),
-                        "content_sha256": c.get("content_sha256"),
-                        "work_cluster_id": c["work_cluster_id"],
-                        "supersedes_item_id": c.get("supersedes_item_id"),
-                        "slot_utc": slot_utc,
-                        "local_path": mitem["local_path"],
-                        "rerank_prob": c.get("rerank_prob"),
-                        "final_score": c.get("final_score"),
-                        "meta": {
-                            "direction": c.get("direction", "forward"),
-                            "scores": c["scores"],
-                            "triage_summary": c.get("triage_summary", ""),
-                            "extracted_links": c.get("extracted_links", []),
-                        },
-                    }
-                )
-                if "_vec" in c and embed_model_used != "none":
-                    self.store.save_vector(c["item_id"], embed_model_used, c["modality"], c["_vec"])
-
             shutil.rmtree(stage_root, ignore_errors=True)
             self.store.finish_run(
                 run_ulid, "COMMITTED", self.gateway.degraded_mode,
@@ -602,8 +579,8 @@ class HarvesterOrchestrator:
             )
             self.store.log_event(
                 "INFO", "run_complete", "orchestrator",
-                f"Committed {len(manifest_items)} items ({mode}: fwd {dir_stats['forward_found']}, drill {dir_stats['backward_found']}) -> {slot_utc}",
-                {"slot_utc": slot_utc, "run_ulid": run_ulid, **dir_stats},
+                f"Committed {len(manifest_items)} items (queued remaining: {queued_remaining}) -> {slot_utc}",
+                {"slot_utc": slot_utc, "run_ulid": run_ulid, "queued_remaining": queued_remaining, **dir_stats},
             )
             self.store.checkpoint()
             return {
@@ -614,6 +591,8 @@ class HarvesterOrchestrator:
                 "mode": mode,
                 **dir_stats,
                 "discovered": discovered_count,
+                "enqueued_now": enqueued_now,
+                "queued_remaining": queued_remaining,
                 "dedup_dropped": dedup_dropped,
                 "accepted": len(manifest_items),
                 "nim_calls": self.gateway.calls_made_this_session,
@@ -658,6 +637,7 @@ class HarvesterOrchestrator:
                         self.store.mark_seen_candidate(
                             self.topic.slug, plan_hash, c["canonical_id"], c["source"], "TRIAGE_DROP", c.get("rerank_prob")
                         )
+                        self.store.set_item_state(c["item_id"], "DROPPED_TRIAGE")
                         continue
                     if verdict:
                         c["triage_summary"] = verdict.summary
@@ -674,6 +654,9 @@ class HarvesterOrchestrator:
         winners: list[dict[str, Any]],
         stage_root: Path,
         *,
+        target_slot_dir: Path,
+        slot_utc: str,
+        embed_model_used: str,
         skip_captions: bool = False,
         metadata_only: bool = False,
     ) -> list[dict[str, Any]]:
@@ -708,7 +691,7 @@ class HarvesterOrchestrator:
                     ) * 1024 * 1024
                     try:
                         if "arxiv.org" in dl_url.lower():
-                            await self.arxiv_pacer.wait()  # Enforce >= 3.5s on arXiv downloads too!
+                            await self.arxiv_pacer.wait()
                         _, _, file_sha = await safe_stream_download(client, dl_url, dst, max_bytes=max_bytes)
                         if is_tar:
                             head = dst.read_bytes()[:4]
@@ -762,26 +745,59 @@ class HarvesterOrchestrator:
                     (stage_root / "web_social" / fname).write_text(md_text, encoding="utf-8")
                     local_rel = f"web_social/{fname}"
 
-                manifest_items.append(
+                # Crash-safe incremental commit: move THIS item atomically to target_slot_dir & mark COMMITTED NOW!
+                staged_file = stage_root / local_rel
+                if staged_file.is_file():
+                    atomic_replace_win(staged_file, target_slot_dir / local_rel)
+
+                mitem = {
+                    "item_id": c["item_id"],
+                    "canonical_id": c["canonical_id"],
+                    "kind": effective_kind,
+                    "modality": c["modality"],
+                    "source": c["source"],
+                    "direction": c.get("direction", "forward"),
+                    "work_cluster_id": c["work_cluster_id"],
+                    "supersedes_item_id": c.get("supersedes_item_id"),
+                    "title": c["title"],
+                    "canonical_url": c["canonical_url"],
+                    "local_path": local_rel,
+                    "file_sha256": file_sha,
+                    "published_date": c.get("published_date"),
+                    "scores": c["scores"],
+                    "triage_summary": c.get("triage_summary", ""),
+                    "extracted_links": c.get("extracted_links", []),
+                }
+                self.store.upsert_item(
                     {
                         "item_id": c["item_id"],
                         "canonical_id": c["canonical_id"],
                         "kind": effective_kind,
                         "modality": c["modality"],
                         "source": c["source"],
-                        "direction": c.get("direction", "forward"),
-                        "work_cluster_id": c["work_cluster_id"],
-                        "supersedes_item_id": c.get("supersedes_item_id"),
+                        "state": "COMMITTED",
                         "title": c["title"],
                         "canonical_url": c["canonical_url"],
-                        "local_path": local_rel,
-                        "file_sha256": file_sha,
                         "published_date": c.get("published_date"),
-                        "scores": c["scores"],
-                        "triage_summary": c.get("triage_summary", ""),
-                        "extracted_links": c.get("extracted_links", []),
+                        "file_sha256": file_sha,
+                        "content_sha256": c.get("content_sha256"),
+                        "work_cluster_id": c["work_cluster_id"],
+                        "supersedes_item_id": c.get("supersedes_item_id"),
+                        "slot_utc": slot_utc,
+                        "local_path": local_rel,
+                        "rerank_prob": c.get("rerank_prob"),
+                        "final_score": c.get("final_score"),
+                        "meta": {
+                            "direction": c.get("direction", "forward"),
+                            "scores": c["scores"],
+                            "triage_summary": c.get("triage_summary", ""),
+                            "extracted_links": c.get("extracted_links", []),
+                        },
                     }
                 )
+                if "_vec" in c and embed_model_used != "none":
+                    self.store.save_vector(c["item_id"], embed_model_used, c["modality"], c["_vec"])
+                manifest_items.append(mitem)
         return manifest_items
 
     @staticmethod

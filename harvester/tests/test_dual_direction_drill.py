@@ -147,3 +147,46 @@ async def test_video_fetch_captions_false_never_invokes_ytdlp(tmp_path: Path) ->
         md = await agent.capture_caption_markdown(cand, fetch_captions=False, jitter=False)
         assert mock_sub.call_count == 0
         assert "https://arxiv.org/abs/2512.08296" in md
+
+
+def test_durable_queue_never_drops_item_11_and_recovers_after_crash(tmp_path: Path) -> None:
+    store = HarvesterStore(tmp_path / "state.db")
+    # Enqueue 25 relevant items (#1 .. #25) — NONE may ever be dropped!
+    for i in range(1, 26):
+        ok = store.enqueue_item(
+            {
+                "item_id": f"arxiv:2512.{10000 + i}v1",
+                "canonical_id": f"arxiv:2512.{10000 + i}v1",
+                "kind": "pdf",
+                "modality": "paper",
+                "source": "arxiv",
+                "title": f"Important Path Tracing Paper #{i}",
+                "canonical_url": f"https://arxiv.org/abs/2512.{10000 + i}v1",
+                "rerank_prob": 0.90 - i * 0.01,
+                "final_score": 0.90 - i * 0.01,
+            }
+        )
+        assert ok is True
+
+    assert store.count_queued_items() == 25
+
+    # Batch 1 claims top 10 (#1..#10); simulate crash after committing only #1..#7!
+    b1 = store.claim_queued_items(limit=10)
+    assert len(b1) == 10
+    assert store.count_queued_items() == 15
+    for item in b1[:7]:
+        store.set_item_state(item["item_id"], "COMMITTED")
+
+    # Simulate restart crash recovery: #8..#10 left RUNNING must be recovered back to QUEUED!
+    reaped = store.reap_stale_running_items(stale_seconds=0)
+    assert reaped == 3
+    assert store.count_queued_items() == 18
+
+    # Drain remaining 18 items in 2 more batches -> ALL 25/25 committed with ZERO lost items!
+    b2 = store.claim_queued_items(limit=10)
+    b3 = store.claim_queued_items(limit=10)
+    assert len(b2) == 10 and len(b3) == 8
+    for item in b2 + b3:
+        store.set_item_state(item["item_id"], "COMMITTED")
+    assert store.count_queued_items() == 0
+    assert store.get_item_counts()["COMMITTED"] == 25

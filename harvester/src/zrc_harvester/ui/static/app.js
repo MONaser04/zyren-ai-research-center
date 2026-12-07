@@ -105,7 +105,7 @@ function renderSnapshot(snap) {
     stopBtn.classList.remove("hidden");
     if (contActive) {
       if (cont.mode) document.getElementById("sel-mode").value = cont.mode;
-      if (cont.interval_minutes) document.getElementById("sel-interval").value = String(cont.interval_minutes);
+      if (cont.interval_minutes !== undefined) document.getElementById("sel-interval").value = String(cont.interval_minutes);
       if (cont.duration_hours !== undefined) document.getElementById("sel-duration").value = String(cont.duration_hours);
     }
   } else {
@@ -147,8 +147,9 @@ function renderSnapshot(snap) {
       ? sched.next_run || "Every Hour"
       : "Manual Only";
   const lastRun = (snap.runs || [])[0];
+  const paceTxt = cont.interval_minutes === 0 ? "Continuous Stream" : `Every ${cont.interval_minutes}m`;
   document.getElementById("hero-last-run").textContent = contActive && cont.ends_at_epoch > 0
-    ? `Auto-stops in ${formatCountdown(cont.ends_at_epoch)} · Every ${cont.interval_minutes}m`
+    ? `Auto-stops in ${formatCountdown(cont.ends_at_epoch)} · ${paceTxt}`
     : lastRun
       ? `Last run: ${relativeTime(lastRun.started_at)} (${lastRun.accepted_count} saved)`
       : "No completed runs yet";
@@ -174,10 +175,12 @@ function renderSnapshot(snap) {
       : "Ready — Click Start Continuous Now to Begin Harvesting";
   }
 
-  // 3 Simple Human Metrics
+  // 4 Simple Human Metrics
   const totalSynced = (counts.PROMOTED || 0) + (counts.COMMITTED || 0);
+  const queuedCnt = (counts.QUEUED || 0) + (counts.RUNNING || 0);
   const okSources = sources.filter((s) => s.last_status === "ok").length;
   document.getElementById("m-synced").textContent = totalSynced;
+  document.getElementById("m-queued").textContent = queuedCnt;
   document.getElementById("m-sources").textContent = sources.length ? `${okSources} / ${sources.length}` : "Ready";
   document.getElementById("m-schedule").textContent = sched.enabled ? "ON" : "PAUSED";
   document.getElementById("live-updated-label").textContent = `Live · Updated ${relativeTime(snap.ts_utc)}`;
@@ -424,9 +427,10 @@ async function triggerAction(name) {
 
 async function startContinuous() {
   const mode = document.getElementById("sel-mode").value || "dual";
-  const interval_minutes = Number(document.getElementById("sel-interval").value || 15);
+  const interval_minutes = Number(document.getElementById("sel-interval").value);
   const duration_hours = Number(document.getElementById("sel-duration").value || 24);
-  showToast("Starting Dual-Direction Engine...", `Mode: ${mode} · Pace: every ${interval_minutes}m · Duration: ${duration_hours === 0 ? "Unlimited" : duration_hours + "h"}`);
+  const paceLabel = interval_minutes === 0 ? "Continuous Stream" : `every ${interval_minutes}m`;
+  showToast("Starting Dual-Direction Engine...", `Mode: ${mode} · Pace: ${paceLabel} · Duration: ${duration_hours === 0 ? "Unlimited" : duration_hours + "h"}`);
   try {
     const resp = await fetch("/api/actions/start-continuous", {
       method: "POST",

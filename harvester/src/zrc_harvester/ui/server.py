@@ -35,7 +35,7 @@ class TopicUpdateRequest(BaseModel):
 
 class ContinuousStartRequest(BaseModel):
     mode: str = Field(default="dual", pattern="^(dual|forward|backward)$")
-    interval_minutes: int = Field(default=15, ge=5, le=180)
+    interval_minutes: int = Field(default=0, ge=0, le=180)  # 0 = Continuous Stream (no idle sleep while queue/cursors active)
     duration_hours: int = Field(default=24, ge=0, le=168)  # 0 = Unlimited until manually stopped
     drill_pages: int = Field(default=2, ge=1, le=6)
 
@@ -602,7 +602,18 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                         break
                     if ends_at > 0 and time.time() >= ends_at:
                         break
-                    sleep_s = body.interval_minutes * 60.0
+                    if body.interval_minutes == 0:
+                        # Continuous Stream mode: only pause 5s while queue or active backward cursors have work!
+                        rw_chk = HarvesterStore(resolved_paths.db_path)
+                        has_queue = rw_chk.count_queued_items() > 0
+                        now_ep = time.time()
+                        has_bwd = any(
+                            c["status"] == "ACTIVE" and now_ep >= float(c.get("cooldown_until") or 0.0)
+                            for c in rw_chk.list_cursors(active, direction="backward")
+                        )
+                        sleep_s = 5.0 if (has_queue or (body.mode != "forward" and has_bwd)) else 900.0
+                    else:
+                        sleep_s = body.interval_minutes * 60.0
                     if ends_at > 0:
                         sleep_s = min(sleep_s, max(0.0, ends_at - time.time()))
                     if sleep_s <= 0:

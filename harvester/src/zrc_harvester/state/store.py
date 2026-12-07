@@ -712,6 +712,129 @@ class HarvesterStore:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    # --- Durable Producer-Consumer Queue (ZERO dropped #11+ items + Crash Recovery) ---
+
+    def enqueue_item(self, candidate: dict[str, Any]) -> bool:
+        """Persist a relevant candidate into SQLite as QUEUED (never overwrites COMMITTED/PROMOTED)."""
+        if self.read_only:
+            return False
+        now = utc_now_iso()
+        # Store full candidate payload cleanly without numpy arrays
+        payload = {k: v for k, v in candidate.items() if not k.startswith("_")}
+        with self.connect() as conn:
+            existing = conn.execute("SELECT state FROM items WHERE item_id = ?", (candidate["item_id"],)).fetchone()
+            if existing and existing["state"] in ("COMMITTED", "PROMOTED", "RUNNING"):
+                return False
+            conn.execute(
+                """
+                INSERT INTO items (
+                    item_id, canonical_id, kind, modality, source, state, title,
+                    canonical_url, published_date, file_sha256, content_sha256,
+                    work_cluster_id, supersedes_item_id, rerank_prob, final_score,
+                    meta_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(item_id) DO UPDATE SET
+                    state = 'QUEUED',
+                    work_cluster_id = COALESCE(excluded.work_cluster_id, items.work_cluster_id),
+                    rerank_prob = COALESCE(excluded.rerank_prob, items.rerank_prob),
+                    final_score = COALESCE(excluded.final_score, items.final_score),
+                    meta_json = excluded.meta_json,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    candidate["item_id"],
+                    candidate["canonical_id"],
+                    candidate["kind"],
+                    candidate["modality"],
+                    candidate["source"],
+                    candidate["title"],
+                    candidate["canonical_url"],
+                    candidate.get("published_date"),
+                    candidate.get("file_sha256"),
+                    candidate.get("content_sha256"),
+                    candidate.get("work_cluster_id"),
+                    candidate.get("supersedes_item_id"),
+                    candidate.get("rerank_prob"),
+                    candidate.get("final_score"),
+                    json.dumps(payload),
+                    now,
+                    now,
+                ),
+            )
+            return True
+
+    def count_queued_items(self) -> int:
+        with self.connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS c FROM items WHERE state = 'QUEUED'").fetchone()
+            return int(row["c"]) if row else 0
+
+    def reap_stale_running_items(self, stale_seconds: int = 600) -> int:
+        """Crash recovery: reset orphaned RUNNING items (from network/power loss) back to QUEUED."""
+        if self.read_only:
+            return 0
+        from datetime import timedelta
+
+        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=stale_seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with self.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = conn.execute(
+                    """
+                    UPDATE items
+                    SET state = 'QUEUED', updated_at = ?
+                    WHERE state = 'RUNNING' AND updated_at <= ?
+                    """,
+                    (utc_now_iso(), cutoff),
+                )
+                reaped = cur.rowcount
+                conn.execute("COMMIT")
+                return reaped
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+
+    def claim_queued_items(self, limit: int = 15) -> list[dict[str, Any]]:
+        """Atomically claim top-scoring QUEUED items (marking RUNNING) so concurrent runs never double-work."""
+        if self.read_only or limit <= 0:
+            return []
+        now = utc_now_iso()
+        with self.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT item_id, meta_json, work_cluster_id, rerank_prob, final_score
+                    FROM items
+                    WHERE state = 'QUEUED'
+                    ORDER BY final_score DESC, created_at ASC
+                    LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+                claimed: list[dict[str, Any]] = []
+                for r in rows:
+                    conn.execute(
+                        "UPDATE items SET state = 'RUNNING', updated_at = ? WHERE item_id = ?",
+                        (now, r["item_id"]),
+                    )
+                    try:
+                        cand = json.loads(r["meta_json"] or "{}")
+                    except json.JSONDecodeError:
+                        cand = {}
+                    cand["item_id"] = r["item_id"]
+                    if r["work_cluster_id"]:
+                        cand["work_cluster_id"] = r["work_cluster_id"]
+                    if r["rerank_prob"] is not None:
+                        cand["rerank_prob"] = float(r["rerank_prob"])
+                    if r["final_score"] is not None:
+                        cand["final_score"] = float(r["final_score"])
+                    claimed.append(cand)
+                conn.execute("COMMIT")
+                return claimed
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+
     # --- Namespaced Embeddings ---
 
     def save_vector(self, item_id: str, model_id: str, modality: str, vec: np.ndarray) -> None:

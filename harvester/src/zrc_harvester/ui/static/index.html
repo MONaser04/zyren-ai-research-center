@@ -85,9 +85,9 @@
             </label>
             <label class="ctrl-mini">Cycle Pace
               <select id="sel-interval" class="input input-sm">
-                <option value="5">Every 5 min (Fast Dig)</option>
-                <option value="15" selected>Every 15 min (Balanced Dig)</option>
-                <option value="30">Every 30 min</option>
+                <option value="0" selected>Continuous Stream (No Idle While Digging)</option>
+                <option value="5">Every 5 min</option>
+                <option value="15">Every 15 min</option>
                 <option value="60">Every 60 min (Light Watch)</option>
               </select>
             </label>
@@ -127,11 +127,15 @@
           <div class="mono-muted" id="live-elapsed">Harvest running live...</div>
         </div>
 
-        <!-- 3 Simple Human Metrics -->
-        <div class="hero-metrics">
+        <!-- 4 Simple Human Metrics -->
+        <div class="hero-metrics" style="grid-template-columns: repeat(4, 1fr);">
           <div class="metric-tile">
             <div class="metric-num" id="m-synced">0</div>
             <div class="metric-label">Research Items in ZRC</div>
+          </div>
+          <div class="metric-tile">
+            <div class="metric-num" id="m-queued">0</div>
+            <div class="metric-label">Queued (Safe in SQLite)</div>
           </div>
           <div class="metric-tile">
             <div class="metric-num" id="m-sources">0 / 0</div>
