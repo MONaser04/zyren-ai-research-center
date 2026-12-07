@@ -368,7 +368,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
     @app.post("/api/actions/run")
     async def action_run(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
         _verify_csrf(x_zrc_csrf)
-        return await _dispatch_cli("run_once", ["run", "--once", "--zrc-root", str(resolved_zrc)])
+        return await _dispatch_cli("run_once", ["run", "--once", "--auto-promote", "--zrc-root", str(resolved_zrc)])
 
     @app.post("/api/actions/promote")
     async def action_promote(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:

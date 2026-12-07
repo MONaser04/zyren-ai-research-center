@@ -36,8 +36,8 @@ try {
 
 if ($RegisterSchedule) {
     $UvPath = (Get-Command uv).Source
-    $TaskCmd = "`"$UvPath`" run --directory `"$HarvesterDir`" zrc-harvest run --once --topic $Topic --zrc-root `"$MainRepo`""
-    Write-Output "Registering Windows Task Scheduler hourly task 'ZRC-Harvester-Hourly'..."
+    $TaskCmd = "`"$UvPath`" run --directory `"$HarvesterDir`" zrc-harvest run --once --auto-promote --topic $Topic --zrc-root `"$MainRepo`""
+    Write-Output "Registering Windows Task Scheduler hourly task 'ZRC-Harvester-Hourly' (with --auto-promote)..."
     schtasks /Create /F /SC HOURLY /MO 1 /TN "ZRC-Harvester-Hourly" /TR $TaskCmd
 }
 

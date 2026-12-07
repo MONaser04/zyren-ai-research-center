@@ -139,6 +139,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--seminal", action="store_true")
     p_run.add_argument("--max-downloads", type=int, default=None)
     p_run.add_argument("--skip-captions", action="store_true")
+    p_run.add_argument("--auto-promote", action="store_true", help="Automatically promote committed batches into ZRC v1.0")
+    p_run.add_argument("--clone-repos", action="store_true")
     p_run.add_argument("--zrc-root", type=Path, default=None)
 
     p_prom = sub.add_parser("promote", help="Promote harvested UTC batches into main ZRC v1.0")
@@ -204,6 +206,9 @@ def main(argv: list[str] | None = None) -> int:
                 skip_captions=args.skip_captions,
             )
         )
+        if args.auto_promote and not args.dry_run and res.get("status") == "COMMITTED":
+            prom = promote_since_watermark(paths, store, zrc_root, clone_repos=args.clone_repos)
+            res["auto_promote"] = prom
         print(json.dumps(res, indent=2))
         return 0
 
