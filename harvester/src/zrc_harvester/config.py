@@ -16,6 +16,9 @@ _ENV_ALIASES: dict[str, tuple[str, ...]] = {
     "OPENALEX_API_KEY": ("OPENALEX_API_KEY",),
     "GITHUB_TOKEN": ("GITHUB_TOKEN", "GH_TOKEN"),
     "YOUTUBE_API_KEY": ("YOUTUBE_API_KEY", "YT_API_KEY"),
+    "HF_TOKEN": ("HF_TOKEN", "HUGGINGFACE_TOKEN"),
+    "STACKEXCHANGE_KEY": ("STACKEXCHANGE_KEY", "SE_API_KEY"),
+    "TAVILY_API_KEY": ("TAVILY_API_KEY",),
     "S2_API_KEY": ("S2_API_KEY", "SEMANTIC_SCHOLAR_API_KEY"),
 }
 
@@ -105,7 +108,8 @@ class LimitsConfig(BaseModel):
     max_binary_downloads_per_hour: int = 10
     max_arxiv_eprint_per_hour: int = 6
     max_yt_caption_fetches_per_hour: int = 3
-    max_yt_caption_fetches_per_day: int = 20
+    max_yt_caption_fetches_per_day: int = 15
+    max_yt_search_calls_per_day: int = 8
     yt_sub_langs: str = "en"
     yt_sleep_subtitles_s: int = 5
     max_pdf_mb: int = 50
@@ -116,7 +120,7 @@ class LimitsConfig(BaseModel):
     max_harvest_disk_gb: float = 30.0
     unpromoted_binary_ttl_days: int = 14
     backfill_floor_date: str = "2018-01-01"
-    drill_pages_per_cycle: int = 2
+    drill_pages_per_cycle: int = 4
     dry_well_empty_pages: int = 5
 
 

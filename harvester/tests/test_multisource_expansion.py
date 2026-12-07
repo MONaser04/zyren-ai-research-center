@@ -1,0 +1,138 @@
+"""Unit tests for v1.1 100% Free Multi-Source Expansion, dedup fixes, stratified queue, and yt-dlp breaker."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from zrc_harvester.agents.orchestrator import HarvesterOrchestrator, QueryPlan
+from zrc_harvester.agents.video import extract_youtube_video_ids
+from zrc_harvester.config import HarvesterPaths, TopicConfig
+from zrc_harvester.gateway.pacer import (
+    clear_yt_cooldown_strikes,
+    is_yt_ban_stderr,
+    is_yt_cooldown_active,
+    trip_yt_cooldown,
+)
+from zrc_harvester.state.dedup import classify_url_modality, extract_canonical_identity
+from zrc_harvester.state.store import HarvesterStore
+
+
+def test_arxiv_doi_normalizes_to_arxiv_canonical_id() -> None:
+    cid, base, ver = extract_canonical_identity(
+        "https://doi.org/10.48550/arXiv.2401.12345",
+        doi="10.48550/arXiv.2401.12345",
+    )
+    assert cid == "arxiv:2401.12345v1"
+    assert base == "2401.12345"
+    assert ver == 1
+
+
+def test_new_canonical_ids_and_url_modality_reclassification() -> None:
+    yt_cid, _, _ = extract_canonical_identity("https://www.youtube.com/live/AtFBbMnUgoc?si=abc")
+    assert yt_cid == "yt:AtFBbMnUgoc"
+    kind, mod, extra = classify_url_modality("https://www.youtube.com/live/AtFBbMnUgoc", yt_cid)
+    assert (kind, mod, extra["video_id"]) == ("video_transcript", "video", "AtFBbMnUgoc")
+
+    # Reject Shorts and playlists from yt: canonical identity
+    short_cid, _, _ = extract_canonical_identity("https://www.youtube.com/shorts/AtFBbMnUgoc")
+    assert short_cid.startswith("url:")
+
+    or_cid, _, _ = extract_canonical_identity("https://openreview.net/forum?id=AbCdEf123")
+    assert or_cid == "openreview:AbCdEf123"
+    assert classify_url_modality("https://openreview.net/forum?id=AbCdEf123", or_cid)[:2] == ("pdf", "paper")
+
+    hf_s_cid, _, _ = extract_canonical_identity("https://huggingface.co/spaces/nvidia/gaussian-demo")
+    assert hf_s_cid == "hf:space/nvidia/gaussian-demo"
+    assert classify_url_modality("https://huggingface.co/spaces/nvidia/gaussian-demo", hf_s_cid)[:2] == ("hf_artifact", "code")
+
+    ccc_cid, _, _ = extract_canonical_identity("https://media.ccc.de/v/xdc2021-11-ray_tracing")
+    assert ccc_cid == "ccc:xdc2021-11-ray_tracing"
+    assert classify_url_modality("https://media.ccc.de/v/xdc2021-11-ray_tracing", ccc_cid)[:2] == ("video_transcript", "video")
+
+    se_cid, _, _ = extract_canonical_identity("https://computergraphics.stackexchange.com/questions/12345/restir-pdf")
+    assert se_cid == "se:computergraphics/12345"
+
+
+def test_extract_youtube_video_ids_filters_playlists_and_shorts() -> None:
+    urls = [
+        "https://www.youtube.com/watch?v=AtFBbMnUgoc&t=10s",
+        "https://youtu.be/AtFBbMnUgoc",
+        "https://www.youtube.com/shorts/3OKj0SQ_UTw",
+        "https://www.youtube.com/playlist?list=PL12345",
+        "https://www.youtube.com/@SIGGRAPH",
+        "https://www.youtube.com/live/2txz4nHM5KU",
+    ]
+    pairs = extract_youtube_video_ids(urls)
+    assert [vid for vid, _ in pairs] == ["AtFBbMnUgoc", "2txz4nHM5KU"]
+
+
+def test_modality_stratified_queue_prevents_video_starvation(tmp_path: Path) -> None:
+    store = HarvesterStore(tmp_path / "state.db")
+    # Enqueue 15 high-scoring papers (0.95) and 3 slightly lower-scoring videos (0.72)
+    for i in range(15):
+        store.enqueue_item(
+            {
+                "item_id": f"arxiv:2601.000{i:02d}v1",
+                "canonical_id": f"arxiv:2601.000{i:02d}v1",
+                "kind": "arxiv_latex",
+                "modality": "paper",
+                "source": "arxiv",
+                "title": f"Paper {i}",
+                "canonical_url": f"https://arxiv.org/abs/2601.000{i:02d}v1",
+                "rerank_prob": 0.95,
+                "final_score": 0.95,
+            },
+            topic_slug="test-topic",
+        )
+    for j in range(3):
+        store.enqueue_item(
+            {
+                "item_id": f"yt:vid0000000{j}",
+                "canonical_id": f"yt:vid0000000{j}",
+                "kind": "video_transcript",
+                "modality": "video",
+                "source": "youtube_search",
+                "title": f"SIGGRAPH Talk {j}",
+                "canonical_url": f"https://www.youtube.com/watch?v=vid0000000{j}",
+                "rerank_prob": 0.72,
+                "final_score": 0.72,
+            },
+            topic_slug="test-topic",
+        )
+
+    assert store.count_queued_items(topic_slug="test-topic") == 18
+    claimed = store.claim_queued_items(limit=10, topic_slug="test-topic")
+    assert len(claimed) == 10
+    claimed_videos = [c for c in claimed if c["modality"] == "video"]
+    assert len(claimed_videos) == 3, "Videos must NOT be starved by higher-scoring papers!"
+
+
+def test_yt_dlp_shared_cooldown_circuit_breaker(tmp_path: Path) -> None:
+    store = HarvesterStore(tmp_path / "state.db")
+    assert is_yt_ban_stderr("ERROR: Sign in to confirm you're not a bot")
+    assert is_yt_ban_stderr("HTTP Error 429: Too Many Requests")
+    assert not is_yt_ban_stderr("WARNING: No subtitles found")
+    assert not is_yt_cooldown_active(store)
+
+    trip_yt_cooldown(store, "HTTP Error 429: Too Many Requests", base_seconds=3600.0)
+    assert is_yt_cooldown_active(store)
+    clear_yt_cooldown_strikes(store)
+    assert store.get_watermark("yt_dlp_cooldown_strikes") == "0"
+
+
+def test_query_plan_sanitization_populates_video_se_and_lobsters(tmp_path: Path) -> None:
+    topic = TopicConfig(slug="rendering-test", prompt="Real-time path tracing, ReSTIR, and 3D Gaussian Splatting")
+    orch = HarvesterOrchestrator.__new__(HarvesterOrchestrator)
+    orch.topic = topic
+    plan = orch._sanitize_plan(
+        QueryPlan(
+            academic_queries=["path tracing OR ReSTIR"],
+            code_social_queries=["path tracing ReSTIR", "3D Gaussian Splatting"],
+            stackexchange_sites=["computergraphics", "invalid_site_xyz"],
+            lobsters_tags=["graphics", "not_a_real_tag"],
+            rerank_query="Real-time path tracing and neural rendering",
+        )
+    )
+    assert len(plan.video_queries) == 2
+    assert plan.stackexchange_sites == ["computergraphics"]
+    assert plan.lobsters_tags == ["graphics"]

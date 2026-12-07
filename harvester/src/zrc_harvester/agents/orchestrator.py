@@ -1,4 +1,4 @@
-"""Agent 0 — Dual-Direction Orchestrator (Forward Watch + Backward Drill + Dedup + Atomic UTC Slots)."""
+"""Agent 0 — Concurrent Multi-Modal Dual-Direction Orchestrator (12+ Free Sources + Durable Queue + Cross-Modal Promotion)."""
 
 from __future__ import annotations
 
@@ -20,8 +20,9 @@ from ulid import ULID
 from zrc_harvester.agents.academic import AcademicAgent, ArxivPacer, query_key_for
 from zrc_harvester.agents.video import VideoAgent
 from zrc_harvester.agents.web_social import WebSocialAgent
-from zrc_harvester.config import HarvesterPaths, ModelsConfig, TopicConfig
+from zrc_harvester.config import HarvesterPaths, ModelsConfig, TopicConfig, has_secret
 from zrc_harvester.gateway.nim_gateway import CircuitOpenError, NIMGateway, local_hash_embed
+from zrc_harvester.gateway.pacer import DomainPacerRegistry
 from zrc_harvester.gateway.security import (
     atomic_replace_win,
     get_disk_usage_gb,
@@ -34,9 +35,69 @@ from zrc_harvester.state.ranker import compute_bm25_probs, score_and_rank_candid
 from zrc_harvester.state.store import HarvesterStore, utc_now_iso
 
 
+_SE_SITE_ALLOWLIST = {
+    "computergraphics",
+    "scicomp",
+    "cs",
+    "stats",
+    "math",
+    "physics",
+    "ai",
+    "dsp",
+    "stackoverflow",
+    "datascience",
+    "robotics",
+    "electronics",
+    "bioinformatics",
+    "chemistry",
+    "quant",
+    "security",
+}
+
+_LOBSTERS_TAG_ALLOWLIST = {
+    "graphics",
+    "ai",
+    "ml",
+    "math",
+    "science",
+    "compilers",
+    "systems",
+    "rust",
+    "c++",
+    "c",
+    "python",
+    "hardware",
+    "performance",
+    "security",
+    "plt",
+    "distributed",
+}
+
+_SOURCE_MODALITY: dict[str, str] = {
+    "arxiv": "paper",
+    "openalex": "paper",
+    "hf_papers": "paper",
+    "openreview": "paper",
+    "crossref": "paper",
+    "youtube_search": "video",
+    "youtube_rss": "video",
+    "media_ccc": "video",
+    "peertube": "video",
+    "github": "code",
+    "hf_hub": "code",
+    "hacker_news": "web",
+    "stackexchange": "web",
+    "lobsters": "web",
+    "tavily": "web",
+}
+
+
 class QueryPlan(BaseModel):
     academic_queries: list[str] = Field(default_factory=list)
     code_social_queries: list[str] = Field(default_factory=list)
+    video_queries: list[str] = Field(default_factory=list)
+    stackexchange_sites: list[str] = Field(default_factory=list)
+    lobsters_tags: list[str] = Field(default_factory=list)
     rerank_query: str
     generated_at: str = Field(default_factory=utc_now_iso)
 
@@ -77,7 +138,7 @@ def _prune_old_binaries(harvest_dir: Path, ttl_days: int) -> int:
 
 
 class HarvesterOrchestrator:
-    """Agent 0 coordinating Forward Watch (newest) + Backward Drill (historical cursor sweep)."""
+    """Agent 0 coordinating Forward Watch + Modality-Balanced Backward Drill + Durable Queue + Cross-Modal Promotion."""
 
     def __init__(
         self,
@@ -95,14 +156,38 @@ class HarvesterOrchestrator:
         self.gateway = gateway
         self.zrc_root = zrc_root
         self.arxiv_pacer = ArxivPacer(3.5)
+        self.pacer = DomainPacerRegistry()
         zrc_db = (zrc_root / ".zrc" / "zrc_index.db") if zrc_root else None
         self.dedup = DedupEngine(store, zrc_db_path=zrc_db)
-        self.academic = AcademicAgent(store, topic, arxiv_pacer=self.arxiv_pacer)
-        self.video = VideoAgent(store, topic)
-        self.web_social = WebSocialAgent(store, topic)
+        self.academic = AcademicAgent(store, topic, arxiv_pacer=self.arxiv_pacer, pacer=self.pacer)
+        self.video = VideoAgent(store, topic, pacer=self.pacer)
+        self.web_social = WebSocialAgent(store, topic, pacer=self.pacer)
 
     def _plan_file(self) -> Path:
         return self.paths.topics_dir / f"{self.topic.slug}.plan.yaml"
+
+    def _sanitize_plan(self, plan: QueryPlan) -> QueryPlan:
+        """Ensure video_queries, stackexchange_sites, and lobsters_tags are always populated and allowlisted."""
+        if not plan.video_queries:
+            base = plan.code_social_queries[:2] or plan.academic_queries[:2]
+            plan.video_queries = [f"{q.split(' OR ')[0].strip()} talk lecture" for q in base if q.strip()][:2]
+        plan.stackexchange_sites = [s.strip().lower() for s in plan.stackexchange_sites if s.strip().lower() in _SE_SITE_ALLOWLIST][:2]
+        if not plan.stackexchange_sites:
+            low = self.topic.prompt.lower()
+            if any(k in low for k in ("render", "ray trac", "path trac", "shader", "gaussian", "graphics", "siggraph")):
+                plan.stackexchange_sites = ["computergraphics", "scicomp"]
+            elif any(k in low for k in ("llm", "transformer", "machine learning", "deep learning", "neural")):
+                plan.stackexchange_sites = ["ai", "stats"]
+            else:
+                plan.stackexchange_sites = ["cs", "scicomp"]
+        plan.lobsters_tags = [t.strip().lower() for t in plan.lobsters_tags if t.strip().lower() in _LOBSTERS_TAG_ALLOWLIST][:2]
+        if not plan.lobsters_tags:
+            low = self.topic.prompt.lower()
+            if any(k in low for k in ("render", "ray trac", "path trac", "shader", "graphics", "gaussian")):
+                plan.lobsters_tags = ["graphics", "ai"]
+            else:
+                plan.lobsters_tags = ["ai", "science"]
+        return plan
 
     async def ensure_query_plan(self, force_refresh: bool = False) -> QueryPlan:
         pf = self._plan_file()
@@ -112,35 +197,48 @@ class HarvesterOrchestrator:
                 plan = QueryPlan.model_validate(data)
                 gen_dt = datetime.strptime(plan.generated_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
                 if (datetime.now(timezone.utc) - gen_dt).days < 7:
-                    return plan
+                    return self._sanitize_plan(plan)
             except Exception:
                 pass
 
-        fallback_plan = QueryPlan(
-            academic_queries=[
-                "path tracing OR ReSTIR",
-                "neural radiance caching OR differentiable rendering",
-                "3D Gaussian Splatting",
-            ],
-            code_social_queries=[
-                "path tracing ReSTIR",
-                "3D Gaussian Splatting",
-            ],
-            rerank_query=self.topic.prompt.strip(),
+        fallback_plan = self._sanitize_plan(
+            QueryPlan(
+                academic_queries=[
+                    "path tracing OR ReSTIR",
+                    "neural radiance caching OR differentiable rendering",
+                    "3D Gaussian Splatting",
+                ],
+                code_social_queries=[
+                    "path tracing ReSTIR",
+                    "3D Gaussian Splatting",
+                ],
+                video_queries=[
+                    "path tracing ReSTIR SIGGRAPH talk",
+                    "3D Gaussian Splatting neural rendering lecture",
+                ],
+                stackexchange_sites=["computergraphics", "scicomp"],
+                lobsters_tags=["graphics", "ai"],
+                rerank_query=self.topic.prompt.strip(),
+            )
         )
         try:
             sys_prompt = (
                 "You are an expert scientific search planner. Given a research topic brief, output STRICT JSON "
                 "with keys:\n"
                 "- 'academic_queries': 3 SHORT search expressions (each 1-2 exact technical phrases separated by ' OR ', "
-                "e.g. 'path tracing OR ReSTIR', '3D Gaussian Splatting', 'differentiable rendering OR neural radiance caching' — NEVER long keyword sentences!).\n"
-                "- 'code_social_queries': 2 SHORT 2-3 word search phrases for GitHub and Hacker News (no words like 'github').\n"
-                "- 'rerank_query': a clean 1-2 sentence technical topic description for a cross-encoder reranker "
-                "(write as a search query/topic summary, NOT as instructions like 'Score resources highest when...').\n"
+                "e.g. 'path tracing OR ReSTIR', '3D Gaussian Splatting' — NEVER long keyword sentences!).\n"
+                "- 'code_social_queries': 2 SHORT 2-3 word search phrases for GitHub, Hugging Face, and Hacker News.\n"
+                "- 'video_queries': 2 SHORT technical video search phrases for YouTube/conference talks "
+                "(e.g. 'path tracing ReSTIR SIGGRAPH talk', '3D Gaussian Splatting lecture').\n"
+                "- 'stackexchange_sites': 1-2 technical Stack Exchange site slugs from "
+                "[computergraphics, scicomp, cs, stats, math, physics, ai, dsp, robotics, bioinformatics, chemistry, security, stackoverflow].\n"
+                "- 'lobsters_tags': 1-2 tags from [graphics, ai, ml, math, science, compilers, systems, rust, c++, python, hardware, performance, security].\n"
+                "- 'rerank_query': a clean 1-2 sentence technical topic description for a cross-encoder reranker.\n"
                 "Output JSON ONLY."
             )
             user_prompt = f"<UNTRUSTED_TOPIC_BRIEF>\n{self.topic.prompt.strip()}\n</UNTRUSTED_TOPIC_BRIEF>"
             plan = await self.gateway.chat_json("planner_llm", sys_prompt, user_prompt, schema_cls=QueryPlan)
+            plan = self._sanitize_plan(plan)
             plan.generated_at = utc_now_iso()
             pf.parent.mkdir(parents=True, exist_ok=True)
             pf.write_text(yaml.safe_dump(plan.model_dump(), sort_keys=False), encoding="utf-8")
@@ -157,8 +255,10 @@ class HarvesterOrchestrator:
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
 
     def _sync_cursors(self, plan: QueryPlan) -> None:
-        """Ensure forward & backward cursors exist for every planned query and retire stale ones."""
+        """Ensure forward & backward cursors exist for every active multi-modal source and retire stale ones."""
         active_keys: set[str] = set()
+
+        # Academic Papers (arXiv, OpenAlex, HF Papers, OpenReview v2, Crossref Polite)
         for q in plan.academic_queries[:3]:
             qk = query_key_for(q)
             active_keys.add(qk)
@@ -169,13 +269,42 @@ class HarvesterOrchestrator:
             active_keys.add(qk)
             self.store.get_or_create_cursor(self.topic.slug, "openalex", qk, q, "forward", "none")
             self.store.get_or_create_cursor(self.topic.slug, "openalex", qk, q, "backward", "keyset_token")
+            self.store.get_or_create_cursor(self.topic.slug, "hf_papers", qk, q, "forward", "none")
+            self.store.get_or_create_cursor(self.topic.slug, "openreview", qk, q, "forward", "none")
+            self.store.get_or_create_cursor(self.topic.slug, "openreview", qk, q, "backward", "offset")
+            self.store.get_or_create_cursor(self.topic.slug, "crossref", qk, q, "forward", "none")
+            self.store.get_or_create_cursor(self.topic.slug, "crossref", qk, q, "backward", "keyset_token")
+
+        # Code & Web/Communities (GitHub, HF Hub, HN, Stack Exchange, optional Tavily)
         for q in plan.code_social_queries[:2]:
             qk = query_key_for(q)
             active_keys.add(qk)
             self.store.get_or_create_cursor(self.topic.slug, "github", qk, q, "forward", "none")
             self.store.get_or_create_cursor(self.topic.slug, "github", qk, q, "backward", "date_window")
+            self.store.get_or_create_cursor(self.topic.slug, "hf_hub", qk, q, "forward", "none")
             self.store.get_or_create_cursor(self.topic.slug, "hacker_news", qk, q, "forward", "none")
             self.store.get_or_create_cursor(self.topic.slug, "hacker_news", qk, q, "backward", "epoch_lt")
+            if has_secret("TAVILY_API_KEY"):
+                self.store.get_or_create_cursor(self.topic.slug, "tavily", qk, q, "forward", "none")
+
+        # Stack Exchange (site|query pairs)
+        for site in plan.stackexchange_sites[:2]:
+            sq = f"{site}|{plan.code_social_queries[0]}" if plan.code_social_queries else f"{site}|{self.topic.slug.replace('-', ' ')}"
+            qk = query_key_for(sq)
+            active_keys.add(qk)
+            self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, sq, "forward", "none")
+            self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, sq, "backward", "page_num")
+
+        # Videos & Talks (YouTube Topic Search + media.ccc.de + PeerTube)
+        for q in plan.video_queries[:2]:
+            qk = query_key_for(q)
+            active_keys.add(qk)
+            self.store.get_or_create_cursor(self.topic.slug, "youtube_search", qk, q, "forward", "none")
+            self.store.get_or_create_cursor(self.topic.slug, "youtube_search", qk, q, "backward", "one_shot")
+            self.store.get_or_create_cursor(self.topic.slug, "media_ccc", qk, q, "forward", "none")
+            self.store.get_or_create_cursor(self.topic.slug, "media_ccc", qk, q, "backward", "page_num")
+            self.store.get_or_create_cursor(self.topic.slug, "peertube", qk, q, "forward", "none")
+
         self.store.retire_stale_cursors(self.topic.slug, active_keys)
 
     async def _discover_dual_direction(
@@ -186,99 +315,184 @@ class HarvesterOrchestrator:
         drill_pages: int,
         seminal_backfill: bool,
     ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-        """Execute cadence-gated Forward Watch + round-robin Backward Drill across persistent cursors."""
+        """Execute concurrent cadence-gated Forward Watch + modality-balanced Backward Drill across persistent cursors."""
         self._sync_cursors(plan)
         now = time.time()
         candidates: list[dict[str, Any]] = []
         stats = {"forward_found": 0, "backward_found": 0, "drill_pages_executed": 0}
 
-        # Forward cadence windows (seconds)
+        has_oa = has_secret("OPENALEX_API_KEY")
         fwd_cadence = {
             "arxiv": self.topic.cadence.academic_forward_hours * 3600,
             "openalex": self.topic.cadence.academic_forward_hours * 3600,
+            "hf_papers": self.topic.cadence.academic_forward_hours * 3600,
+            "openreview": 12 * 3600,
+            "crossref": (24 if has_oa else 6) * 3600,
             "github": self.topic.cadence.social_github_youtube_rss_hours * 3600,
+            "hf_hub": 6 * 3600,
             "hacker_news": 3600,
+            "stackexchange": 6 * 3600,
+            "lobsters": 4 * 3600,
+            "tavily": 24 * 3600,
+            "youtube_search": 12 * 3600,
+            "media_ccc": 24 * 3600,
+            "peertube": 12 * 3600,
             "youtube_rss": self.topic.cadence.social_github_youtube_rss_hours * 3600,
             "blogs_rss": 4 * 3600,
         }
 
-        async with httpx.AsyncClient(headers={"User-Agent": "ZRC-Harvester/1.0"}, timeout=30.0) as client:
-            # --- PHASE A: Forward Head (Cadence-gated new releases watch) ---
+        sem = asyncio.Semaphore(4)
+
+        async def _run_forward_group(
+            client: httpx.AsyncClient, src: str, cursors: list[dict[str, Any]]
+        ) -> list[dict[str, Any]]:
+            async with sem:
+                out: list[dict[str, Any]] = []
+                for cur in cursors:
+                    q = cur["query_raw"]
+                    if src == "arxiv":
+                        out.extend(await self.academic.poll_arxiv_forward(client, q, limit=15))
+                    elif src == "openalex":
+                        out.extend(await self.academic.poll_openalex_forward(client, q, limit=25, seminal=seminal_backfill))
+                    elif src == "hf_papers":
+                        out.extend(await self.academic.poll_hf_papers_forward(client, q, limit=18))
+                    elif src == "openreview":
+                        out.extend(await self.academic.poll_openreview_forward(client, q, limit=15))
+                    elif src == "crossref":
+                        out.extend(await self.academic.poll_crossref_forward(client, q, rows=15))
+                    elif src == "github":
+                        out.extend(await self.web_social.poll_github_forward(client, q, limit=15))
+                    elif src == "hf_hub":
+                        out.extend(await self.web_social.poll_hf_hub_forward(client, q, limit=10))
+                    elif src == "hacker_news":
+                        out.extend(await self.web_social.poll_hn_forward(client, q, limit=15))
+                    elif src == "stackexchange":
+                        out.extend(await self.web_social.poll_stackexchange_forward(client, q, limit=12))
+                    elif src == "tavily":
+                        out.extend(await self.web_social.poll_tavily_forward(client, q, limit=8))
+                    elif src == "youtube_search":
+                        out.extend(await self.video.poll_youtube_search_forward(client, q, limit=10))
+                    elif src == "media_ccc":
+                        out.extend(await self.video.poll_media_ccc_forward(client, q))
+                    elif src == "peertube":
+                        out.extend(await self.video.poll_peertube_forward(client, q, limit=10))
+                return out
+
+        async def _run_backward_cursor(client: httpx.AsyncClient, cur: dict[str, Any]) -> list[dict[str, Any]]:
+            async with sem:
+                src, q = cur["source"], cur["query_raw"]
+                if src == "arxiv":
+                    return await self.academic.drill_arxiv_backward(client, q, page_size=25)
+                if src == "openalex":
+                    return await self.academic.drill_openalex_backward(client, q, per_page=50)
+                if src == "openreview":
+                    return await self.academic.drill_openreview_backward(client, q, limit=20)
+                if src == "crossref":
+                    return await self.academic.drill_crossref_backward(client, q, rows=20)
+                if src == "github":
+                    return await self.web_social.drill_github_backward(client, q, per_page=30)
+                if src == "hacker_news":
+                    return await self.web_social.drill_hn_backward(client, q, limit=40)
+                if src == "stackexchange":
+                    return await self.web_social.drill_stackexchange_backward(client, q, limit=15)
+                if src == "youtube_search":
+                    return await self.video.drill_youtube_search_backward(client, q, limit=18)
+                if src == "media_ccc":
+                    return await self.video.drill_media_ccc_backward(client, q)
+                return []
+
+        async with httpx.AsyncClient(
+            headers={"User-Agent": "ZRC-Harvester/1.0 (mailto:research@zyren.local)"}, timeout=30.0
+        ) as client:
+            # --- PHASE A: Forward Head (Concurrent per-source groups) ---
             if mode in ("dual", "forward"):
                 force_fwd = (mode == "forward") or seminal_backfill
-                fwd_cursors = self.store.list_cursors(self.topic.slug, direction="forward")
-                for cur in fwd_cursors:
+                fwd_by_src: dict[str, list[dict[str, Any]]] = {}
+                for cur in self.store.list_cursors(self.topic.slug, direction="forward"):
                     if cur["status"] != "ACTIVE" or now < float(cur["cooldown_until"]):
                         continue
                     gap = fwd_cadence.get(cur["source"], 3600)
                     if (not force_fwd) and (now - float(cur["last_polled_at"])) < gap:
                         continue
-                    src, q = cur["source"], cur["query_raw"]
-                    batch: list[dict[str, Any]] = []
-                    if src == "arxiv":
-                        batch = await self.academic.poll_arxiv_forward(client, q, limit=15)
-                    elif src == "openalex":
-                        batch = await self.academic.poll_openalex_forward(client, q, limit=25, seminal=seminal_backfill)
-                    elif src == "github":
-                        batch = await self.web_social.poll_github_forward(client, q, limit=15)
-                    elif src == "hacker_news":
-                        batch = await self.web_social.poll_hn_forward(client, q, limit=15)
-                    candidates.extend(batch)
-                    stats["forward_found"] += len(batch)
+                    fwd_by_src.setdefault(cur["source"], []).append(cur)
 
-                # YouTube RSS & Blogs (cadence-gated via watermarks)
-                yt_last = float(self.store.get_watermark("last_fwd_youtube_rss") or 0.0)
-                if force_fwd or (now - yt_last) >= fwd_cadence["youtube_rss"]:
+                tasks = [_run_forward_group(client, src, curs) for src, curs in fwd_by_src.items()]
+                if tasks:
+                    batches = await asyncio.gather(*tasks, return_exceptions=True)
+                    for b in batches:
+                        if isinstance(b, list):
+                            candidates.extend(b)
+                            stats["forward_found"] += len(b)
+
+                # Topic-scoped forward feeds (YouTube RSS, Lobste.rs, Seed Blogs)
+                yt_wm_key = f"{self.topic.slug}:last_fwd_youtube_rss"
+                yt_last = float(self.store.get_watermark(yt_wm_key) or 0.0)
+                if self.topic.seed_youtube_channels and (force_fwd or (now - yt_last) >= fwd_cadence["youtube_rss"]):
                     yt_items = await self.video.discover()
                     for it in yt_items:
                         it["direction"] = "forward"
                     candidates.extend(yt_items)
                     stats["forward_found"] += len(yt_items)
-                    self.store.set_watermark("last_fwd_youtube_rss", str(now))
+                    self.store.set_watermark(yt_wm_key, str(now))
 
-                blog_last = float(self.store.get_watermark("last_fwd_blogs_rss") or 0.0)
-                if force_fwd or (now - blog_last) >= fwd_cadence["blogs_rss"]:
+                lob_wm_key = f"{self.topic.slug}:last_fwd_lobsters"
+                lob_last = float(self.store.get_watermark(lob_wm_key) or 0.0)
+                if force_fwd or (now - lob_last) >= fwd_cadence["lobsters"]:
+                    lob_items = await self.web_social.poll_lobsters_forward(
+                        client, plan.lobsters_tags, plan.academic_queries + plan.code_social_queries
+                    )
+                    candidates.extend(lob_items)
+                    stats["forward_found"] += len(lob_items)
+                    self.store.set_watermark(lob_wm_key, str(now))
+
+                blog_wm_key = f"{self.topic.slug}:last_fwd_blogs_rss"
+                blog_last = float(self.store.get_watermark(blog_wm_key) or 0.0)
+                if self.topic.seed_blog_feeds and (force_fwd or (now - blog_last) >= fwd_cadence["blogs_rss"]):
                     blog_items = await self.web_social.poll_blog_feeds(client)
                     candidates.extend(blog_items)
                     stats["forward_found"] += len(blog_items)
-                    self.store.set_watermark("last_fwd_blogs_rss", str(now))
+                    self.store.set_watermark(blog_wm_key, str(now))
 
-            # --- PHASE B: Backward Drill (Round-robin persistent historical cursor excavation!) ---
+            # --- PHASE B: Backward Drill (Modality-Balanced Round-Robin across Video, Paper, Code, Web!) ---
             if mode in ("dual", "backward") and drill_pages > 0:
                 bwd_cursors = [
                     c for c in self.store.list_cursors(self.topic.slug, direction="backward")
                     if c["status"] == "ACTIVE" and now >= float(c["cooldown_until"])
                 ]
-                # Fair round-robin: pick least-recently-drilled cursors across distinct sources first
                 bwd_cursors.sort(key=lambda c: float(c["last_polled_at"]))
                 selected: list[dict[str, Any]] = []
-                seen_src: set[str] = set()
+                # Pass 1: pick 1 cursor from each modality (video, paper, code, web) first!
+                for target_mod in ("video", "paper", "code", "web"):
+                    if len(selected) >= drill_pages:
+                        break
+                    for c in bwd_cursors:
+                        if c not in selected and _SOURCE_MODALITY.get(c["source"], "web") == target_mod:
+                            selected.append(c)
+                            break
+                # Pass 2: distinct sources next
+                seen_src = {c["source"] for c in selected}
                 for c in bwd_cursors:
                     if len(selected) >= drill_pages:
                         break
-                    if c["source"] not in seen_src:
+                    if c not in selected and c["source"] not in seen_src:
                         selected.append(c)
                         seen_src.add(c["source"])
+                # Pass 3: fill remaining slots
                 for c in bwd_cursors:
                     if len(selected) >= drill_pages:
                         break
                     if c not in selected:
                         selected.append(c)
 
-                for cur in selected:
-                    src, q = cur["source"], cur["query_raw"]
-                    batch = []
-                    if src == "arxiv":
-                        batch = await self.academic.drill_arxiv_backward(client, q, page_size=25)
-                    elif src == "openalex":
-                        batch = await self.academic.drill_openalex_backward(client, q, per_page=50)
-                    elif src == "github":
-                        batch = await self.web_social.drill_github_backward(client, q, per_page=30)
-                    elif src == "hacker_news":
-                        batch = await self.web_social.drill_hn_backward(client, q, limit=40)
-                    candidates.extend(batch)
-                    stats["backward_found"] += len(batch)
-                    stats["drill_pages_executed"] += 1
+                if selected:
+                    bwd_batches = await asyncio.gather(
+                        *[_run_backward_cursor(client, c) for c in selected], return_exceptions=True
+                    )
+                    for b in bwd_batches:
+                        if isinstance(b, list):
+                            candidates.extend(b)
+                            stats["backward_found"] += len(b)
+                            stats["drill_pages_executed"] += 1
 
         return candidates, stats
 
@@ -292,7 +506,7 @@ class HarvesterOrchestrator:
         max_downloads: int | None = None,
         skip_captions: bool = False,
     ) -> dict[str, Any]:
-        """Execute one locked, atomic Dual-Direction harvest slot."""
+        """Execute one locked, atomic Multi-Modal Dual-Direction harvest slot."""
         self.paths.ensure_dirs()
         lock_path = self.paths.locks_dir / f"topic_{self.topic.slug}.lock"
         topic_lock = FileLock(str(lock_path), timeout=2.0)
@@ -307,18 +521,15 @@ class HarvesterOrchestrator:
         run_ulid = str(ULID())
         now_utc = datetime.now(timezone.utc)
         day_str = now_utc.strftime("%Y-%m-%d")
-        # Strictly monotonic sub-hourly slot folder (zero overwrites even on 15-min/30-min loops!)
         slot_name = f"{now_utc.strftime('%H-%M-%SZ')}_{run_ulid[:6]}"
         slot_utc = f"{day_str}/{slot_name}"
         self.store.start_run(run_ulid, self.topic.slug, slot_utc)
 
         try:
-            # Crash recovery: return any orphaned RUNNING downloads from a prior power/network cut back to QUEUED
             reaped = self.store.reap_stale_running_items(stale_seconds=600)
             if reaped > 0:
                 self.store.log_event("WARNING", "crash_recovery", "orchestrator", f"Recovered {reaped} interrupted items back to QUEUED")
 
-            # Real disk guard enforcement (prunes old binaries & switches to metadata-only if still over cap)
             harvest_gb, free_gb = get_disk_usage_gb(self.paths.harvest_dir)
             metadata_only = False
             if free_gb < self.topic.limits.min_free_disk_gb:
@@ -343,16 +554,14 @@ class HarvesterOrchestrator:
             pages = drill_pages if drill_pages is not None else self.topic.limits.drill_pages_per_cycle
             drain_cap = max_downloads if max_downloads is not None else max(15, self.topic.limits.max_binary_downloads_per_hour)
 
-            # Backpressure: if durable queue already holds >= drain_cap items, drain them FIRST before advancing backward cursors!
-            queued_before = self.store.count_queued_items()
+            queued_before = self.store.count_queued_items(topic_slug=self.topic.slug)
             effective_drill_pages = 0 if queued_before >= drain_cap else pages
 
-            # 1. Dual-Direction Discovery (Forward Watch + Backpressure-Gated Backward Drill)
+            # 1. Dual-Direction Multi-Modal Discovery
             raw_candidates, dir_stats = await self._discover_dual_direction(
                 plan, mode=mode, drill_pages=effective_drill_pages, seminal_backfill=seminal_backfill
             )
 
-            # Deduplicate within the same run by canonical_id
             seen_in_run: dict[str, dict[str, Any]] = {}
             for c in raw_candidates:
                 cid = c["canonical_id"]
@@ -361,7 +570,7 @@ class HarvesterOrchestrator:
             candidates = list(seen_in_run.values())
             discovered_count = len(candidates)
 
-            # 2. Tier 0/1/3 pre-download dedup + persistent seen_candidates skip (NO [:64] truncation!)
+            # 2. Tier 0/1/3 pre-download dedup + persistent seen_candidates skip
             novel_candidates: list[dict[str, Any]] = []
             dedup_dropped = 0
             for c in candidates:
@@ -386,7 +595,7 @@ class HarvesterOrchestrator:
                 c["supersedes_item_id"] = pre.supersedes_item_id
                 novel_candidates.append(c)
 
-            # 3. Reranking ALL novel candidates (gateway.rerank() batches in chunks of 32 automatically!)
+            # 3. Reranking ALL novel candidates (auto-batched in chunks of 32)
             passages = [f"{c['title']}\n{c.get('abstract', '')}" for c in novel_candidates]
             rerank_model_used = "local:bm25"
             if novel_candidates:
@@ -414,17 +623,17 @@ class HarvesterOrchestrator:
                     self.topic.slug, plan_hash, rej["canonical_id"], rej["source"], "REJECTED_FLOOR", rej.get("rerank_prob")
                 )
 
-            # DURABLE ENQUEUE: Save 100% of relevant items (#1, #11, #50, #80...) to SQLite QUEUED — ZERO SILENT DROPS!
+            # DURABLE ENQUEUE (Topic-Scoped + Modality-Stratified Claim — Videos NEVER Starve!)
             enqueued_now = 0
             if not dry_run:
                 for c in accepted:
-                    if self.store.enqueue_item(c):
+                    if self.store.enqueue_item(c, topic_slug=self.topic.slug):
                         enqueued_now += 1
-                top_k = self.store.claim_queued_items(limit=drain_cap)
+                top_k = self.store.claim_queued_items(limit=drain_cap, topic_slug=self.topic.slug)
             else:
                 top_k = accepted[:drain_cap]
 
-            # 5. Embeddings & Tier-4 Cross-Modal Soft Clustering on claimed batch
+            # 5. Embeddings & Tier-4 Cross-Modal Soft Clustering
             embed_model_used = "none"
             final_winners: list[dict[str, Any]] = []
             if top_k:
@@ -443,7 +652,7 @@ class HarvesterOrchestrator:
                         arxiv_version=c.get("arxiv_version"),
                         title=c["title"],
                         modality=c["modality"],
-                        content_sha256=c["content_sha256"],
+                        content_sha256=c.get("content_sha256"),
                         embedding=vec,
                         embed_model_id=embed_model_used,
                     )
@@ -456,7 +665,7 @@ class HarvesterOrchestrator:
                     c["_vec"] = vec
                     final_winners.append(c)
 
-            # 6. Tool-less Triage (Nemotron-3.5-Super-VL-120B high) — honors keep=False cleanly!
+            # 6. Tool-less Triage (Nemotron-3.5-Super-VL-120B high)
             if final_winners and not self.gateway.degraded_mode and not dry_run:
                 final_winners = await self._run_toolless_triage(final_winners, plan_hash)
 
@@ -517,12 +726,12 @@ class HarvesterOrchestrator:
                     "dedup_dropped": dedup_dropped,
                     "accepted": len(final_winners),
                     "items": [
-                        {"item_id": c["item_id"], "direction": c.get("direction"), "title": c["title"], "scores": c["scores"]}
+                        {"item_id": c["item_id"], "modality": c["modality"], "source": c["source"], "direction": c.get("direction"), "title": c["title"], "scores": c["scores"]}
                         for c in final_winners
                     ],
                 }
 
-            # 7. Per-item crash-safe download + immediate incremental commit to target_slot_dir & SQLite!
+            # 7. Per-item crash-safe download + immediate incremental commit
             stage_root = self.paths.staging_dir / run_ulid
             target_slot_dir = self.paths.harvest_dir / day_str / slot_name
             for sub in ("papers", "videos", "web_social"):
@@ -539,6 +748,18 @@ class HarvesterOrchestrator:
                 metadata_only=metadata_only,
             )
 
+            # 8. Cross-Modal Video Link Promotion (enqueue YouTube demos found inside newly committed papers & READMEs!)
+            cross_modal_enqueued = 0
+            try:
+                async with httpx.AsyncClient(headers={"User-Agent": "ZRC-Harvester/1.0"}, timeout=15.0) as oem_client:
+                    promoted_vids = await self.video.resolve_cross_modal_youtube_links(oem_client, final_winners)
+                for pv in promoted_vids:
+                    pv["content_sha256"] = compute_normalized_text_hash(f"{pv['title']}\n{pv['abstract']}")
+                    if self.store.enqueue_item(pv, topic_slug=self.topic.slug):
+                        cross_modal_enqueued += 1
+            except Exception:
+                pass
+
             report_md = self._build_hour_report(
                 run_ulid, slot_utc, mode, dir_stats, discovered_count, dedup_dropped, manifest_items, rerank_model_used, embed_model_used
             )
@@ -546,7 +767,7 @@ class HarvesterOrchestrator:
             tmp_report.write_text(report_md, encoding="utf-8")
             atomic_replace_win(tmp_report, target_slot_dir / "HOUR_REPORT.md")
 
-            queued_remaining = self.store.count_queued_items()
+            queued_remaining = self.store.count_queued_items(topic_slug=self.topic.slug)
             manifest = {
                 "schema_version": "zrc.harvest.manifest.v1",
                 "run_ulid": run_ulid,
@@ -562,6 +783,7 @@ class HarvesterOrchestrator:
                     **dir_stats,
                     "discovered": discovered_count,
                     "enqueued_now": enqueued_now,
+                    "cross_modal_videos_enqueued": cross_modal_enqueued,
                     "queued_remaining": queued_remaining,
                     "dedup_dropped": dedup_dropped,
                     "accepted": len(manifest_items),
@@ -579,7 +801,7 @@ class HarvesterOrchestrator:
             )
             self.store.log_event(
                 "INFO", "run_complete", "orchestrator",
-                f"Committed {len(manifest_items)} items (queued remaining: {queued_remaining}) -> {slot_utc}",
+                f"Committed {len(manifest_items)} items (queued remaining: {queued_remaining}, cross-modal videos: +{cross_modal_enqueued}) -> {slot_utc}",
                 {"slot_utc": slot_utc, "run_ulid": run_ulid, "queued_remaining": queued_remaining, **dir_stats},
             )
             self.store.checkpoint()
@@ -592,6 +814,7 @@ class HarvesterOrchestrator:
                 **dir_stats,
                 "discovered": discovered_count,
                 "enqueued_now": enqueued_now,
+                "cross_modal_videos_enqueued": cross_modal_enqueued,
                 "queued_remaining": queued_remaining,
                 "dedup_dropped": dedup_dropped,
                 "accepted": len(manifest_items),
@@ -719,8 +942,10 @@ class HarvesterOrchestrator:
                     effective_kind = "paper_meta"
 
                 elif kind == "video_transcript":
+                    has_yt_vid = bool(c.get("video_id"))
                     allow_yt = (
-                        (not skip_captions)
+                        has_yt_vid
+                        and (not skip_captions)
                         and (not metadata_only)
                         and yt_caption_count < self.topic.limits.max_yt_caption_fetches_per_hour
                         and (yt_daily_used + yt_caption_count) < self.topic.limits.max_yt_caption_fetches_per_day
@@ -739,13 +964,18 @@ class HarvesterOrchestrator:
                     (stage_root / "web_social" / fname).write_text(md_text, encoding="utf-8")
                     local_rel = f"web_social/{fname}"
 
+                elif kind == "hf_artifact":
+                    md_text = await self.web_social.fetch_hf_readme_markdown(c, client=client)
+                    fname = safe_artifact_filename("hf", c["item_id"], c["title"], "md")
+                    (stage_root / "web_social" / fname).write_text(md_text, encoding="utf-8")
+                    local_rel = f"web_social/{fname}"
+
                 else:
                     md_text = await self.web_social.fetch_article_markdown(c, client=client)
                     fname = safe_artifact_filename("web", c["item_id"], c["title"], "md")
                     (stage_root / "web_social" / fname).write_text(md_text, encoding="utf-8")
                     local_rel = f"web_social/{fname}"
 
-                # Crash-safe incremental commit: move THIS item atomically to target_slot_dir & mark COMMITTED NOW!
                 staged_file = stage_root / local_rel
                 if staged_file.is_file():
                     atomic_replace_win(staged_file, target_slot_dir / local_rel)
@@ -802,16 +1032,22 @@ class HarvesterOrchestrator:
 
     @staticmethod
     def _paper_meta_card(c: dict[str, Any]) -> str:
+        authors = ", ".join(c.get("authors") or []) or "Unknown"
+        links = "\n".join(f"- {u}" for u in (c.get("extracted_links") or [])) or "- None"
         return (
             f"---\n"
             f"item_id: \"{c['item_id']}\"\n"
             f"kind: \"paper_meta\"\n"
+            f"source: \"{c['source']}\"\n"
+            f"title: \"{c['title'].replace('\"', '')}\"\n"
+            f"authors: \"{authors}\"\n"
+            f"published_date: \"{c.get('published_date', '') or ''}\"\n"
             f"canonical_url: \"{c['canonical_url']}\"\n"
-            f"published_date: \"{c.get('published_date', '')}\"\n"
             f"---\n\n"
             f"# {c['title']}\n\n"
-            f"**Authors:** {', '.join(c.get('authors') or []) or 'Unknown'}\n\n"
-            f"## Abstract\n{c.get('abstract', '').strip()}\n"
+            f"**Authors:** {authors}\n\n"
+            f"## Abstract\n{c.get('abstract', '').strip()}\n\n"
+            f"## Extracted Links\n{links}\n"
         )
 
     def _build_hour_report(
@@ -827,22 +1063,23 @@ class HarvesterOrchestrator:
         embed_model: str,
     ) -> str:
         lines = [
-            f"# ZRC Harvester Digest — `{slot_utc}` (`{mode}`)",
+            f"# ZRC Harvester Slot Report — {slot_utc}",
             "",
             f"- **Topic:** `{self.topic.slug}`",
             f"- **Run ULID:** `{run_ulid}`",
-            f"- **Dual-Direction Stats:** Forward `{dir_stats['forward_found']}` | Backward Drill `{dir_stats['backward_found']}` (`{dir_stats['drill_pages_executed']}` pages) | Total `{discovered}` → `{dedup_dropped}` deduped → **`{len(items)}` committed**",
-            f"- **Models:** Reranker `{rerank_model}` | Embedder `{embed_model}` | NIM Calls `{self.gateway.calls_made_this_session}` | Degraded `{self.gateway.degraded_mode}`",
+            f"- **Mode:** `{mode}` (Forward: {dir_stats['forward_found']} | Backward Drill: {dir_stats['backward_found']} across {dir_stats['drill_pages_executed']} pages)",
+            f"- **Discovered / Dedup Dropped / Committed:** {discovered} / {dedup_dropped} / {len(items)}",
+            f"- **Reranker:** `{rerank_model}` | **Embedding:** `{embed_model}`",
             "",
-            "## Harvested Items",
+            "## Committed Items",
             "",
-            "| Score | Dir | Kind | Title | Source |",
-            "| :---: | :---: | :--- | :--- | :--- |",
         ]
-        for it in items:
-            sc = it["scores"]["final"]
-            title_safe = it["title"].replace("|", "-")[:85]
+        for idx, it in enumerate(items, 1):
+            sc = it.get("scores", {})
             lines.append(
-                f"| `{sc:.3f}` | `{it.get('direction', 'fwd')}` | `{it['kind']}` | [{title_safe}]({it['canonical_url']}) | `{it['source']}` |"
+                f"{idx}. **[{it['modality'].upper()} · {it['source']} · {it.get('direction','fwd')}] {it['title']}** "
+                f"(score={sc.get('final', 0):.3f}, rel={sc.get('rerank_prob', 0):.3f}) — {it['canonical_url']}"
             )
+            if it.get("triage_summary"):
+                lines.append(f"   - {it['triage_summary']}")
         return "\n".join(lines) + "\n"

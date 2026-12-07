@@ -220,26 +220,29 @@ function renderSnapshot(snap) {
     busy ? "Working" : nim.circuit_open ? "Fallback" : "Ready",
     `${nim.daily_calls || 0} AI calls today · Super 120B (High)`
   );
-  const acadOk = srcMap.arxiv?.last_status === "ok" || srcMap.openalex?.last_status === "ok";
+  const acadSources = ["arxiv", "openalex", "hf_papers", "openreview", "crossref"];
+  const acadOkCnt = acadSources.filter((s) => srcMap[s]?.last_status === "ok").length;
   setAgent(
     "ag-academic",
-    busy ? "busy" : acadOk ? "ok" : "warn",
-    busy ? "Searching" : acadOk ? "Online" : "Check",
-    `arXiv: ${srcMap.arxiv?.last_status || "ready"} · OpenAlex: ${srcMap.openalex?.last_status || "ready"}`
+    busy ? "busy" : acadOkCnt > 0 ? "ok" : "warn",
+    busy ? "Searching" : acadOkCnt > 0 ? `Online (${acadOkCnt}/5)` : "Ready",
+    "arXiv · OpenAlex · HF Papers · OpenReview · Crossref"
   );
-  const vidOk = srcMap.youtube_rss?.last_status === "ok";
+  const vidSources = ["youtube_search", "youtube_rss", "media_ccc", "peertube", "youtube_oembed"];
+  const vidOkCnt = vidSources.filter((s) => srcMap[s]?.last_status === "ok").length;
   setAgent(
     "ag-video",
-    busy ? "busy" : vidOk ? "ok" : "warn",
-    busy ? "Scanning" : vidOk ? "Online" : "Fallback",
-    `YouTube RSS: ${srcMap.youtube_rss?.last_status || "ready"} · 3 channels`
+    busy ? "busy" : vidOkCnt > 0 ? "ok" : "warn",
+    busy ? "Scanning" : vidOkCnt > 0 ? `Online (${vidOkCnt})` : "Ready",
+    "YouTube Topic Search · Cross-Modal · media.ccc · PeerTube"
   );
-  const webOk = srcMap.github?.last_status === "ok" || srcMap.hacker_news?.last_status === "ok";
+  const webSources = ["github", "hf_hub", "hacker_news", "stackexchange", "lobsters", "blogs_rss", "tavily"];
+  const webOkCnt = webSources.filter((s) => srcMap[s]?.last_status === "ok").length;
   setAgent(
     "ag-web",
-    busy ? "busy" : webOk ? "ok" : "warn",
-    busy ? "Scanning" : webOk ? "Online" : "Ready",
-    `GitHub: ${srcMap.github?.last_status || "ready"} · HN: ${srcMap.hacker_news?.last_status || "ready"}`
+    busy ? "busy" : webOkCnt > 0 ? "ok" : "warn",
+    busy ? "Scanning" : webOkCnt > 0 ? `Online (${webOkCnt})` : "Ready",
+    "GitHub · HF Hub · HN · StackExchange · Lobste.rs"
   );
 
   // Dual-Direction Backward Drill Progress Strip

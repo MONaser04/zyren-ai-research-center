@@ -15,10 +15,16 @@ from zrc_harvester.gateway.security import canonicalize_url
 from zrc_harvester.state.store import HarvesterStore
 
 
-_ARXIV_RE = re.compile(r"(?:arxiv\.org/(?:abs|pdf|e-print)/|arxiv:)?(\d{4}\.\d{4,5})(v(\d+))?", re.IGNORECASE)
+_ARXIV_RE = re.compile(r"(?:arxiv\.org/(?:abs|pdf|e-print)/|arxiv:|10\.48550/arxiv\.)(\d{4}\.\d{4,5})(v(\d+))?", re.IGNORECASE)
 _DOI_RE = re.compile(r"\b(10\.\d{4,9}/[-._;()/:A-Za-z0-9]+)\b")
-_YT_RE = re.compile(r"(?:youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]{11})")
+_YT_RE = re.compile(r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|live/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})")
+_YT_REJECT_RE = re.compile(r"youtube\.com/(?:shorts/|playlist\?|@|c/|channel/|user/)", re.IGNORECASE)
 _GH_RE = re.compile(r"github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", re.IGNORECASE)
+_OPENREVIEW_RE = re.compile(r"openreview\.net/(?:forum|pdf)\?id=([A-Za-z0-9_-]+)", re.IGNORECASE)
+_HF_SPACE_RE = re.compile(r"huggingface\.co/spaces/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", re.IGNORECASE)
+_HF_MODEL_RE = re.compile(r"huggingface\.co/(?!papers/|spaces/|datasets/|blog/|docs/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", re.IGNORECASE)
+_CCC_RE = re.compile(r"media\.ccc\.de/v/([A-Za-z0-9_.-]+)", re.IGNORECASE)
+_SE_RE = re.compile(r"https?://([a-z0-9]+)\.(?:stackexchange\.com|stackoverflow\.com)/q(?:uestions)?/(\d+)", re.IGNORECASE)
 _ORDINAL_RE = re.compile(
     r"\b(?:part|pt\.?|lecture|lec\.?|chapter|ch\.?|episode|ep\.?|session|week|module|volume|vol\.?)\s*#?\s*(\d+|[ivx]+)\b|\bv(\d+)\b",
     re.IGNORECASE,
@@ -39,13 +45,20 @@ def extract_canonical_identity(
 ) -> tuple[str, str | None, int | None]:
     """Return (canonical_id, arxiv_base_id_or_None, arxiv_version_or_None)."""
     if arxiv_id:
-        m = _ARXIV_RE.search(arxiv_id)
+        m = _ARXIV_RE.search(arxiv_id) or re.search(r"(\d{4}\.\d{4,5})(v(\d+))?", arxiv_id)
         if m:
             base = m.group(1)
             ver = int(m.group(3)) if m.group(3) else 1
             return f"arxiv:{base}v{ver}", base, ver
+    # Detect arXiv DOIs (10.48550/arXiv.XXXX.XXXXX) BEFORE generic doi: branch to prevent Tier-1 duplicates!
+    if doi:
+        am = _ARXIV_RE.search(doi)
+        if am:
+            base = am.group(1)
+            ver = int(am.group(3)) if am.group(3) else 1
+            return f"arxiv:{base}v{ver}", base, ver
     m = _ARXIV_RE.search(url)
-    if m and "arxiv.org" in url.lower():
+    if m and ("arxiv.org" in url.lower() or "10.48550/arxiv." in url.lower()):
         base = m.group(1)
         ver = int(m.group(3)) if m.group(3) else 1
         return f"arxiv:{base}v{ver}", base, ver
@@ -59,19 +72,73 @@ def extract_canonical_identity(
 
     if youtube_id:
         return f"yt:{youtube_id.strip()}", None, None
-    ym = _YT_RE.search(url)
-    if ym:
-        return f"yt:{ym.group(1)}", None, None
+    if not _YT_REJECT_RE.search(url):
+        ym = _YT_RE.search(url)
+        if ym:
+            return f"yt:{ym.group(1)}", None, None
+
+    cm = _CCC_RE.search(url)
+    if cm:
+        return f"ccc:{cm.group(1).lower()}", None, None
+
+    om = _OPENREVIEW_RE.search(url)
+    if om:
+        return f"openreview:{om.group(1)}", None, None
 
     if github_repo:
         return f"gh:{github_repo.strip().lower().rstrip('/')}", None, None
     gm = _GH_RE.search(url)
     if gm:
         repo = gm.group(1).lower().rstrip("/").removesuffix(".git")
-        return f"gh:{repo}", None, None
+        if repo.count("/") == 1 and not repo.startswith(("features/", "topics/", "explore/", "orgs/")):
+            return f"gh:{repo}", None, None
+
+    hs = _HF_SPACE_RE.search(url)
+    if hs:
+        return f"hf:space/{hs.group(1).lower().rstrip('/')}", None, None
+    hm = _HF_MODEL_RE.search(url)
+    if hm:
+        return f"hf:model/{hm.group(1).lower().rstrip('/')}", None, None
+
+    sm = _SE_RE.search(url)
+    if sm:
+        site_key = "stackoverflow" if "stackoverflow.com" in url.lower() else sm.group(1).lower()
+        return f"se:{site_key}/{sm.group(2)}", None, None
 
     canon_url = canonicalize_url(url)
     return f"url:{hashlib.sha256(canon_url.encode('utf-8')).hexdigest()[:16]}", None, None
+
+
+def classify_url_modality(url: str, canonical_id: str) -> tuple[str, str, dict[str, Any]]:
+    """
+    Reclassify links discovered on HN / Lobste.rs / Blogs / Web Search into their true modality
+    so YouTube talks never get scraped by trafilatura as web_article.
+    Returns (kind, modality, extra_fields).
+    """
+    if canonical_id.startswith("yt:"):
+        vid = canonical_id.split(":", 1)[1]
+        return "video_transcript", "video", {"video_id": vid}
+    if canonical_id.startswith("ccc:"):
+        return "video_transcript", "video", {"video_id": ""}
+    if canonical_id.startswith("gh:"):
+        repo = canonical_id.split(":", 1)[1]
+        return "github_repo", "code", {"repo_full_name": repo, "default_branch": "main"}
+    if canonical_id.startswith("hf:"):
+        return "hf_artifact", "code", {}
+    if canonical_id.startswith("arxiv:"):
+        base_ver = canonical_id.split(":", 1)[1]
+        return (
+            "arxiv_latex",
+            "paper",
+            {
+                "download_url": f"https://arxiv.org/e-print/{base_ver}",
+                "fallback_pdf_url": f"https://arxiv.org/pdf/{base_ver}.pdf",
+            },
+        )
+    if canonical_id.startswith("openreview:"):
+        fid = canonical_id.split(":", 1)[1]
+        return "pdf", "paper", {"download_url": f"https://openreview.net/pdf?id={fid}"}
+    return "web_article", "web", {}
 
 
 def extract_title_ordinals(title: str) -> tuple[str, ...]:

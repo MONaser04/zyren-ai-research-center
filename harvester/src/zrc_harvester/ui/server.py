@@ -37,7 +37,7 @@ class ContinuousStartRequest(BaseModel):
     mode: str = Field(default="dual", pattern="^(dual|forward|backward)$")
     interval_minutes: int = Field(default=0, ge=0, le=180)  # 0 = Continuous Stream (no idle sleep while queue/cursors active)
     duration_hours: int = Field(default=24, ge=0, le=168)  # 0 = Unlimited until manually stopped
-    drill_pages: int = Field(default=2, ge=1, le=6)
+    drill_pages: int = Field(default=4, ge=1, le=8)
 
 
 class LimitsUpdateRequest(BaseModel):
@@ -352,7 +352,9 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
             "OPENALEX_API_KEY": has_secret("OPENALEX_API_KEY"),
             "GITHUB_TOKEN": has_secret("GITHUB_TOKEN"),
             "YOUTUBE_API_KEY": has_secret("YOUTUBE_API_KEY"),
-            "S2_API_KEY": has_secret("S2_API_KEY"),
+            "HF_TOKEN": has_secret("HF_TOKEN"),
+            "STACKEXCHANGE_KEY": has_secret("STACKEXCHANGE_KEY"),
+            "TAVILY_API_KEY": has_secret("TAVILY_API_KEY"),
         },
         "runtime": {
             "js_runtime": js_rt or "MISSING",
@@ -605,7 +607,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                     if body.interval_minutes == 0:
                         # Continuous Stream mode: only pause 5s while queue or active backward cursors have work!
                         rw_chk = HarvesterStore(resolved_paths.db_path)
-                        has_queue = rw_chk.count_queued_items() > 0
+                        has_queue = rw_chk.count_queued_items(topic_slug=active) > 0
                         now_ep = time.time()
                         has_bwd = any(
                             c["status"] == "ACTIVE" and now_ep >= float(c.get("cooldown_until") or 0.0)

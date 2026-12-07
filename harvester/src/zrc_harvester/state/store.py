@@ -203,6 +203,11 @@ class HarvesterStore:
     def _init_schema(self) -> None:
         with self.connect() as conn:
             conn.executescript(SCHEMA_SQL)
+            # Idempotent migration: add topic_slug to items for topic-isolated durable queues
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(items)").fetchall()}
+            if "topic_slug" not in cols:
+                conn.execute("ALTER TABLE items ADD COLUMN topic_slug TEXT NOT NULL DEFAULT ''")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_items_topic_state ON items(topic_slug, state)")
 
     def checkpoint(self) -> None:
         if self.read_only:
@@ -714,13 +719,16 @@ class HarvesterStore:
 
     # --- Durable Producer-Consumer Queue (ZERO dropped #11+ items + Crash Recovery) ---
 
-    def enqueue_item(self, candidate: dict[str, Any]) -> bool:
+    def enqueue_item(self, candidate: dict[str, Any], topic_slug: str = "") -> bool:
         """Persist a relevant candidate into SQLite as QUEUED (never overwrites COMMITTED/PROMOTED)."""
         if self.read_only:
             return False
         now = utc_now_iso()
+        slug = topic_slug or str(candidate.get("topic_slug") or "")
         # Store full candidate payload cleanly without numpy arrays
         payload = {k: v for k, v in candidate.items() if not k.startswith("_")}
+        if slug:
+            payload["topic_slug"] = slug
         with self.connect() as conn:
             existing = conn.execute("SELECT state FROM items WHERE item_id = ?", (candidate["item_id"],)).fetchone()
             if existing and existing["state"] in ("COMMITTED", "PROMOTED", "RUNNING"):
@@ -731,10 +739,11 @@ class HarvesterStore:
                     item_id, canonical_id, kind, modality, source, state, title,
                     canonical_url, published_date, file_sha256, content_sha256,
                     work_cluster_id, supersedes_item_id, rerank_prob, final_score,
-                    meta_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    meta_json, topic_slug, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(item_id) DO UPDATE SET
                     state = 'QUEUED',
+                    topic_slug = COALESCE(NULLIF(excluded.topic_slug, ''), items.topic_slug),
                     work_cluster_id = COALESCE(excluded.work_cluster_id, items.work_cluster_id),
                     rerank_prob = COALESCE(excluded.rerank_prob, items.rerank_prob),
                     final_score = COALESCE(excluded.final_score, items.final_score),
@@ -757,15 +766,22 @@ class HarvesterStore:
                     candidate.get("rerank_prob"),
                     candidate.get("final_score"),
                     json.dumps(payload),
+                    slug,
                     now,
                     now,
                 ),
             )
             return True
 
-    def count_queued_items(self) -> int:
+    def count_queued_items(self, topic_slug: str | None = None) -> int:
         with self.connect() as conn:
-            row = conn.execute("SELECT COUNT(*) AS c FROM items WHERE state = 'QUEUED'").fetchone()
+            if topic_slug:
+                row = conn.execute(
+                    "SELECT COUNT(*) AS c FROM items WHERE state = 'QUEUED' AND (topic_slug = ? OR topic_slug = '')",
+                    (topic_slug,),
+                ).fetchone()
+            else:
+                row = conn.execute("SELECT COUNT(*) AS c FROM items WHERE state = 'QUEUED'").fetchone()
             return int(row["c"]) if row else 0
 
     def reap_stale_running_items(self, stale_seconds: int = 600) -> int:
@@ -793,26 +809,64 @@ class HarvesterStore:
                 conn.execute("ROLLBACK")
                 raise
 
-    def claim_queued_items(self, limit: int = 15) -> list[dict[str, Any]]:
-        """Atomically claim top-scoring QUEUED items (marking RUNNING) so concurrent runs never double-work."""
+    def claim_queued_items(self, limit: int = 15, topic_slug: str | None = None) -> list[dict[str, Any]]:
+        """
+        Atomically claim top-scoring QUEUED items with modality stratification so papers never
+        starve videos, code repos, or web discussions.
+        """
         if self.read_only or limit <= 0:
             return []
         now = utc_now_iso()
+        topic_clause = "AND (topic_slug = ? OR topic_slug = '')" if topic_slug else ""
+        topic_params: tuple[Any, ...] = (topic_slug,) if topic_slug else ()
+
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             try:
-                rows = conn.execute(
-                    """
-                    SELECT item_id, meta_json, work_cluster_id, rerank_prob, final_score
-                    FROM items
-                    WHERE state = 'QUEUED'
-                    ORDER BY final_score DESC, created_at ASC
-                    LIMIT ?
-                    """,
-                    (limit,),
-                ).fetchall()
+                selected_rows: list[sqlite3.Row] = []
+                picked_ids: set[str] = set()
+
+                # Reserve balanced modality quotas first (Videos <= 4, Code <= 3, Web <= 2) when limit >= 6
+                if limit >= 6:
+                    quotas = (("video", min(4, limit // 3)), ("code", min(3, limit // 4)), ("web", min(2, limit // 5)))
+                    for mod, q_cap in quotas:
+                        if q_cap <= 0 or len(selected_rows) >= limit:
+                            continue
+                        rows_mod = conn.execute(
+                            f"""
+                            SELECT item_id, meta_json, work_cluster_id, rerank_prob, final_score
+                            FROM items
+                            WHERE state = 'QUEUED' AND modality = ? {topic_clause}
+                            ORDER BY final_score DESC, created_at ASC
+                            LIMIT ?
+                            """,
+                            (mod, *topic_params, q_cap),
+                        ).fetchall()
+                        for r in rows_mod:
+                            if r["item_id"] not in picked_ids and len(selected_rows) < limit:
+                                selected_rows.append(r)
+                                picked_ids.add(r["item_id"])
+
+                # Fill remaining slots strictly by highest final_score DESC across all modalities
+                rem = limit - len(selected_rows)
+                if rem > 0:
+                    rows_all = conn.execute(
+                        f"""
+                        SELECT item_id, meta_json, work_cluster_id, rerank_prob, final_score
+                        FROM items
+                        WHERE state = 'QUEUED' {topic_clause}
+                        ORDER BY final_score DESC, created_at ASC
+                        LIMIT ?
+                        """,
+                        (*topic_params, limit + len(picked_ids)),
+                    ).fetchall()
+                    for r in rows_all:
+                        if r["item_id"] not in picked_ids and len(selected_rows) < limit:
+                            selected_rows.append(r)
+                            picked_ids.add(r["item_id"])
+
                 claimed: list[dict[str, Any]] = []
-                for r in rows:
+                for r in selected_rows:
                     conn.execute(
                         "UPDATE items SET state = 'RUNNING', updated_at = ? WHERE item_id = ?",
                         (now, r["item_id"]),

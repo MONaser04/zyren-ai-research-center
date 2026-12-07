@@ -1,8 +1,7 @@
-"""Agent 3 — Web, Code & Community Specialist (Dual-Direction Forward Watch + Backward Drill)."""
+"""Agent 3 — Web, Code & Community Specialist (GitHub + Hugging Face Hub + HN + Stack Exchange + Lobste.rs + Blogs + Optional Free Tavily)."""
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import re
 import time
@@ -14,12 +13,18 @@ import httpx
 import trafilatura
 
 from zrc_harvester.config import TopicConfig, get_secret
+from zrc_harvester.gateway.pacer import DomainPacerRegistry
 from zrc_harvester.gateway.security import canonicalize_url, validate_outbound_url
-from zrc_harvester.state.dedup import extract_canonical_identity
+from zrc_harvester.state.dedup import classify_url_modality, extract_canonical_identity
 from zrc_harvester.state.store import HarvesterStore
 
 
 _USER_AGENT = "ZRC-Harvester/1.0 (+https://github.com/zyren-research-center)"
+_QUANT_SPAM_RE = re.compile(r"\b(gguf|awq|gptq|exl2|bnb-4bit|imatrix|q4_k_m|q8_0)\b", re.IGNORECASE)
+_EMBEDDED_LINK_RE = re.compile(
+    r"https?://(?:www\.)?(?:youtube\.com/(?:watch\?[^\s\)\]>\"']*v=[A-Za-z0-9_-]{11}[^\s\)\]>\"']*|live/[A-Za-z0-9_-]{11})|youtu\.be/[A-Za-z0-9_-]{11}|arxiv\.org/(?:abs|pdf)/\d{4}\.\d{4,5}(?:v\d+)?|doi\.org/10\.\d{4,9}/[^\s\)\]>\"']+)",
+    re.IGNORECASE,
+)
 
 
 def _qkey(text: str) -> str:
@@ -35,15 +40,25 @@ def _parse_date(s: str | None, fallback: date) -> date:
         return fallback
 
 
-class WebSocialAgent:
-    """Harvests GitHub repos (created: date-slice drill), HN Algolia (created_at_i< drill), Bluesky, and blogs."""
+def _extract_embedded_links(text: str) -> list[str]:
+    return sorted({m.group(0).rstrip(".,;:") for m in _EMBEDDED_LINK_RE.finditer(text or "")})[:12]
 
-    def __init__(self, store: HarvesterStore, topic: TopicConfig) -> None:
+
+class WebSocialAgent:
+    """Harvests GitHub, Hugging Face Hub, Hacker News, Stack Exchange, Lobste.rs, Blogs, and optional free Tavily."""
+
+    def __init__(
+        self,
+        store: HarvesterStore,
+        topic: TopicConfig,
+        pacer: DomainPacerRegistry | None = None,
+    ) -> None:
         self.store = store
         self.topic = topic
+        self.pacer = pacer or DomainPacerRegistry()
 
     async def discover(self, queries: list[str], max_per_source: int = 20) -> list[dict[str, Any]]:
-        """Forward discovery across GitHub, HN, Bluesky, and blogs."""
+        """Forward discovery across GitHub, HN, and seed blogs (kept for compatibility & unit tests)."""
         results: list[dict[str, Any]] = []
         async with httpx.AsyncClient(headers={"User-Agent": _USER_AGENT}, timeout=25.0) as client:
             for q in queries[:2]:
@@ -52,7 +67,7 @@ class WebSocialAgent:
             results.extend(await self.poll_blog_feeds(client, limit=min(10, max_per_source)))
         return results
 
-    # --- GitHub Forward Watch & Immutable `created:` Date-Slice Backward Drill ---
+    # --- 1. GitHub Forward Watch & Immutable `created:` Date-Slice Backward Drill ---
 
     def _github_headers(self) -> dict[str, str]:
         headers = {"Accept": "application/vnd.github+json", "User-Agent": _USER_AGENT}
@@ -138,8 +153,7 @@ class WebSocialAgent:
         direction: str,
     ) -> tuple[list[dict[str, Any]], int, float | None]:
         headers = self._github_headers()
-        if "Authorization" not in headers:
-            await asyncio.sleep(1.5)
+        await self.pacer.wait("github_auth" if "Authorization" in headers else "github_unauth")
         try:
             resp = await client.get(
                 "https://api.github.com/search/repositories",
@@ -154,7 +168,7 @@ class WebSocialAgent:
                     wait_s = float(retry_after) + 2.0
                 elif reset_hdr and reset_hdr.isdigit():
                     wait_s = max(10.0, float(reset_hdr) - time.time() + 5.0)
-                msg = f"GitHub Search API rate limit (HTTP {resp.status_code}; Search cap is 30 req/min auth, 10 unauth); cooling down {int(wait_s)}s."
+                msg = f"GitHub Search API rate limit (HTTP {resp.status_code}; cap 30/min auth, 10 unauth); cooling {int(wait_s)}s."
                 self.store.record_source_activity("github", calls_delta=1, status="rate_limited", error=msg)
                 self.store.log_event("WARNING", "rate_limit", "github", msg)
                 return [], 0, min(wait_s, 600.0)
@@ -171,6 +185,10 @@ class WebSocialAgent:
                 canon_id, _, _ = extract_canonical_identity(html_url, github_repo=full_name)
                 desc = (repo.get("description") or "").strip()
                 topics = ", ".join(repo.get("topics") or [])
+                homepage = (repo.get("homepage") or "").strip()
+                links = [html_url]
+                if homepage.startswith("http"):
+                    links.append(homepage)
                 items.append(
                     {
                         "item_id": canon_id,
@@ -189,10 +207,9 @@ class WebSocialAgent:
                         "published_date": (repo.get("created_at") or repo.get("pushed_at") or "")[:10],
                         "raw_impact": float(repo.get("stargazers_count") or 0),
                         "stars": int(repo.get("stargazers_count") or 0),
-                        "extracted_links": [html_url],
+                        "extracted_links": links,
                     }
                 )
-            # Honor proactive low-remaining cooldown
             rem = resp.headers.get("X-RateLimit-Remaining")
             cooldown_out = 60.0 if (rem and rem.isdigit() and int(rem) <= 2) else None
             return items, total_count, cooldown_out
@@ -201,7 +218,76 @@ class WebSocialAgent:
             self.store.log_event("WARNING", "source_error", "github", f"GitHub search failed: {exc}")
             return [], 0, 60.0
 
-    # --- Hacker News Algolia Forward Watch & Infinite `created_at_i<` Backward Drill ---
+    # --- 2. Hugging Face Hub (Models & Spaces — 100% Free, Zero Key, Anti-Quant-Spam Filter) ---
+
+    async def poll_hf_hub_forward(self, client: httpx.AsyncClient, query: str, limit: int = 10) -> list[dict[str, Any]]:
+        qk = _qkey(query)
+        cur = self.store.get_or_create_cursor(self.topic.slug, "hf_hub", qk, query, "forward", "none")
+        if time.time() < float(cur["cooldown_until"]):
+            return []
+        headers = {"User-Agent": _USER_AGENT}
+        hf_tok = get_secret("HF_TOKEN")
+        if hf_tok:
+            headers["Authorization"] = f"Bearer {hf_tok}"
+        allow_quant = any(k in query.lower() for k in ("quant", "gguf", "awq", "gptq"))
+        items: list[dict[str, Any]] = []
+        for kind_path, hf_type in (("models", "model"), ("spaces", "space")):
+            await self.pacer.wait("hf_hub")
+            try:
+                resp = await client.get(
+                    f"https://huggingface.co/api/{kind_path}",
+                    headers=headers,
+                    params={"search": query, "sort": "likes", "direction": -1, "limit": limit},
+                )
+                if resp.status_code == 429:
+                    wait_s = float(resp.headers.get("Retry-After", "900") or 900)
+                    self.store.record_source_activity("hf_hub", calls_delta=1, status="rate_limited", error="HTTP 429")
+                    self.store.update_cursor(self.topic.slug, "hf_hub", qk, "forward", cooldown_until=time.time() + wait_s)
+                    return items
+                resp.raise_for_status()
+                self.store.record_source_activity("hf_hub", calls_delta=1, status="ok")
+                for row in resp.json() or []:
+                    repo_id = (row.get("id") or "").strip()
+                    likes = int(row.get("likes") or 0)
+                    if not repo_id or likes < 3:
+                        continue
+                    if not allow_quant and _QUANT_SPAM_RE.search(repo_id):
+                        continue
+                    url = f"https://huggingface.co/{'spaces/' if hf_type == 'space' else ''}{repo_id}"
+                    canon_id, _, _ = extract_canonical_identity(url)
+                    tags = ", ".join((row.get("tags") or [])[:8])
+                    dl = int(row.get("downloads") or 0)
+                    pub = (row.get("createdAt") or row.get("lastModified") or "")[:10]
+                    items.append(
+                        {
+                            "item_id": canon_id,
+                            "canonical_id": canon_id,
+                            "arxiv_base_id": None,
+                            "arxiv_version": None,
+                            "kind": "hf_artifact",
+                            "modality": "code",
+                            "source": "hf_hub",
+                            "direction": "forward",
+                            "hf_type": hf_type,
+                            "hf_repo_id": repo_id,
+                            "title": f"HF {hf_type.title()}: {repo_id}",
+                            "abstract": f"Hugging Face {hf_type} ({likes} likes, {dl} downloads). Tags: {tags}",
+                            "canonical_url": canonicalize_url(url),
+                            "published_date": pub or None,
+                            "raw_impact": float(likes * 4 + min(dl, 5000) * 0.02),
+                            "extracted_links": [url],
+                        }
+                    )
+            except Exception as exc:
+                self.store.record_source_activity("hf_hub", calls_delta=1, status="error", error=str(exc))
+        newest = max((i["published_date"] for i in items if i.get("published_date")), default=None)
+        self.store.update_cursor(
+            self.topic.slug, "hf_hub", qk, "forward",
+            head_watermark_ts=newest, items_delta=len(items), empty_page=(len(items) == 0),
+        )
+        return items
+
+    # --- 3. Hacker News Algolia Forward Watch & Infinite `created_at_i<` Backward Drill ---
 
     async def poll_hn_forward(self, client: httpx.AsyncClient, query: str, limit: int = 20) -> list[dict[str, Any]]:
         qk = _qkey(query)
@@ -243,16 +329,14 @@ class WebSocialAgent:
         self.store.update_cursor(
             self.topic.slug, "hacker_news", qk, "backward",
             cursor={"max_epoch": next_epoch},
-            oldest_seen_date=oldest_dt,
-            items_delta=len(items),
-            empty_page=empty,
-            status=new_status,
+            oldest_seen_date=oldest_dt, items_delta=len(items), empty_page=empty, status=new_status,
         )
         return items
 
     async def _execute_hn(
         self, client: httpx.AsyncClient, query: str, *, numeric_filters: str | None, limit: int, direction: str
     ) -> tuple[list[dict[str, Any]], int | None]:
+        await self.pacer.wait("hacker_news")
         params: dict[str, Any] = {"query": query, "tags": "story", "hitsPerPage": limit}
         if numeric_filters:
             params["numericFilters"] = numeric_filters
@@ -271,31 +355,280 @@ class WebSocialAgent:
                 if isinstance(ep, int):
                     min_epoch = ep if min_epoch is None else min(min_epoch, ep)
                 canon_id, base_id, ver = extract_canonical_identity(url)
+                kind, modality, extra = classify_url_modality(url, canon_id)
                 points = float(hit.get("points") or 0)
                 comments = float(hit.get("num_comments") or 0)
-                items.append(
-                    {
-                        "item_id": canon_id,
-                        "canonical_id": canon_id,
-                        "arxiv_base_id": base_id,
-                        "arxiv_version": ver,
-                        "kind": "web_article",
-                        "modality": "web",
-                        "source": "hacker_news",
-                        "direction": direction,
-                        "title": title,
-                        "abstract": f"Hacker News discussion ({int(points)} points, {int(comments)} comments). URL: {url}",
-                        "canonical_url": canonicalize_url(url),
-                        "published_date": (hit.get("created_at") or "")[:10],
-                        "raw_impact": points + 0.5 * comments,
-                        "extracted_links": [url],
-                    }
-                )
+                item: dict[str, Any] = {
+                    "item_id": canon_id,
+                    "canonical_id": canon_id,
+                    "arxiv_base_id": base_id,
+                    "arxiv_version": ver,
+                    "kind": kind,
+                    "modality": modality,
+                    "source": "hacker_news",
+                    "direction": direction,
+                    "title": title,
+                    "abstract": f"Hacker News discussion ({int(points)} points, {int(comments)} comments). URL: {url}",
+                    "canonical_url": canonicalize_url(url),
+                    "published_date": (hit.get("created_at") or "")[:10],
+                    "raw_impact": points + 0.5 * comments,
+                    "extracted_links": [url],
+                }
+                item.update(extra)
+                items.append(item)
             return items, min_epoch
         except Exception as exc:
             self.store.record_source_activity("hacker_news", calls_delta=1, status="error", error=str(exc))
             self.store.log_event("WARNING", "source_error", "hacker_news", f"HN query failed: {exc}")
             return [], None
+
+    # --- 4. Stack Exchange API v2.3 (100% Free, 300/day keyless or 10k/day free key, Honors Backoff) ---
+
+    async def poll_stackexchange_forward(
+        self, client: httpx.AsyncClient, site_query: str, limit: int = 15
+    ) -> list[dict[str, Any]]:
+        """`site_query` format: '<site>|<query>' (e.g. 'computergraphics|path tracing ReSTIR')."""
+        site, query = site_query.split("|", 1) if "|" in site_query else ("computergraphics", site_query)
+        qk = _qkey(site_query)
+        cur = self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, site_query, "forward", "none")
+        if time.time() < float(cur["cooldown_until"]):
+            return []
+        items, backoff_s, quota_low = await self._execute_stackexchange(
+            client, site=site, query=query, page=1, sort="creation", min_score=None, accepted=False, pagesize=limit, direction="forward"
+        )
+        if backoff_s or quota_low:
+            wait = max(backoff_s or 0.0, 3600.0 if quota_low else 60.0)
+            self.store.update_cursor(self.topic.slug, "stackexchange", qk, "forward", cooldown_until=time.time() + wait)
+        newest = max((i["published_date"] for i in items if i.get("published_date")), default=None)
+        self.store.update_cursor(
+            self.topic.slug, "stackexchange", qk, "forward",
+            head_watermark_ts=newest, items_delta=len(items), empty_page=(len(items) == 0),
+        )
+        return items
+
+    async def drill_stackexchange_backward(
+        self, client: httpx.AsyncClient, site_query: str, limit: int = 20
+    ) -> list[dict[str, Any]]:
+        site, query = site_query.split("|", 1) if "|" in site_query else ("computergraphics", site_query)
+        qk = _qkey(site_query)
+        init_state = {"page": 1}
+        cur = self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, site_query, "backward", "page_num", init_state)
+        now = time.time()
+        if cur["status"] != "ACTIVE" or now < float(cur["cooldown_until"]):
+            return []
+        page = max(1, int((cur["cursor"] or init_state).get("page", 1)))
+        items, backoff_s, quota_low = await self._execute_stackexchange(
+            client, site=site, query=query, page=page, sort="votes", min_score=3, accepted=True, pagesize=limit, direction="backward"
+        )
+        if backoff_s or quota_low:
+            wait = max(backoff_s or 0.0, 3600.0 if quota_low else 60.0)
+            self.store.update_cursor(self.topic.slug, "stackexchange", qk, "backward", cooldown_until=now + wait)
+            return items
+        empty = len(items) == 0
+        oldest = min((i["published_date"] for i in items if i.get("published_date")), default=None)
+        new_status = "EXHAUSTED" if (empty or page >= 5) else "ACTIVE"
+        self.store.update_cursor(
+            self.topic.slug, "stackexchange", qk, "backward",
+            cursor={"page": page + 1}, oldest_seen_date=oldest, items_delta=len(items), empty_page=empty, status=new_status,
+        )
+        return items
+
+    async def _execute_stackexchange(
+        self,
+        client: httpx.AsyncClient,
+        *,
+        site: str,
+        query: str,
+        page: int,
+        sort: str,
+        min_score: int | None,
+        accepted: bool,
+        pagesize: int,
+        direction: str,
+    ) -> tuple[list[dict[str, Any]], float | None, bool]:
+        await self.pacer.wait("stackexchange")
+        params: dict[str, Any] = {
+            "q": query,
+            "site": site,
+            "sort": sort,
+            "order": "desc",
+            "answers": 1,
+            "page": page,
+            "pagesize": pagesize,
+        }
+        if accepted:
+            params["accepted"] = "True"
+        if min_score is not None:
+            params["min"] = min_score
+        se_key = get_secret("STACKEXCHANGE_KEY")
+        if se_key:
+            params["key"] = se_key
+        try:
+            resp = await client.get("https://api.stackexchange.com/2.3/search/advanced", params=params)
+            if resp.status_code in (400, 429, 503):
+                self.store.record_source_activity("stackexchange", calls_delta=1, status="rate_limited", error=f"HTTP {resp.status_code}")
+                return [], 600.0, False
+            resp.raise_for_status()
+            data = resp.json()
+            backoff = float(data["backoff"]) if data.get("backoff") else None
+            quota_rem = int(data.get("quota_remaining") or 100)
+            quota_low = quota_rem <= 15
+            self.store.record_source_activity("stackexchange", calls_delta=1, status="ok")
+            items: list[dict[str, Any]] = []
+            for row in data.get("items") or []:
+                title = (row.get("title") or "").strip()
+                link = (row.get("link") or "").strip()
+                if not title or not link:
+                    continue
+                score = int(row.get("score") or 0)
+                ans_cnt = int(row.get("answer_count") or 0)
+                tags = ", ".join(row.get("tags") or [])
+                cd = row.get("creation_date")
+                pub = datetime.fromtimestamp(cd, tz=timezone.utc).strftime("%Y-%m-%d") if isinstance(cd, int) else None
+                canon_id, _, _ = extract_canonical_identity(link)
+                items.append(
+                    {
+                        "item_id": canon_id,
+                        "canonical_id": canon_id,
+                        "arxiv_base_id": None,
+                        "arxiv_version": None,
+                        "kind": "web_article",
+                        "modality": "web",
+                        "source": "stackexchange",
+                        "direction": direction,
+                        "title": f"[{site}.SE] {title}",
+                        "abstract": f"Stack Exchange ({site}) Q&A | Score: {score}, Answers: {ans_cnt} | Tags: {tags}",
+                        "canonical_url": canonicalize_url(link),
+                        "published_date": pub,
+                        "raw_impact": float(max(0, score) * 3 + ans_cnt * 2),
+                        "extracted_links": [link],
+                    }
+                )
+            return items, backoff, quota_low
+        except Exception as exc:
+            self.store.record_source_activity("stackexchange", calls_delta=1, status="error", error=str(exc))
+            return [], None, False
+
+    # --- 5. Lobste.rs JSON API (100% Free, Zero Key, High-Signal CS/Graphics Community, Forward-Only) ---
+
+    async def poll_lobsters_forward(
+        self, client: httpx.AsyncClient, tags: list[str], topic_keywords: list[str]
+    ) -> list[dict[str, Any]]:
+        """Poll Lobste.rs tag JSON endpoints with fast lexical filtering + URL modality reclassification."""
+        items: list[dict[str, Any]] = []
+        kw_tokens = {
+            w.lower()
+            for phrase in topic_keywords
+            for w in re.findall(r"[A-Za-z0-9]{4,}", phrase)
+            if w.lower() not in {"with", "from", "that", "this", "using", "neural", "learning", "model", "models"}
+        }
+        endpoints = [f"https://lobste.rs/t/{t}.json" for t in tags[:2]]
+        if not endpoints:
+            endpoints = ["https://lobste.rs/hottest.json"]
+        for ep in endpoints:
+            await self.pacer.wait("lobsters")
+            try:
+                resp = await client.get(ep)
+                if resp.status_code != 200:
+                    continue
+                self.store.record_source_activity("lobsters", calls_delta=1, status="ok")
+                for row in (resp.json() or [])[:25]:
+                    title = (row.get("title") or "").strip()
+                    url = (row.get("url") or "").strip() or f"https://lobste.rs/s/{row.get('short_id')}"
+                    desc = (row.get("description_plain") or "").strip()
+                    blob = f"{title} {desc} {' '.join(row.get('tags') or [])}".lower()
+                    if kw_tokens and not any(tok in blob for tok in kw_tokens):
+                        continue
+                    canon_id, base_id, ver = extract_canonical_identity(url)
+                    kind, modality, extra = classify_url_modality(url, canon_id)
+                    score = float(row.get("score") or 0)
+                    comments = float(row.get("comment_count") or 0)
+                    item: dict[str, Any] = {
+                        "item_id": canon_id,
+                        "canonical_id": canon_id,
+                        "arxiv_base_id": base_id,
+                        "arxiv_version": ver,
+                        "kind": kind,
+                        "modality": modality,
+                        "source": "lobsters",
+                        "direction": "forward",
+                        "title": title,
+                        "abstract": f"Lobste.rs ({int(score)} pts, {int(comments)} comments). {desc[:800]}",
+                        "canonical_url": canonicalize_url(url),
+                        "published_date": (row.get("created_at") or "")[:10] or None,
+                        "raw_impact": score * 2.0 + comments,
+                        "extracted_links": [url],
+                    }
+                    item.update(extra)
+                    items.append(item)
+            except Exception as exc:
+                self.store.record_source_activity("lobsters", calls_delta=1, status="error", error=str(exc))
+        return items
+
+    # --- 6. OPTIONAL Free-No-CC Tavily Open-Web Search (1,000 free/mo — Silent when Key Unset) ---
+
+    async def poll_tavily_forward(self, client: httpx.AsyncClient, query: str, limit: int = 8) -> list[dict[str, Any]]:
+        api_key = get_secret("TAVILY_API_KEY")
+        if not api_key:
+            return []
+        qk = _qkey(query)
+        cur = self.store.get_or_create_cursor(self.topic.slug, "tavily", qk, query, "forward", "none")
+        if time.time() < float(cur["cooldown_until"]):
+            return []
+        await self.pacer.wait("tavily")
+        try:
+            resp = await client.post(
+                "https://api.tavily.com/search",
+                json={
+                    "api_key": api_key,
+                    "query": query,
+                    "search_depth": "basic",
+                    "max_results": min(10, limit),
+                    "include_answer": False,
+                },
+            )
+            if resp.status_code in (429, 432, 433):
+                self.store.record_source_activity("tavily", calls_delta=1, status="rate_limited", error=f"HTTP {resp.status_code}")
+                self.store.update_cursor(self.topic.slug, "tavily", qk, "forward", cooldown_until=time.time() + 86400.0)
+                return []
+            resp.raise_for_status()
+            self.store.record_source_activity("tavily", calls_delta=1, status="ok")
+            items: list[dict[str, Any]] = []
+            for r in resp.json().get("results") or []:
+                title = (r.get("title") or "").strip()
+                url = (r.get("url") or "").strip()
+                content = (r.get("content") or "").strip()
+                if not title or not url:
+                    continue
+                canon_id, base_id, ver = extract_canonical_identity(url)
+                kind, modality, extra = classify_url_modality(url, canon_id)
+                item: dict[str, Any] = {
+                    "item_id": canon_id,
+                    "canonical_id": canon_id,
+                    "arxiv_base_id": base_id,
+                    "arxiv_version": ver,
+                    "kind": kind,
+                    "modality": modality,
+                    "source": "tavily",
+                    "direction": "forward",
+                    "title": title,
+                    "abstract": content[:1500],
+                    "canonical_url": canonicalize_url(url),
+                    "published_date": (r.get("published_date") or "")[:10] or None,
+                    "raw_impact": float(r.get("score") or 0.5) * 20.0,
+                    "extracted_links": [url] + _extract_embedded_links(content),
+                }
+                item.update(extra)
+                items.append(item)
+            self.store.update_cursor(
+                self.topic.slug, "tavily", qk, "forward", items_delta=len(items), empty_page=(len(items) == 0)
+            )
+            return items
+        except Exception as exc:
+            self.store.record_source_activity("tavily", calls_delta=1, status="error", error=str(exc))
+            return []
+
+    # --- 7. Seed Blog & Technical RSS Feeds ---
 
     async def poll_blog_feeds(self, client: httpx.AsyncClient, limit: int = 10) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
@@ -313,24 +646,25 @@ class WebSocialAgent:
                     if not title or not link:
                         continue
                     canon_id, base_id, ver = extract_canonical_identity(link)
-                    items.append(
-                        {
-                            "item_id": canon_id,
-                            "canonical_id": canon_id,
-                            "arxiv_base_id": base_id,
-                            "arxiv_version": ver,
-                            "kind": "web_article",
-                            "modality": "web",
-                            "source": "blogs_rss",
-                            "direction": "forward",
-                            "title": title,
-                            "abstract": summary[:1500],
-                            "canonical_url": canonicalize_url(link),
-                            "published_date": (getattr(entry, "published", "") or "")[:10],
-                            "raw_impact": 5.0,
-                            "extracted_links": [link],
-                        }
-                    )
+                    kind, modality, extra = classify_url_modality(link, canon_id)
+                    item: dict[str, Any] = {
+                        "item_id": canon_id,
+                        "canonical_id": canon_id,
+                        "arxiv_base_id": base_id,
+                        "arxiv_version": ver,
+                        "kind": kind,
+                        "modality": modality,
+                        "source": "blogs_rss",
+                        "direction": "forward",
+                        "title": title,
+                        "abstract": summary[:1500],
+                        "canonical_url": canonicalize_url(link),
+                        "published_date": (getattr(entry, "published", "") or "")[:10],
+                        "raw_impact": 5.0,
+                        "extracted_links": [link] + _extract_embedded_links(summary),
+                    }
+                    item.update(extra)
+                    items.append(item)
             except Exception as exc:
                 self.store.record_source_activity("blogs_rss", calls_delta=1, status="error", error=str(exc))
         return items
@@ -341,6 +675,8 @@ class WebSocialAgent:
         for q in queries:
             out.extend(await self.poll_github_forward(client, q, limit=limit))
         return out
+
+    # --- Artifact Materializers (GitHub README, Hugging Face README, Web Article) ---
 
     async def fetch_repo_readme_markdown(self, candidate: dict[str, Any], client: httpx.AsyncClient | None = None) -> str:
         full_name = candidate.get("repo_full_name") or ""
@@ -363,6 +699,9 @@ class WebSocialAgent:
             finally:
                 if own:
                     await c.aclose()
+        if readme_body:
+            found = _extract_embedded_links(readme_body)
+            candidate["extracted_links"] = sorted(set(candidate.get("extracted_links") or []) | set(found))[:16]
         return (
             f"---\n"
             f"item_id: \"{candidate['item_id']}\"\n"
@@ -370,7 +709,42 @@ class WebSocialAgent:
             f"repo: \"{full_name}\"\n"
             f"stars: {candidate.get('stars', 0)}\n"
             f"canonical_url: \"{candidate['canonical_url']}\"\n"
-            f"published_date: \"{candidate.get('published_date', '')}\"\n"
+            f"published_date: \"{candidate.get('published_date', '') or ''}\"\n"
+            f"---\n\n"
+            f"# {candidate['title']}\n\n"
+            f"{readme_body or candidate.get('abstract', '')}\n"
+        )
+
+    async def fetch_hf_readme_markdown(self, candidate: dict[str, Any], client: httpx.AsyncClient | None = None) -> str:
+        repo_id = candidate.get("hf_repo_id") or ""
+        hf_type = candidate.get("hf_type") or ("space" if "/spaces/" in candidate.get("canonical_url", "") else "model")
+        readme_body = ""
+        if repo_id:
+            prefix = "spaces/" if hf_type == "space" else ""
+            raw_url = f"https://huggingface.co/{prefix}{repo_id}/raw/main/README.md"
+            own = client is None
+            c = client or httpx.AsyncClient(headers={"User-Agent": _USER_AGENT}, timeout=20.0, follow_redirects=True)
+            try:
+                validate_outbound_url(raw_url, resolve_dns=True)
+                resp = await c.get(raw_url)
+                if resp.status_code == 200 and resp.text.strip():
+                    readme_body = resp.text[:25000]
+            except Exception:
+                pass
+            finally:
+                if own:
+                    await c.aclose()
+        if readme_body:
+            found = _extract_embedded_links(readme_body)
+            candidate["extracted_links"] = sorted(set(candidate.get("extracted_links") or []) | set(found))[:16]
+        return (
+            f"---\n"
+            f"item_id: \"{candidate['item_id']}\"\n"
+            f"kind: \"hf_artifact\"\n"
+            f"hf_type: \"{hf_type}\"\n"
+            f"repo: \"{repo_id}\"\n"
+            f"canonical_url: \"{candidate['canonical_url']}\"\n"
+            f"published_date: \"{candidate.get('published_date', '') or ''}\"\n"
             f"---\n\n"
             f"# {candidate['title']}\n\n"
             f"{readme_body or candidate.get('abstract', '')}\n"
@@ -398,7 +772,7 @@ class WebSocialAgent:
             f"kind: \"{candidate['kind']}\"\n"
             f"source: \"{candidate['source']}\"\n"
             f"canonical_url: \"{url}\"\n"
-            f"published_date: \"{candidate.get('published_date', '')}\"\n"
+            f"published_date: \"{candidate.get('published_date', '') or ''}\"\n"
             f"---\n\n"
             f"# {candidate['title']}\n\n"
             f"{extracted[:25000] or candidate.get('abstract', '')}\n"
