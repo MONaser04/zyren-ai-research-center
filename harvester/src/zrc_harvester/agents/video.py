@@ -839,6 +839,21 @@ class VideoAgent:
                         "WARNING", "caption_error", "yt-dlp", f"Caption capture failed for {vid}: {exc}"
                     )
 
+        # Lightweight exact publishDate enrichment when flat-playlist/caption-skip left published_date empty
+        if vid and not candidate.get("published_date"):
+            try:
+                await self.pacer.wait("youtube_oembed")
+                async with httpx.AsyncClient(headers={"User-Agent": "Mozilla/5.0"}, timeout=10.0) as c:
+                    r = await c.get(f"https://www.youtube.com/watch?v={vid}")
+                    if r.status_code == 200:
+                        dm = re.search(r'"publishDate"\s*:\s*"(\d{4}-\d{2}-\d{2})', r.text) or re.search(
+                            r'itemprop="datePublished"\s+content="(\d{4}-\d{2}-\d{2})', r.text
+                        )
+                        if dm:
+                            candidate["published_date"] = dm.group(1)
+            except Exception:
+                pass
+
         links = extract_hidden_links_regex(f"{candidate.get('abstract', '')}\n{transcript_md}")
         candidate["extracted_links"] = sorted(set(candidate.get("extracted_links", [])) | set(links))
         links_md = "\n".join(f"- {u}" for u in candidate["extracted_links"]) or "- None detected"

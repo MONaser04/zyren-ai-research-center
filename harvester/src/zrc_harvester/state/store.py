@@ -627,6 +627,7 @@ class HarvesterStore:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(item_id) DO UPDATE SET
                     state = excluded.state,
+                    published_date = COALESCE(NULLIF(excluded.published_date, ''), items.published_date),
                     file_sha256 = COALESCE(excluded.file_sha256, items.file_sha256),
                     content_sha256 = COALESCE(excluded.content_sha256, items.content_sha256),
                     work_cluster_id = COALESCE(excluded.work_cluster_id, items.work_cluster_id),
