@@ -215,3 +215,48 @@ def test_ui_snapshot_exposes_pending_sync_items_cleanly(tmp_path: Path) -> None:
     assert "arxiv:2601.99999v1" in ids
     assert "gh:org/already-synced" not in ids
     assert all(p["in_zrc"] is False for p in pending)
+
+
+def test_ui_recent_items_not_capped_at_1000(tmp_path: Path) -> None:
+    """Research Feed loader must never silently truncate at 1,000 items."""
+    from zrc_harvester.config import HarvesterPaths
+    from zrc_harvester.ui.server import _load_recent_items
+
+    paths = HarvesterPaths(tmp_path)
+    store = HarvesterStore(tmp_path / "state.db")
+    with store.connect() as conn:
+        rows = [
+            (
+                f"item:{i}",
+                f"cid:{i}",
+                "paper_pdf",
+                "paper",
+                "arxiv",
+                "PROMOTED",
+                f"Paper {i}",
+                f"https://arxiv.org/abs/2601.{i:05d}",
+                "2026-12-07",
+                f"wc:{i}",
+                "2026-12-07/20-00-00Z_AAAAAA",
+                0.85,
+                0.85,
+                "{}",
+                "2026-12-07T20:00:00Z",
+                "2026-12-07T20:00:00Z",
+            )
+            for i in range(1050)
+        ]
+        conn.executemany(
+            """
+            INSERT INTO items (
+                item_id, canonical_id, kind, modality, source, state, title,
+                canonical_url, published_date, work_cluster_id, slot_utc,
+                rerank_prob, final_score, meta_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            rows,
+        )
+
+    ro = HarvesterStore(tmp_path / "state.db", read_only=True)
+    loaded = _load_recent_items(paths, ro, watermark="2026-12-07/20-00-00Z_AAAAAA")
+    assert len(loaded) == 1050

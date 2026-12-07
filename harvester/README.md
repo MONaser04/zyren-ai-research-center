@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-3776AB?style=for-the-badge)]()
 [![Free Sources](https://img.shields.io/badge/Free%20APIs-12%2B%20Multi--Modal%20Sources-10B981?style=for-the-badge)]()
 [![Models](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20(High%20Reasoning)-76B900?style=for-the-badge)]()
-[![Tests](https://img.shields.io/badge/Tests-24%2F24%20Passing-10B981?style=for-the-badge)]()
+[![Tests](https://img.shields.io/badge/Tests-25%2F25%20Passing-10B981?style=for-the-badge)]()
 [![License](https://img.shields.io/badge/License-MIT-0B101E?style=for-the-badge)]()
 
 </div>
@@ -25,7 +25,7 @@ Unlike fragile single-page scrapers or paywalled aggregators, **ŽYREN Harvester
 - **Dual-Direction Discovery (*Forward Watch + Backward Historical Drill*):** Simultaneously monitors brand-new publications as they drop (*Forward*) while methodically excavating archives backwards to `2018-01-01` (*Backward*) using persistent SQLite `crawl_cursors` that never repeat pages.
 - **Relevance-First Hybrid Intelligence (`NVIDIA Nemotron 3.5`):** Enforces a strict cross-encoder relevance floor (`0.55`) across both directions, automatically switching to recency-neutral scoring (`65%` relevance + `35%` impact) during historical backfill so landmark older papers and talks are never penalized for age.
 - **Modality-Stratified Durable SQLite WAL Queue (Zero Dropped Items):** Persists `100%` of relevant discoveries (`#1`, `#11`, `#50`, `#100`...) in `SQLite WAL` with backpressure, per-item atomic crash recovery, and modality quotas so papers never starve videos, code, or articles.
-- **Local ŽYREN FRAME Mission Control UI (`127.0.0.1:8787`):** Offline, zero-CDN `FastAPI` + `SSE` dashboard with real-time progress, category counts, `Pending Sync` inspection, 7-mode sorting, live cursor depth tracking, topic editing, and CSRF-protected controls.
+- **Local ŽYREN FRAME Mission Control UI (`127.0.0.1:8787`):** Offline, zero-CDN `FastAPI` + `SSE` dashboard with real-time progress, uncapped full-library Research Feed (`total_feed_items` + `10–90`/page pagination, no 1,000-item cap), category counts, `Pending Sync` inspection, 7-mode sorting, live cursor depth tracking, topic editing, and CSRF-protected controls.
 
 ---
 

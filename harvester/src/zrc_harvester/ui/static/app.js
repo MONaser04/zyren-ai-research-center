@@ -152,7 +152,7 @@ function renderSnapshot(snap) {
     toggleLbl.textContent = "▶ Enable Background Schedule";
   }
 
-  document.getElementById("nav-feed-count").textContent = items.length;
+  document.getElementById("nav-feed-count").textContent = snap.total_feed_items ?? items.length;
   document.getElementById("nav-alert-dot").classList.toggle("hidden", alerts.length === 0);
 
   // Hero: What is happening RIGHT NOW?

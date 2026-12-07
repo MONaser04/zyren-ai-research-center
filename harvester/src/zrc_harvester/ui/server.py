@@ -112,7 +112,7 @@ def _query_windows_schedule(force: bool = False) -> dict[str, Any]:
 
 
 def _load_recent_items(paths: HarvesterPaths, ro_store: HarvesterStore | None, watermark: str | None) -> list[dict[str, Any]]:
-    """Return latest harvested items with clean human metadata, summaries, and ZRC sync status."""
+    """Return harvested items with clean human metadata, summaries, and ZRC sync status (no 1000-item truncation)."""
     items_out: list[dict[str, Any]] = []
     if ro_store is not None:
         try:
@@ -125,7 +125,7 @@ def _load_recent_items(paths: HarvesterPaths, ro_store: HarvesterStore | None, w
                     FROM items
                     WHERE state IN ('COMMITTED', 'PROMOTED')
                     ORDER BY updated_at DESC, final_score DESC
-                    LIMIT 1000
+                    LIMIT 50000
                     """
                 ).fetchall()
             for r in rows:
@@ -165,7 +165,7 @@ def _load_pending_items(ro_store: HarvesterStore | None, watermark: str | None) 
                     CASE state WHEN 'RUNNING' THEN 0 WHEN 'COMMITTED' THEN 1 ELSE 2 END,
                     final_score DESC,
                     updated_at DESC
-                LIMIT 500
+                LIMIT 5000
                 """
             ).fetchall()
         for r in rows:
@@ -372,6 +372,7 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
             except Exception:
                 continue
 
+    total_feed_items = int(counts.get("COMMITTED", 0)) + int(counts.get("PROMOTED", 0))
     return {
         "ts_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "overall_status": overall,
@@ -379,6 +380,7 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         "active_topic": active_topic,
         "topics_detail": [{"slug": t.slug, "prompt": t.prompt.strip()} for t in topics],
         "schedule": schedule,
+        "total_feed_items": max(total_feed_items, len(recent_items)),
         "recent_items": recent_items,
         "pending_items": pending_items,
         "drill_progress": drill_progress,
