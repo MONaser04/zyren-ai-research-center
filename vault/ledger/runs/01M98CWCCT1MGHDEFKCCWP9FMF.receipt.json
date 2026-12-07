@@ -1,0 +1,66 @@
+{
+  "schema_version": "zrc.receipt.v1",
+  "run_ulid": "01M98CWCCT1MGHDEFKCCWP9FMF",
+  "timestamp_utc": "2026-12-07T14:00:25Z",
+  "domain_id": "path-tracing-neural-rendering",
+  "hypothesis_id": "H-000",
+  "suite": "smoke",
+  "wall_seconds": 5.314,
+  "returncode": 0,
+  "invariants_passed": true,
+  "invariants_detail": {
+    "symbolic_equivalence": true,
+    "radiometric_dimensions": true,
+    "energy_conserving": true,
+    "reciprocity": true,
+    "chi2_sample_pdf": true,
+    "unbiased_convergence": true,
+    "finite_pixels": true
+  },
+  "git": {
+    "branch": "no-git",
+    "commit_sha": "uncommitted",
+    "dirty_worktree": true,
+    "verifier_tree_sha": "539614fbf5b56e9259e5dc26e97d0d8e002ceaa451ef8894d5aabc522e4bda06",
+    "verifier_pin_verified": true
+  },
+  "predicate": {
+    "metric": "white_furnace_max_err",
+    "op": "<=",
+    "threshold": 0.02,
+    "min_seeds": 3,
+    "seeds_evaluated": 3,
+    "invariants_passed": true,
+    "observed": 0.0,
+    "verdict": "SUPPORTED",
+    "reason": "Predicate satisfied."
+  },
+  "metrics": {
+    "white_furnace_max_err": 0.0,
+    "white_furnace_max_reflectance": 1.0,
+    "reciprocity_max_err": 0.0,
+    "chi2_p_value": 0.089536,
+    "relmse_slope": -0.8582,
+    "welch_p_value": 0.82141,
+    "hdr_flip_mean": 0.028015,
+    "hdr_flip_ci95": [
+      0.02788,
+      0.028104
+    ],
+    "psnr_db": 31.8099,
+    "ssim": 0.9949,
+    "nan_inf_count": 0,
+    "frame_time_ms": 0.501,
+    "peak_vram_mb": 0.0,
+    "total_eval_seconds": 2.597
+  },
+  "artifacts": {
+    "contact_sheet": ".zrc/blobs/runs/01M98CWCCT1MGHDEFKCCWP9FMF/contact_sheet.webp",
+    "raw_trace": ".zrc/blobs/runs/01M98CWCCT1MGHDEFKCCWP9FMF/raw_trace.json"
+  },
+  "signature": {
+    "mode": "ed25519",
+    "key_id": "zrc-local",
+    "sig_b64": "OFFCcyW7rXYu/5ImfEpFwv14WMD7/ETppaq5SlWEdnIT3dOXDprJH3QEFH52q/EcIFdydQ/+0vPqdB1179P2BQ=="
+  }
+}

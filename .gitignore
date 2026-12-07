@@ -1,0 +1,31 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# ZRC local blobs, indices, caches, and runtime locks (strict Git vs. Blob split)
+.zrc/blobs/
+.zrc/runtime/
+.zrc/*.db
+.zrc/*.db-wal
+.zrc/*.db-shm
+.zrc/*.lock
+.zrc/keys/
+
+# ZRC Harvester runtime artifacts & state (strictly untracked)
+harvest/
+.harvester/
+harvester_state.db
+harvester_state.db-wal
+harvester_state.db-shm
+
+# Secrets & OS noise
+.env
+.env.*
+.DS_Store
+Thumbs.db

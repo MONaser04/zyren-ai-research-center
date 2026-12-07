@@ -1,0 +1,22 @@
+{
+  "schema_version": "zrc.hep.event.v1",
+  "event_ulid": "01M98CWHQT00M7G6FNC6B8DHGB",
+  "timestamp_utc": "2026-12-07T14:00:25Z",
+  "hypothesis_id": "H-000",
+  "domain_id": "path-tracing-neural-rendering",
+  "run_ulid": "01M98CWCCT1MGHDEFKCCWP9FMF",
+  "verdict": "SUPPORTED",
+  "predicate": {
+    "metric": "white_furnace_max_err",
+    "op": "<=",
+    "threshold": 0.02,
+    "min_seeds": 3,
+    "seeds_evaluated": 3,
+    "invariants_passed": true,
+    "observed": 0.0,
+    "verdict": "SUPPORTED",
+    "reason": "Predicate satisfied."
+  },
+  "worker_id": "main",
+  "note": "Predicate satisfied."
+}

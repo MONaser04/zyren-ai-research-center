@@ -1,0 +1,24 @@
+{
+  "zrc-ux-guardrails": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python adapters/antigravity/hooks/guard_verifiers.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python adapters/antigravity/hooks/stop_reminder.py",
+        "timeout": 15
+      }
+    ]
+  }
+}

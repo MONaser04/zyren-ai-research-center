@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zrc"
+version = "1.0.0"
+description = "Zyren Research Center (ZRC v1.0) — Model-Agnostic, Host-Portable, Domain-Pluggable Scientific Research Harness"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "typer>=0.15.0",
+    "pydantic>=2.10.0",
+    "pyyaml>=6.0.2",
+    "pymupdf>=1.25.0",
+    "pymupdf4llm>=0.0.17",
+    "python-pptx>=1.0.2",
+    "filelock>=3.16.0",
+    "httpx>=0.28.0",
+    "python-ulid>=3.0.0",
+    "pillow>=11.0.0",
+    "cryptography>=44.0.0",
+    "numpy>=2.1.0",
+    "scipy>=1.14.0",
+    "sympy>=1.13.3",
+    "pint>=0.24.4",
+    "matplotlib>=3.9.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+]
+semantic = [
+    "sqlite-vec>=0.1.6",
+    "fastembed>=0.4.2",
+]
+
+[project.scripts]
+zrc = "zrc.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["engine/zrc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["engine", "."]

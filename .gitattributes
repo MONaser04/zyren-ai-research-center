@@ -1,0 +1,9 @@
+# Canonical LF line endings so Git tree SHAs and verifier hashes match across Windows and Linux
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.jpg binary
+*.pdf binary
+*.pptx binary
+*.mp4 binary
+*.exr binary

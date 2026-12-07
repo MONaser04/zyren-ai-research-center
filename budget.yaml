@@ -1,0 +1,19 @@
+runner:
+  max_usd_per_run: 15.00
+  max_tokens_per_step: 64000
+  max_wall_minutes: 240
+  max_consecutive_build_fails: 3
+  max_no_improve_evals: 10
+  failure_log_max_bytes: 4096
+
+routing:
+  syntax_repair_model: "gemini-4-hydrogen-high"
+  hypothesis_model: "gemini-4-neon-high"
+  blind_critic_model: "clean-slate-subagent-neon-or-hydrogen"  # Optional cross-family upgrade via ZRC_CRITIC_MODEL
+
+storage:
+  zoom_lru_cache_mb: 500
+  zoom_max_dimension_px: 1024
+  zoom_webp_quality: 82
+  lessons_max_active_rules: 30
+  lessons_max_tokens: 1500
