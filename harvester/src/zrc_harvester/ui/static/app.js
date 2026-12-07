@@ -2,6 +2,7 @@ const CSRF = document.querySelector('meta[name="zrc-csrf"]').getAttribute("conte
 let latestSnap = null;
 let eventFilter = "ALL";
 let modalityFilter = "all";
+let feedPage = 1;
 let topicsCache = [];
 let topicFormInitialized = false;
 let limitsFormInitialized = false;
@@ -343,8 +344,21 @@ function renderSnapshot(snap) {
   bindSpotlight();
 }
 
+function onFeedControlChange() {
+  feedPage = 1;
+  renderFullFeed();
+}
+
+function goToFeedPage(p) {
+  feedPage = Math.max(1, Number(p) || 1);
+  renderFullFeed();
+  const top = document.getElementById("tab-feed");
+  if (top) top.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function setModalityFilter(mod, el) {
   modalityFilter = mod;
+  feedPage = 1;
   el.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
   el.classList.add("active");
   renderFullFeed();
@@ -433,14 +447,51 @@ function renderFullFeed() {
     return addOf(b).localeCompare(addOf(a));
   });
 
+  const pageSize = Math.max(10, Math.min(90, Number(document.getElementById("feed-page-size")?.value || 20)));
+  const totalFiltered = list.length;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+  if (feedPage > totalPages) feedPage = totalPages;
+  if (feedPage < 1) feedPage = 1;
+  const startIdx = (feedPage - 1) * pageSize;
+  const endIdx = Math.min(totalFiltered, startIdx + pageSize);
+  const pageItems = list.slice(startIdx, endIdx);
+
   const lbl = document.getElementById("feed-showing-label");
-  if (lbl) lbl.textContent = `· Showing ${list.length} of ${activePool.length}`;
+  if (lbl) {
+    lbl.textContent =
+      totalFiltered === 0
+        ? `· Showing 0 of ${activePool.length}`
+        : `· Showing ${startIdx + 1}–${endIdx} of ${totalFiltered} (Page ${feedPage}/${totalPages})`;
+  }
 
   const container = document.getElementById("full-feed-list");
   container.innerHTML =
-    list.length === 0
+    pageItems.length === 0
       ? `<div class="frame-card empty-state">${modalityFilter === "pending" ? "No pending items — everything is synced to Zyren Research Center." : "No matching research items found."}</div>`
-      : list.map(renderResearchCard).join("");
+      : pageItems.map(renderResearchCard).join("");
+
+  // Render clean compact pagination bar
+  const pagEl = document.getElementById("feed-pagination");
+  if (pagEl) {
+    if (totalPages <= 1) {
+      pagEl.classList.add("hidden");
+      pagEl.innerHTML = "";
+    } else {
+      pagEl.classList.remove("hidden");
+      const nums = new Set([1, totalPages, feedPage - 1, feedPage, feedPage + 1]);
+      const sorted = [...nums].filter((n) => n >= 1 && n <= totalPages).sort((a, b) => a - b);
+      let btns = `<button class="page-btn" ${feedPage <= 1 ? "disabled" : ""} onclick="goToFeedPage(${feedPage - 1})">← Prev</button>`;
+      let prevN = 0;
+      for (const n of sorted) {
+        if (prevN && n - prevN > 1) btns += `<span class="page-ellipsis">…</span>`;
+        btns += `<button class="page-btn ${n === feedPage ? "active" : ""}" onclick="goToFeedPage(${n})">${n}</button>`;
+        prevN = n;
+      }
+      btns += `<button class="page-btn" ${feedPage >= totalPages ? "disabled" : ""} onclick="goToFeedPage(${feedPage + 1})">Next →</button>`;
+      btns += `<span class="page-info">Page ${feedPage} of ${totalPages} · ${pageSize}/page</span>`;
+      pagEl.innerHTML = btns;
+    }
+  }
   bindSpotlight();
 }
 

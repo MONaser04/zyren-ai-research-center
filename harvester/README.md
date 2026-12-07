@@ -106,7 +106,7 @@ Every enabled source is verified free with built-in per-domain politeness pacing
 Launch the local dashboard at `http://127.0.0.1:8787` (bound strictly to loopback, read-only SQLite WAL connections, per-session CSRF token):
 
 - **Live Status:** One-click **Start Now** (Continuous Stream or fixed `5 / 15 / 60 min` cadence for `6h / 12h / 24h / Unlimited`), **Run 1 Cycle Only**, **Stop Now** (clean process-tree termination), **Dual / Backward / Forward** mode selector, live agent cards, and per-source historical backfill depth cards.
-- **Research Feed:** Full searchable library with live category badges (**All**, **Papers**, **Code**, **Videos**, **Articles**, and **⏳ Pending Sync** showing `Downloading Now`, `Awaiting ZRC Sync`, and `Queued in SQLite` items with one-click sync), per-source filter counts, and **7 sort modes** (Recently Added, Highest Relevance, Publish Date Newest/Oldest, Title A–Z/Z–A, Source).
+- **Research Feed:** Full searchable library with live category badges (**All**, **Papers**, **Code**, **Videos**, **Articles**, and **⏳ Pending Sync** showing `Downloading Now`, `Awaiting ZRC Sync`, and `Queued in SQLite` items with one-click sync), per-source filter counts, **7 sort modes** (Recently Added, Highest Relevance, Publish Date Newest/Oldest, Title A–Z/Z–A, Source), and lightweight **client-side pagination** (`10 / 20 / 30 / 50 / 90` items per page) keeping the browser snappy across hundreds of references.
 - **Topic & Schedule:** Switch or create research topics on the fly (automatically refreshing the weekly AI query plan and 24/7 background schedule) and pause/resume hourly scheduling.
 - **System:** Live NIM RPM & editable daily cap controls, API key boolean presence pills (never prints secret values), disk usage & runtime checks (`yt-dlp`, `Node`/`Deno`), and filterable event logs.
 
@@ -142,6 +142,11 @@ cp .env.example .env
 | `YOUTUBE_API_KEY` | Optional | Free (`10,000 units/day`) | Adds official YouTube Data API v3 search & playlist fallback. |
 
 ### 3. Verify Health & Run
+
+**One-Click Windows Launcher:**
+Double-click **[`start-harvester.bat`](../start-harvester.bat)** in the repository root. It automatically detects whether Mission Control is already listening on port `8787` (opening the dashboard directly if running, or starting the server cleanly and launching `http://127.0.0.1:8787` in your default browser).
+
+**CLI Commands (Windows / macOS / Linux):**
 ```bash
 # Check environment, secret presence (boolean only), JS runtime, and disk guards
 uv run zrc-harvest doctor
@@ -169,8 +174,10 @@ uv run pytest -v
 ## Project Layout
 
 ```text
-harvester/
-├── models.yaml                  # Locked NVIDIA Nemotron 3.5 roles, Platt calibration & rate limits
+.
+├── start-harvester.bat          # One-click portable Windows launcher for Mission Control UI
+└── harvester/
+    ├── models.yaml              # Locked NVIDIA Nemotron 3.5 roles, Platt calibration & rate limits
 ├── pyproject.toml               # Package metadata, dependencies & zrc-harvest CLI entrypoint
 ├── .env.example                 # Secret-free environment template (copy to .env)
 ├── LICENSE                      # MIT License

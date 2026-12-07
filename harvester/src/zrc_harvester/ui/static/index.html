@@ -239,11 +239,11 @@
           <h2 class="section-title">All Collected Research <span class="mono-muted" id="feed-showing-label"></span></h2>
         </div>
         <div class="feed-controls">
-          <input id="feed-search" class="input search-input" type="search" placeholder="Search titles, topics, or summaries..." oninput="renderFullFeed()" />
-          <select id="feed-source" class="input input-sm" onchange="renderFullFeed()" aria-label="Filter by source">
+          <input id="feed-search" class="input search-input" type="search" placeholder="Search titles, topics, or summaries..." oninput="onFeedControlChange()" />
+          <select id="feed-source" class="input input-sm" onchange="onFeedControlChange()" aria-label="Filter by source">
             <option value="all">All Sources</option>
           </select>
-          <select id="feed-sort" class="input input-sm" onchange="renderFullFeed()" aria-label="Sort research items">
+          <select id="feed-sort" class="input input-sm" onchange="onFeedControlChange()" aria-label="Sort research items">
             <option value="added_desc" selected>Sort: Recently Added</option>
             <option value="relevance_desc">Sort: Relevance (Highest)</option>
             <option value="date_desc">Sort: Publish Date (Newest)</option>
@@ -251,6 +251,13 @@
             <option value="title_asc">Sort: Title (A → Z)</option>
             <option value="title_desc">Sort: Title (Z → A)</option>
             <option value="source_asc">Sort: Source (A → Z)</option>
+          </select>
+          <select id="feed-page-size" class="input input-sm" onchange="onFeedControlChange()" aria-label="Results per page">
+            <option value="10">10 / page</option>
+            <option value="20" selected>20 / page</option>
+            <option value="30">30 / page</option>
+            <option value="50">50 / page</option>
+            <option value="90">90 / page</option>
           </select>
         </div>
       </div>
@@ -269,6 +276,7 @@
       <div id="pending-sync-banner" class="alert-banner hidden" style="margin-bottom: 16px;"></div>
 
       <div id="full-feed-list" class="research-grid"></div>
+      <div id="feed-pagination" class="pagination-bar hidden"></div>
     </section>
 
     <!-- ============================================================== -->

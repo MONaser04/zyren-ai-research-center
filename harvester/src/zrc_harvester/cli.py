@@ -1,4 +1,4 @@
-"""CLI entrypoint (`zrc-harvest`) for ZRC Harvester v1.0."""
+"""CLI entrypoint (`zrc-harvest`) for ŽYREN Harvester v1.1."""
 
 from __future__ import annotations
 
@@ -55,7 +55,9 @@ def cmd_doctor(paths: HarvesterPaths) -> dict[str, Any]:
             "OPENALEX_API_KEY": has_secret("OPENALEX_API_KEY"),
             "GITHUB_TOKEN": has_secret("GITHUB_TOKEN"),
             "YOUTUBE_API_KEY": has_secret("YOUTUBE_API_KEY"),
-            "S2_API_KEY": has_secret("S2_API_KEY"),
+            "HF_TOKEN": has_secret("HF_TOKEN"),
+            "STACKEXCHANGE_KEY": has_secret("STACKEXCHANGE_KEY"),
+            "TAVILY_API_KEY": has_secret("TAVILY_API_KEY"),
         },
         "tools": {
             "yt_dlp": shutil.which("yt-dlp") is not None,
@@ -121,7 +123,7 @@ def cmd_prune(paths: HarvesterPaths, ttl_days: int = 14) -> dict[str, Any]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="zrc-harvest", description="ZRC Harvester v1.0 CLI")
+    p = argparse.ArgumentParser(prog="zrc-harvest", description="ŽYREN Harvester v1.1 CLI")
     p.add_argument("--root", type=Path, default=None, help="Override harvester worktree root")
     sub = p.add_subparsers(dest="command", required=True)
 
