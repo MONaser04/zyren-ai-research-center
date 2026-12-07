@@ -73,14 +73,22 @@
           </div>
         </div>
 
-        <!-- Primary Unmistakable Controls (Start Immediately, Continuous Timer, 1 Cycle, Stop) -->
+        <!-- Primary Unmistakable Controls (Dual-Direction: Forward Watch + Backward Drill) -->
         <div class="control-deck">
           <div class="control-group">
-            <label class="ctrl-mini">Interval
+            <label class="ctrl-mini">Direction Mode
+              <select id="sel-mode" class="input input-sm">
+                <option value="dual" selected>Dual (Watch New + Dig History)</option>
+                <option value="backward">Dig History Only (Newest → Oldest)</option>
+                <option value="forward">Watch New Releases Only</option>
+              </select>
+            </label>
+            <label class="ctrl-mini">Cycle Pace
               <select id="sel-interval" class="input input-sm">
-                <option value="15">Every 15 min</option>
-                <option value="30" selected>Every 30 min</option>
-                <option value="60">Every 60 min</option>
+                <option value="5">Every 5 min (Fast Dig)</option>
+                <option value="15" selected>Every 15 min (Balanced Dig)</option>
+                <option value="30">Every 30 min</option>
+                <option value="60">Every 60 min (Light Watch)</option>
               </select>
             </label>
             <label class="ctrl-mini">Run For
@@ -94,16 +102,16 @@
           </div>
           <div class="hero-controls">
             <button class="btn btn-primary" id="btn-start-cont" onclick="startContinuous()">
-              ▶ Start Continuous Now
+              ▶ Start Now
             </button>
             <button class="btn btn-ghost" id="btn-run-once" onclick="triggerAction('run')">
-              <span id="btn-run-label">⚡ Run 1 Cycle Only</span>
+              <span id="btn-run-label">⚡ 1 Cycle</span>
             </button>
             <button class="btn btn-danger hidden" id="btn-stop-run" onclick="triggerAction('stop')">
               ■ Stop Now
             </button>
             <button class="btn btn-schedule-on" id="btn-toggle-247" onclick="toggle247()">
-              <span id="btn-247-label">⏸ Pause Background Schedule</span>
+              <span id="btn-247-label">⏸ Pause Auto-Schedule</span>
             </button>
           </div>
         </div>
@@ -188,6 +196,19 @@
           <p class="agent-desc">Tracks new GitHub repositories, Hacker News discussions, and developer engineering blogs.</p>
           <div class="agent-foot" id="ag-web-meta">GitHub · Hacker News · Blogs</div>
         </article>
+      </div>
+
+      <!-- BACKWARD DRILL DEPTH: How Far Back in History Have We Dug? -->
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">DUAL-DIRECTION EXCAVATOR</div>
+          <h2 class="section-title">Historical Backfill Depth (Newest → 2018)</h2>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="resetCursors()">↺ Reset History Cursors</button>
+      </div>
+
+      <div id="drill-grid" class="agents-grid">
+        <div class="frame-card agent-card"><div class="mono-muted">Start a Dual or Dig cycle to begin excavating backwards through history.</div></div>
       </div>
 
       <!-- WHAT WAS DONE: Latest Harvested Research (Readable Cards!) -->

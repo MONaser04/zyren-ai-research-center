@@ -34,8 +34,10 @@ class TopicUpdateRequest(BaseModel):
 
 
 class ContinuousStartRequest(BaseModel):
-    interval_minutes: int = Field(default=30, ge=5, le=180)
+    mode: str = Field(default="dual", pattern="^(dual|forward|backward)$")
+    interval_minutes: int = Field(default=15, ge=5, le=180)
     duration_hours: int = Field(default=24, ge=0, le=168)  # 0 = Unlimited until manually stopped
+    drill_pages: int = Field(default=2, ge=1, le=6)
 
 
 class LimitsUpdateRequest(BaseModel):
@@ -185,6 +187,33 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
 
     recent_items = _load_recent_items(paths, ro_store, watermark)
 
+    # Summarize Dual-Direction Backward Drill depth per source for the UI
+    drill_progress: list[dict[str, Any]] = []
+    if ro_store is not None:
+        raw_bwd = ro_store.list_cursors(active_topic, direction="backward")
+        by_src: dict[str, dict[str, Any]] = {}
+        now_ep = time.time()
+        for c in raw_bwd:
+            src = c["source"]
+            entry = by_src.setdefault(
+                src,
+                {"source": src, "oldest_date": None, "items_scanned": 0, "active_queries": 0, "exhausted_queries": 0, "status": "ACTIVE"},
+            )
+            entry["items_scanned"] += int(c.get("items_yielded_total") or 0)
+            od = c.get("oldest_seen_date")
+            if od:
+                entry["oldest_date"] = min(entry["oldest_date"], od) if entry["oldest_date"] else od
+            if c["status"] == "ACTIVE":
+                entry["active_queries"] += 1
+                if now_ep < float(c.get("cooldown_until") or 0.0):
+                    entry["status"] = "COOLDOWN"
+            elif c["status"] == "EXHAUSTED":
+                entry["exhausted_queries"] += 1
+        for src, entry in sorted(by_src.items()):
+            if entry["active_queries"] == 0 and entry["exhausted_queries"] > 0:
+                entry["status"] = "EXHAUSTED"
+            drill_progress.append(entry)
+
     # Compute instant health banner & silent-failure alerts
     alerts: list[dict[str, str]] = []
     if not has_secret("NVIDIA_API_KEY"):
@@ -305,6 +334,7 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         "topics_detail": [{"slug": t.slug, "prompt": t.prompt.strip()} for t in topics],
         "schedule": schedule,
         "recent_items": recent_items,
+        "drill_progress": drill_progress,
         "nim": {
             **nim,
             "max_rpm": models_cfg.provider.max_rpm,
@@ -471,7 +501,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                 stderr=asyncio.subprocess.PIPE,
             )
             active_proc_ref["proc"] = proc
-            stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=300.0)
+            stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=900.0)
             out_txt = (stdout_b or b"").decode("utf-8", errors="replace").strip()
             err_txt = (stderr_b or b"").decode("utf-8", errors="replace").strip()
             action_state["last_output"] = (out_txt or err_txt)[:4000]
@@ -502,8 +532,14 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
         proc = active_proc_ref.get("proc")
         if proc is not None and proc.returncode is None:
             try:
+                pid = proc.pid
                 active_proc_ref["proc"] = None
-                proc.terminate()
+                if sys.platform == "win32":
+                    await asyncio.to_thread(
+                        subprocess.run, ["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False
+                    )
+                else:
+                    proc.terminate()
                 stopped_parts.append("active harvest cycle")
             except Exception as exc:
                 return JSONResponse({"status": "ERROR", "output": f"Could not stop process: {exc}"})
@@ -525,6 +561,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
         continuous_state.update(
             {
                 "active": True,
+                "mode": body.mode,
                 "phase": "running_cycle",
                 "cycle_count": 0,
                 "interval_minutes": body.interval_minutes,
@@ -546,8 +583,20 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                     rw = HarvesterStore(resolved_paths.db_path)
                     active = rw.get_watermark("active_topic") or "path-tracing-neural-rendering"
                     await _dispatch_cli(
-                        f"continuous_cycle_{continuous_state['cycle_count']}",
-                        ["run", "--once", "--auto-promote", "--topic", active, "--zrc-root", str(resolved_zrc)],
+                        f"{body.mode}_cycle_{continuous_state['cycle_count']}",
+                        [
+                            "run",
+                            "--once",
+                            "--mode",
+                            body.mode,
+                            "--drill-pages",
+                            str(body.drill_pages),
+                            "--auto-promote",
+                            "--topic",
+                            active,
+                            "--zrc-root",
+                            str(resolved_zrc),
+                        ],
                     )
                     if not continuous_state["active"]:
                         break
@@ -594,6 +643,17 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                 "output": f"Saved API limits: {body.max_rpm} RPM max, Daily Cap = {cap_txt}.",
             }
         )
+
+    @app.post("/api/cursors/reset")
+    async def reset_cursors_endpoint(
+        source: str | None = None, x_zrc_csrf: str | None = Header(default=None)
+    ) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        rw = HarvesterStore(resolved_paths.db_path)
+        active = rw.get_watermark("active_topic") or "path-tracing-neural-rendering"
+        n = rw.reset_cursors(active, source=source)
+        rw.log_event("INFO", "cursor_reset", source or "all", f"Reset {n} crawl cursors for topic '{active}'")
+        return JSONResponse({"status": "OK", "deleted": n, "output": f"Reset {n} crawl cursors for '{active}'."})
 
     @app.post("/api/actions/run")
     async def action_run(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:

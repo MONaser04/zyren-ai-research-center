@@ -95,6 +95,7 @@ class SeedChannel(BaseModel):
 
 class CadenceConfig(BaseModel):
     social_github_youtube_rss_hours: int = 2
+    academic_forward_hours: int = 6
     academic_daily_utc_hour: int = 2
     seminal_backfill_days: int = 7
 
@@ -103,7 +104,8 @@ class LimitsConfig(BaseModel):
     openalex_daily_budget_usd: float = 0.90
     max_binary_downloads_per_hour: int = 10
     max_arxiv_eprint_per_hour: int = 6
-    max_yt_caption_fetches_per_hour: int = 5
+    max_yt_caption_fetches_per_hour: int = 3
+    max_yt_caption_fetches_per_day: int = 20
     yt_sub_langs: str = "en"
     yt_sleep_subtitles_s: int = 5
     max_pdf_mb: int = 50
@@ -113,6 +115,9 @@ class LimitsConfig(BaseModel):
     min_free_disk_gb: float = 15.0
     max_harvest_disk_gb: float = 30.0
     unpromoted_binary_ttl_days: int = 14
+    backfill_floor_date: str = "2018-01-01"
+    drill_pages_per_cycle: int = 2
+    dry_well_empty_pages: int = 5
 
 
 class RankingWeightsConfig(BaseModel):

@@ -226,16 +226,21 @@ class VideoAgent:
             self.store.record_source_activity("youtube_data_api", calls_delta=1, status="error", error=str(exc))
             return []
 
-    async def capture_caption_markdown(self, candidate: dict[str, Any], jitter: bool = True) -> str:
-        """Fetch Top-K captions via yt-dlp (zero browser cookies, explicit Node/Deno JS runtime) and render Markdown."""
+    async def capture_caption_markdown(
+        self, candidate: dict[str, Any], *, fetch_captions: bool = True, jitter: bool = True
+    ) -> str:
+        """
+        Render structured video Markdown.
+        When fetch_captions=False (e.g., skip_captions=True or hourly/daily cap hit), NEVER runs yt-dlp!
+        """
         vid = candidate.get("video_id") or ""
         url = candidate["canonical_url"]
         transcript_md = ""
         runtime, extra_flags = detect_js_runtime()
 
-        if vid and runtime:
+        if fetch_captions and vid and runtime:
             if jitter:
-                await asyncio.sleep(random.uniform(5.0, 12.0))
+                await asyncio.sleep(random.uniform(8.0, 14.0))
             with tempfile.TemporaryDirectory(prefix="zrc_yt_") as tmpdir:
                 out_tpl = str(Path(tmpdir) / "%(id)s.%(ext)s")
                 cmd = [

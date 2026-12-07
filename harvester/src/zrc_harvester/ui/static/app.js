@@ -234,6 +234,29 @@ function renderSnapshot(snap) {
     `GitHub: ${srcMap.github?.last_status || "ready"} · HN: ${srcMap.hacker_news?.last_status || "ready"}`
   );
 
+  // Dual-Direction Backward Drill Progress Strip
+  const drillEl = document.getElementById("drill-grid");
+  const drills = snap.drill_progress || [];
+  if (drills.length === 0) {
+    drillEl.innerHTML = `<div class="frame-card agent-card"><div class="mono-muted">Click <strong>▶ Start Now</strong> to begin Forward Watch + Backward Historical Drill.</div></div>`;
+  } else {
+    drillEl.innerHTML = drills
+      .map((d) => {
+        const stCls = d.status === "ACTIVE" ? "ok" : d.status === "EXHAUSTED" ? "info" : "warn";
+        return `<article class="frame-card agent-card">
+          <div class="agent-top">
+            <strong style="text-transform:uppercase; font-family:var(--font-mono); font-size:0.78rem; color:#A5B4FC;">${esc(d.source)}</strong>
+            <span class="mini-pill ${stCls}">${esc(d.status)}</span>
+          </div>
+          <div style="font-family:var(--font-display); font-size:1.15rem; font-weight:700; color:var(--ice);">
+            ${esc(d.oldest_date ? `Reached ${d.oldest_date}` : "Starting at Today")}
+          </div>
+          <div class="agent-foot">${esc(d.items_scanned)} historical items scanned</div>
+        </article>`;
+      })
+      .join("");
+  }
+
   // Latest Research on Overview (Top 5)
   const overviewEl = document.getElementById("overview-feed");
   if (items.length === 0) {
@@ -395,20 +418,28 @@ async function triggerAction(name) {
 }
 
 async function startContinuous() {
-  const interval_minutes = Number(document.getElementById("sel-interval").value || 30);
+  const mode = document.getElementById("sel-mode").value || "dual";
+  const interval_minutes = Number(document.getElementById("sel-interval").value || 15);
   const duration_hours = Number(document.getElementById("sel-duration").value || 24);
-  showToast("Starting Continuous Mode...", `Interval: every ${interval_minutes}m · Duration: ${duration_hours === 0 ? "Unlimited" : duration_hours + "h"}`);
+  showToast("Starting Dual-Direction Engine...", `Mode: ${mode} · Pace: every ${interval_minutes}m · Duration: ${duration_hours === 0 ? "Unlimited" : duration_hours + "h"}`);
   try {
     const resp = await fetch("/api/actions/start-continuous", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-ZRC-CSRF": CSRF },
-      body: JSON.stringify({ interval_minutes, duration_hours }),
+      body: JSON.stringify({ mode, interval_minutes, duration_hours, drill_pages: 2 }),
     });
     const data = await resp.json();
-    showToast(resp.ok ? "Continuous Mode Started" : `Error (${resp.status})`, data.output || data.detail || "");
+    showToast(resp.ok ? "Engine Started Immediately" : `Error (${resp.status})`, data.output || data.detail || "");
   } catch (err) {
     showToast("Start Error", String(err));
   }
+}
+
+async function resetCursors() {
+  showToast("Resetting History Cursors...", "Restarting backward drill from today...");
+  const resp = await fetch("/api/cursors/reset", { method: "POST", headers: { "X-ZRC-CSRF": CSRF } });
+  const data = await resp.json();
+  showToast(resp.ok ? "Cursors Reset" : "Error", data.output || "");
 }
 
 async function saveLimits() {

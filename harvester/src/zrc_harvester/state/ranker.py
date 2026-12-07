@@ -109,11 +109,15 @@ def score_and_rank_candidates(
             p95 = p95_by_mod.get(mod, 10.0)
             importance = min(1.0, math.log1p(raw_imp) / math.log1p(p95))
 
-        final_score = (
-            weights.relevance * rerank_prob
-            + weights.recency * recency
-            + weights.importance * importance
-        )
+        if c.get("direction") == "backward":
+            # Historical Backward Drill uses recency-neutral weights so landmark older papers/repos aren't crushed
+            final_score = 0.65 * rerank_prob + 0.35 * importance
+        else:
+            final_score = (
+                weights.relevance * rerank_prob
+                + weights.recency * recency
+                + weights.importance * importance
+            )
         c["scores"] = {
             "final": round(final_score, 4),
             "rerank_prob": round(rerank_prob, 4),

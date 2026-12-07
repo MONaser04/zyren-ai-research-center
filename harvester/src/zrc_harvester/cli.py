@@ -132,9 +132,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_plan.add_argument("--topic", default="path-tracing-neural-rendering")
     p_plan.add_argument("--refresh", action="store_true")
 
-    p_run = sub.add_parser("run", help="Run a single atomic UTC hourly harvest cycle")
+    p_run = sub.add_parser("run", help="Run a single atomic Dual-Direction harvest cycle")
     p_run.add_argument("--topic", default="path-tracing-neural-rendering")
     p_run.add_argument("--once", action="store_true", default=True)
+    p_run.add_argument("--mode", choices=["dual", "forward", "backward"], default="dual")
+    p_run.add_argument("--drill-pages", type=int, default=None)
     p_run.add_argument("--dry-run", action="store_true")
     p_run.add_argument("--seminal", action="store_true")
     p_run.add_argument("--max-downloads", type=int, default=None)
@@ -142,6 +144,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--auto-promote", action="store_true", help="Automatically promote committed batches into ZRC v1.0")
     p_run.add_argument("--clone-repos", action="store_true")
     p_run.add_argument("--zrc-root", type=Path, default=None)
+
+    p_cur = sub.add_parser("cursors", help="Inspect or reset Dual-Direction Forward/Backward cursors")
+    p_cur.add_argument("--topic", default="path-tracing-neural-rendering")
+    p_cur.add_argument("--reset", action="store_true")
+    p_cur.add_argument("--source", default=None)
 
     p_prom = sub.add_parser("promote", help="Promote harvested UTC batches into main ZRC v1.0")
     p_prom.add_argument("target", nargs="?", default=None, help="Optional MANIFEST.json or slot directory")
@@ -190,6 +197,16 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(plan.model_dump(), indent=2))
         return 0
 
+    if args.command == "cursors":
+        paths.ensure_dirs()
+        store = HarvesterStore(paths.db_path)
+        if args.reset:
+            deleted = store.reset_cursors(args.topic, source=args.source)
+            print(json.dumps({"status": "RESET", "topic": args.topic, "source": args.source or "ALL", "deleted": deleted}, indent=2))
+        else:
+            print(json.dumps(store.list_cursors(args.topic), indent=2))
+        return 0
+
     if args.command == "run":
         paths.ensure_dirs()
         models_cfg = load_models_config(paths)
@@ -200,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
         orch = HarvesterOrchestrator(paths, models_cfg, topic, store, gw, zrc_root=zrc_root)
         res = asyncio.run(
             orch.run_once(
+                mode=args.mode,
+                drill_pages=args.drill_pages,
                 dry_run=args.dry_run,
                 seminal_backfill=args.seminal,
                 max_downloads=args.max_downloads,

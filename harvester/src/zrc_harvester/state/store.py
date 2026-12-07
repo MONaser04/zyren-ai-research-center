@@ -133,6 +133,37 @@ CREATE TABLE IF NOT EXISTS watermarks (
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS crawl_cursors (
+    topic_slug TEXT NOT NULL,
+    source TEXT NOT NULL,
+    query_key TEXT NOT NULL,
+    query_raw TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    head_watermark_ts TEXT,
+    last_polled_at REAL NOT NULL DEFAULT 0.0,
+    cursor_type TEXT NOT NULL DEFAULT 'none',
+    cursor_json TEXT NOT NULL DEFAULT '{}',
+    oldest_seen_date TEXT,
+    items_yielded_total INTEGER NOT NULL DEFAULT 0,
+    consecutive_empty_pages INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    cooldown_until REAL NOT NULL DEFAULT 0.0,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (topic_slug, source, query_key, direction)
+);
+CREATE INDEX IF NOT EXISTS idx_crawl_cursors_topic ON crawl_cursors(topic_slug, direction, status);
+
+CREATE TABLE IF NOT EXISTS seen_candidates (
+    topic_slug TEXT NOT NULL,
+    plan_hash TEXT NOT NULL,
+    canonical_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    rerank_prob REAL,
+    seen_at TEXT NOT NULL,
+    PRIMARY KEY (topic_slug, plan_hash, canonical_id)
+);
 """
 
 
@@ -215,6 +246,246 @@ class HarvesterStore:
                 d["detail"] = {}
             out.append(d)
         return out
+
+    # --- Dual-Direction Crawl Cursors & Seen Candidates ---
+
+    def get_or_create_cursor(
+        self,
+        topic_slug: str,
+        source: str,
+        query_key: str,
+        query_raw: str,
+        direction: str,
+        cursor_type: str = "none",
+        initial_cursor: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        with self.connect() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM crawl_cursors
+                WHERE topic_slug = ? AND source = ? AND query_key = ? AND direction = ?
+                """,
+                (topic_slug, source, query_key, direction),
+            ).fetchone()
+            if row:
+                d = dict(row)
+                d["cursor"] = json.loads(d.pop("cursor_json") or "{}")
+                return d
+            if self.read_only:
+                return {
+                    "topic_slug": topic_slug,
+                    "source": source,
+                    "query_key": query_key,
+                    "query_raw": query_raw,
+                    "direction": direction,
+                    "head_watermark_ts": None,
+                    "last_polled_at": 0.0,
+                    "cursor_type": cursor_type,
+                    "cursor": initial_cursor or {},
+                    "oldest_seen_date": None,
+                    "items_yielded_total": 0,
+                    "consecutive_empty_pages": 0,
+                    "status": "ACTIVE",
+                    "cooldown_until": 0.0,
+                    "updated_at": utc_now_iso(),
+                }
+            now_iso = utc_now_iso()
+            conn.execute(
+                """
+                INSERT INTO crawl_cursors (
+                    topic_slug, source, query_key, query_raw, direction, cursor_type,
+                    cursor_json, status, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)
+                """,
+                (topic_slug, source, query_key, query_raw, direction, cursor_type, json.dumps(initial_cursor or {}), now_iso),
+            )
+            return {
+                "topic_slug": topic_slug,
+                "source": source,
+                "query_key": query_key,
+                "query_raw": query_raw,
+                "direction": direction,
+                "head_watermark_ts": None,
+                "last_polled_at": 0.0,
+                "cursor_type": cursor_type,
+                "cursor": initial_cursor or {},
+                "oldest_seen_date": None,
+                "items_yielded_total": 0,
+                "consecutive_empty_pages": 0,
+                "status": "ACTIVE",
+                "cooldown_until": 0.0,
+                "updated_at": now_iso,
+            }
+
+    def update_cursor(
+        self,
+        topic_slug: str,
+        source: str,
+        query_key: str,
+        direction: str,
+        *,
+        cursor: dict[str, Any] | None = None,
+        head_watermark_ts: str | None = None,
+        oldest_seen_date: str | None = None,
+        items_delta: int = 0,
+        empty_page: bool | None = None,
+        status: str | None = None,
+        cooldown_until: float | None = None,
+        polled_now: bool = True,
+    ) -> None:
+        if self.read_only:
+            return
+        now = time.time()
+        now_iso = utc_now_iso()
+        with self.connect() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM crawl_cursors
+                WHERE topic_slug = ? AND source = ? AND query_key = ? AND direction = ?
+                """,
+                (topic_slug, source, query_key, direction),
+            ).fetchone()
+            if not row:
+                return
+            prev_oldest = row["oldest_seen_date"]
+            new_oldest = prev_oldest
+            if oldest_seen_date:
+                new_oldest = min(prev_oldest, oldest_seen_date) if prev_oldest else oldest_seen_date
+            prev_head = row["head_watermark_ts"]
+            new_head = prev_head
+            if head_watermark_ts:
+                new_head = max(prev_head, head_watermark_ts) if prev_head else head_watermark_ts
+            empty_cnt = int(row["consecutive_empty_pages"])
+            if empty_page is True:
+                empty_cnt += 1
+            elif empty_page is False:
+                empty_cnt = 0
+            conn.execute(
+                """
+                UPDATE crawl_cursors
+                SET cursor_json = COALESCE(?, cursor_json),
+                    head_watermark_ts = ?,
+                    oldest_seen_date = ?,
+                    items_yielded_total = items_yielded_total + ?,
+                    consecutive_empty_pages = ?,
+                    status = COALESCE(?, status),
+                    cooldown_until = COALESCE(?, cooldown_until),
+                    last_polled_at = ?,
+                    updated_at = ?
+                WHERE topic_slug = ? AND source = ? AND query_key = ? AND direction = ?
+                """,
+                (
+                    json.dumps(cursor) if cursor is not None else None,
+                    new_head,
+                    new_oldest,
+                    items_delta,
+                    empty_cnt,
+                    status,
+                    cooldown_until,
+                    now if polled_now else float(row["last_polled_at"]),
+                    now_iso,
+                    topic_slug,
+                    source,
+                    query_key,
+                    direction,
+                ),
+            )
+
+    def list_cursors(self, topic_slug: str | None = None, direction: str | None = None) -> list[dict[str, Any]]:
+        clauses = []
+        params: list[Any] = []
+        if topic_slug:
+            clauses.append("topic_slug = ?")
+            params.append(topic_slug)
+        if direction:
+            clauses.append("direction = ?")
+            params.append(direction)
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        with self.connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM crawl_cursors {where} ORDER BY source ASC, direction ASC, last_polled_at ASC",
+                params,
+            ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["cursor"] = json.loads(d.pop("cursor_json") or "{}")
+            out.append(d)
+        return out
+
+    def reset_cursors(self, topic_slug: str, source: str | None = None) -> int:
+        if self.read_only:
+            return 0
+        with self.connect() as conn:
+            if source:
+                cur = conn.execute(
+                    "DELETE FROM crawl_cursors WHERE topic_slug = ? AND source = ?",
+                    (topic_slug, source),
+                )
+            else:
+                cur = conn.execute("DELETE FROM crawl_cursors WHERE topic_slug = ?", (topic_slug,))
+            return cur.rowcount
+
+    def retire_stale_cursors(self, topic_slug: str, active_query_keys: set[str]) -> None:
+        if self.read_only or not active_query_keys:
+            return
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT source, query_key, direction FROM crawl_cursors WHERE topic_slug = ? AND status = 'ACTIVE'",
+                (topic_slug,),
+            ).fetchall()
+            for r in rows:
+                if r["query_key"] not in active_query_keys:
+                    conn.execute(
+                        """
+                        UPDATE crawl_cursors SET status = 'RETIRED', updated_at = ?
+                        WHERE topic_slug = ? AND source = ? AND query_key = ? AND direction = ?
+                        """,
+                        (utc_now_iso(), topic_slug, r["source"], r["query_key"], r["direction"]),
+                    )
+
+    def is_seen_rejected(self, topic_slug: str, plan_hash: str, canonical_id: str) -> bool:
+        with self.connect() as conn:
+            row = conn.execute(
+                """
+                SELECT verdict FROM seen_candidates
+                WHERE topic_slug = ? AND plan_hash = ? AND canonical_id = ?
+                  AND verdict IN ('REJECTED_FLOOR', 'TRIAGE_DROP')
+                LIMIT 1
+                """,
+                (topic_slug, plan_hash, canonical_id),
+            ).fetchone()
+            return row is not None
+
+    def mark_seen_candidate(
+        self,
+        topic_slug: str,
+        plan_hash: str,
+        canonical_id: str,
+        source: str,
+        verdict: str,
+        rerank_prob: float | None = None,
+    ) -> None:
+        if self.read_only:
+            return
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO seen_candidates (topic_slug, plan_hash, canonical_id, source, verdict, rerank_prob, seen_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(topic_slug, plan_hash, canonical_id) DO UPDATE SET
+                    verdict = excluded.verdict, rerank_prob = excluded.rerank_prob, seen_at = excluded.seen_at
+                """,
+                (topic_slug, plan_hash, canonical_id, source, verdict, rerank_prob, utc_now_iso()),
+            )
+
+    def get_source_calls_today(self, source: str) -> int:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT calls FROM source_budget WHERE source = ? AND day_utc = ?",
+                (source, utc_today()),
+            ).fetchone()
+            return int(row["calls"]) if row else 0
 
     # --- Watermarks ---
 

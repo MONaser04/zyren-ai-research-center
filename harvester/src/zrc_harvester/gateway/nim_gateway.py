@@ -166,7 +166,7 @@ class NIMGateway:
                 {"status_code": status_code, "error": message[:300]},
             )
 
-    async def _acquire_lease(self, role: str, max_wait_s: float = 95.0) -> str:
+    async def _acquire_lease(self, role: str, max_wait_s: float = 95.0) -> tuple[str, int]:
         """Atomically acquire a cross-process concurrency lease + RPM window slot via SQLite BEGIN IMMEDIATE."""
         deadline = time.monotonic() + max_wait_s
         lease_id = f"{os.getpid()}-{uuid.uuid4().hex[:10]}"
@@ -192,17 +192,16 @@ class NIMGateway:
                             "INSERT INTO nim_leases (lease_id, pid, role, acquired_at, expires_at) VALUES (?, ?, ?, ?, ?)",
                             (lease_id, os.getpid(), role, now, now + self._lease_ttl_s),
                         )
-                        # Reserve the RPM timestamp atomically on lease acquisition so concurrent
-                        # processes can never overshoot max_rpm in flight.
-                        conn.execute(
+                        cur = conn.execute(
                             """
                             INSERT INTO nim_requests (ts_epoch, day_utc, role, model, status_code, latency_ms)
                             VALUES (?, ?, ?, ?, 0, 0)
                             """,
                             (now, utc_today(), role, "reserved"),
                         )
+                        req_row_id = int(cur.lastrowid or 0)
                         conn.execute("COMMIT")
-                        return lease_id
+                        return lease_id, req_row_id
 
                     conn.execute("ROLLBACK")
                     if rpm_count >= self.cfg.provider.max_rpm and rpm_rows:
@@ -218,20 +217,17 @@ class NIMGateway:
                 raise TimeoutError(f"Timed out waiting for cross-process NIM lease ({role})")
             await asyncio.sleep(min(wait_s, 2.0))
 
-    def _release_lease(self, lease_id: str, role: str, model: str, status_code: int, latency_ms: int) -> None:
+    def _release_lease(
+        self, lease_id: str, req_row_id: int, model: str, status_code: int, latency_ms: int
+    ) -> None:
         with self.store.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             try:
                 conn.execute("DELETE FROM nim_leases WHERE lease_id = ?", (lease_id,))
-                # Update the most recent reserved slot for this role
-                row = conn.execute(
-                    "SELECT id FROM nim_requests WHERE role = ? AND model = 'reserved' ORDER BY id DESC LIMIT 1",
-                    (role,),
-                ).fetchone()
-                if row:
+                if req_row_id > 0:
                     conn.execute(
                         "UPDATE nim_requests SET model = ?, status_code = ?, latency_ms = ? WHERE id = ?",
-                        (model, status_code, latency_ms, row["id"]),
+                        (model, status_code, latency_ms, req_row_id),
                     )
                 conn.execute("COMMIT")
             except Exception:
@@ -252,7 +248,7 @@ class NIMGateway:
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-        lease_id = await self._acquire_lease(role)
+        lease_id, req_row_id = await self._acquire_lease(role)
         t0 = time.perf_counter()
         status_code = 599
         try:
@@ -283,7 +279,7 @@ class NIMGateway:
             return resp.json()
         finally:
             latency_ms = int((time.perf_counter() - t0) * 1000)
-            self._release_lease(lease_id, role, model, status_code, latency_ms)
+            self._release_lease(lease_id, req_row_id, model, status_code, latency_ms)
 
     # --- Role 1 & 2: Chat Completion (Planner & Tool-Less Triage with reasoning_effort="high") ---
 
