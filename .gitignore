@@ -28,5 +28,6 @@ harvester_state.db-shm
 # Secrets & OS noise
 .env
 .env.*
+zyren-sessions.md
 .DS_Store
 Thumbs.db
