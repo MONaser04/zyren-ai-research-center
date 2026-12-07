@@ -39,6 +39,8 @@ class WebSocialAgent:
         return results
 
     async def _fetch_github(self, client: httpx.AsyncClient, queries: list[str], limit: int) -> list[dict[str, Any]]:
+        import asyncio
+
         items: list[dict[str, Any]] = []
         headers = {"Accept": "application/vnd.github+json", "User-Agent": _USER_AGENT}
         token = get_secret("GITHUB_TOKEN")
@@ -46,13 +48,23 @@ class WebSocialAgent:
             headers["Authorization"] = f"Bearer {token}"
         per_q = max(5, limit // max(1, len(queries)))
 
-        for q in queries:
+        for idx, q in enumerate(queries):
+            if idx > 0 and not token:
+                await asyncio.sleep(1.5)  # Polite gap for unauthenticated GitHub search
             try:
                 resp = await client.get(
                     "https://api.github.com/search/repositories",
                     headers=headers,
                     params={"q": q, "sort": "updated", "order": "desc", "per_page": per_q},
                 )
+                if resp.status_code == 403 and resp.headers.get("X-RateLimit-Remaining") == "0":
+                    msg = (
+                        "GitHub unauthenticated rate limit reached; auto-resets shortly. "
+                        "Add a free GITHUB_TOKEN in .env for 5,000 req/hr."
+                    )
+                    self.store.record_source_activity("github", calls_delta=1, status="rate_limited", error=msg)
+                    self.store.log_event("WARNING", "rate_limit", "github", msg)
+                    break
                 resp.raise_for_status()
                 self.store.record_source_activity("github", calls_delta=1, status="ok")
                 for repo in resp.json().get("items", []):
