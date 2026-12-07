@@ -236,13 +236,21 @@ code, pre, .mono-label, .mono-muted { font-family: var(--font-mono); }
 .empty-state { padding: 36px; text-align: center; color: var(--slate-400); }
 
 /* Feed Controls & Forms */
-.feed-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.feed-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.filter-bar { margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.filter-pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip {
   background: var(--surface); border: 1px solid var(--border); color: var(--slate-300);
-  padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 500; cursor: pointer;
+  padding: 7px 13px; border-radius: 9px; font-size: 0.82rem; font-weight: 500; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; transition: all 140ms ease;
 }
-.chip.active { background: rgba(99, 102, 241, 0.18); border-color: rgba(99, 102, 241, 0.5); color: #fff; }
+.chip:hover { border-color: rgba(99, 102, 241, 0.4); color: var(--ice); }
+.chip.active { background: rgba(99, 102, 241, 0.18); border-color: rgba(99, 102, 241, 0.55); color: #fff; }
+.chip-cnt {
+  font-family: var(--font-mono); font-size: 0.7rem; padding: 1px 6px; border-radius: 999px;
+  background: rgba(248, 250, 252, 0.08); color: var(--slate-300);
+}
+.chip.active .chip-cnt { background: rgba(99, 102, 241, 0.35); color: #E0E7FF; }
 
 .two-col { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; }
 .panel-pad { padding: 26px; }

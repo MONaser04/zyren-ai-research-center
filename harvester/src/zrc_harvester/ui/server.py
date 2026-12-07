@@ -125,7 +125,7 @@ def _load_recent_items(paths: HarvesterPaths, ro_store: HarvesterStore | None, w
                     FROM items
                     WHERE state IN ('COMMITTED', 'PROMOTED')
                     ORDER BY updated_at DESC, final_score DESC
-                    LIMIT 60
+                    LIMIT 1000
                     """
                 ).fetchall()
             for r in rows:

@@ -230,23 +230,38 @@
     </section>
 
     <!-- ============================================================== -->
-    <!-- TAB 2: RESEARCH FEED (Full Searchable Library)                 -->
+    <!-- TAB 2: RESEARCH FEED (Full Searchable & Sortable Library)      -->
     <!-- ============================================================== -->
     <section id="tab-feed" class="tab-view">
       <div class="section-head">
         <div>
           <div class="eyebrow">HARVESTED LIBRARY</div>
-          <h2 class="section-title">All Collected Research</h2>
+          <h2 class="section-title">All Collected Research <span class="mono-muted" id="feed-showing-label"></span></h2>
         </div>
         <div class="feed-controls">
           <input id="feed-search" class="input search-input" type="search" placeholder="Search titles, topics, or summaries..." oninput="renderFullFeed()" />
-          <div class="filter-pills">
-            <button class="chip active" onclick="setModalityFilter('all', this)">All</button>
-            <button class="chip" onclick="setModalityFilter('paper', this)">Papers</button>
-            <button class="chip" onclick="setModalityFilter('code', this)">Code</button>
-            <button class="chip" onclick="setModalityFilter('video', this)">Videos</button>
-            <button class="chip" onclick="setModalityFilter('web', this)">Articles</button>
-          </div>
+          <select id="feed-source" class="input input-sm" onchange="renderFullFeed()" aria-label="Filter by source">
+            <option value="all">All Sources</option>
+          </select>
+          <select id="feed-sort" class="input input-sm" onchange="renderFullFeed()" aria-label="Sort research items">
+            <option value="added_desc" selected>Sort: Recently Added</option>
+            <option value="relevance_desc">Sort: Relevance (Highest)</option>
+            <option value="date_desc">Sort: Publish Date (Newest)</option>
+            <option value="date_asc">Sort: Publish Date (Oldest)</option>
+            <option value="title_asc">Sort: Title (A → Z)</option>
+            <option value="title_desc">Sort: Title (Z → A)</option>
+            <option value="source_asc">Sort: Source (A → Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-pills">
+          <button class="chip active" data-mod="all" onclick="setModalityFilter('all', this)">All <span class="chip-cnt" id="cnt-all">0</span></button>
+          <button class="chip" data-mod="paper" onclick="setModalityFilter('paper', this)">Papers <span class="chip-cnt" id="cnt-paper">0</span></button>
+          <button class="chip" data-mod="code" onclick="setModalityFilter('code', this)">Code <span class="chip-cnt" id="cnt-code">0</span></button>
+          <button class="chip" data-mod="video" onclick="setModalityFilter('video', this)">Videos <span class="chip-cnt" id="cnt-video">0</span></button>
+          <button class="chip" data-mod="web" onclick="setModalityFilter('web', this)">Articles <span class="chip-cnt" id="cnt-web">0</span></button>
         </div>
       </div>
 

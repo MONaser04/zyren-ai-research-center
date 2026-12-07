@@ -331,12 +331,64 @@ function setModalityFilter(mod, el) {
 
 function renderFullFeed() {
   if (!latestSnap) return;
+  const allItems = latestSnap.recent_items || [];
+
+  // Update live category count badges on every filter button
+  const modCounts = { all: allItems.length, paper: 0, code: 0, video: 0, web: 0 };
+  const sourceCounts = {};
+  for (const it of allItems) {
+    const m = it.modality || "web";
+    if (m in modCounts) modCounts[m] += 1;
+    else modCounts.web += 1;
+    const s = it.source || "unknown";
+    sourceCounts[s] = (sourceCounts[s] || 0) + 1;
+  }
+  for (const key of ["all", "paper", "code", "video", "web"]) {
+    const el = document.getElementById(`cnt-${key}`);
+    if (el) el.textContent = modCounts[key];
+  }
+
+  // Keep source filter dropdown populated with live per-source counts without losing user's selection
+  const srcSel = document.getElementById("feed-source");
+  if (srcSel) {
+    const prevVal = srcSel.value || "all";
+    const opts = [`<option value="all">All Sources (${allItems.length})</option>`];
+    for (const [src, cnt] of Object.entries(sourceCounts).sort((a, b) => a[0].localeCompare(b[0]))) {
+      opts.push(`<option value="${esc(src)}">${esc(src)} (${cnt})</option>`);
+    }
+    srcSel.innerHTML = opts.join("");
+    srcSel.value = prevVal in sourceCounts || prevVal === "all" ? prevVal : "all";
+  }
+
   const q = (document.getElementById("feed-search")?.value || "").trim().toLowerCase();
-  const list = (latestSnap.recent_items || []).filter((it) => {
-    if (modalityFilter !== "all" && it.modality !== modalityFilter) return false;
+  const srcFilter = document.getElementById("feed-source")?.value || "all";
+  const sortMode = document.getElementById("feed-sort")?.value || "added_desc";
+
+  let list = allItems.filter((it) => {
+    const m = it.modality || "web";
+    if (modalityFilter !== "all" && m !== modalityFilter) return false;
+    if (srcFilter !== "all" && it.source !== srcFilter) return false;
     if (q && !`${it.title} ${it.summary} ${it.source}`.toLowerCase().includes(q)) return false;
     return true;
   });
+
+  // Multi-criteria sorting
+  const scoreOf = (it) => Number(it.scores?.final ?? it.final_score ?? 0);
+  const pubOf = (it) => String(it.published_date || "0000-00-00");
+  const addOf = (it) => String(it.updated_at || "");
+  list = [...list].sort((a, b) => {
+    if (sortMode === "relevance_desc") return scoreOf(b) - scoreOf(a);
+    if (sortMode === "date_desc") return pubOf(b).localeCompare(pubOf(a));
+    if (sortMode === "date_asc") return pubOf(a).localeCompare(pubOf(b));
+    if (sortMode === "title_asc") return String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base" });
+    if (sortMode === "title_desc") return String(b.title || "").localeCompare(String(a.title || ""), undefined, { sensitivity: "base" });
+    if (sortMode === "source_asc") return String(a.source || "").localeCompare(String(b.source || "")) || scoreOf(b) - scoreOf(a);
+    return addOf(b).localeCompare(addOf(a));
+  });
+
+  const lbl = document.getElementById("feed-showing-label");
+  if (lbl) lbl.textContent = `· Showing ${list.length} of ${allItems.length}`;
+
   const container = document.getElementById("full-feed-list");
   container.innerHTML =
     list.length === 0
