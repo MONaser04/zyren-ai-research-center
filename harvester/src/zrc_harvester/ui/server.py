@@ -4,22 +4,23 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import secrets
 import shutil
 import subprocess
 import sys
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import yaml
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
-import re
-import yaml
 
 from zrc_harvester.agents.video import detect_js_runtime
 from zrc_harvester.config import HarvesterPaths, has_secret, list_topics, load_env_safely, load_models_config
@@ -59,8 +60,83 @@ class SSEBroker:
                 pass
 
 
+_SCHEDULE_CACHE: dict[str, Any] = {"ts": 0.0, "data": {"installed": False, "enabled": False, "status": "Unknown", "next_run": "—"}}
+
+
+def _query_windows_schedule(force: bool = False) -> dict[str, Any]:
+    now = time.time()
+    if not force and (now - _SCHEDULE_CACHE["ts"]) < 15.0:
+        return dict(_SCHEDULE_CACHE["data"])
+    try:
+        proc = subprocess.run(
+            ["schtasks", "/Query", "/TN", "ZRC-Harvester-Hourly", "/FO", "LIST"],
+            capture_output=True,
+            text=True,
+            timeout=4,
+            check=False,
+        )
+        if proc.returncode != 0:
+            data = {"installed": False, "enabled": False, "status": "Not Scheduled", "next_run": "—"}
+        else:
+            status = "Unknown"
+            next_run = "—"
+            for line in proc.stdout.splitlines():
+                if ":" not in line:
+                    continue
+                k, v = line.split(":", 1)
+                kl = k.strip().lower()
+                vv = v.strip()
+                if kl == "status":
+                    status = vv
+                elif kl == "next run time":
+                    next_run = vv
+            enabled = status.lower() not in ("disabled", "not scheduled")
+            data = {"installed": True, "enabled": enabled, "status": status, "next_run": next_run}
+    except Exception:
+        data = {"installed": False, "enabled": False, "status": "Unavailable", "next_run": "—"}
+    _SCHEDULE_CACHE["ts"] = now
+    _SCHEDULE_CACHE["data"] = data
+    return dict(data)
+
+
+def _load_recent_items(paths: HarvesterPaths, ro_store: HarvesterStore | None, watermark: str | None) -> list[dict[str, Any]]:
+    """Return latest harvested items with clean human metadata, summaries, and ZRC sync status."""
+    items_out: list[dict[str, Any]] = []
+    if ro_store is not None:
+        try:
+            with ro_store.connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT item_id, kind, modality, source, state, title, canonical_url,
+                           published_date, work_cluster_id, slot_utc, rerank_prob, final_score,
+                           meta_json, updated_at
+                    FROM items
+                    WHERE state IN ('COMMITTED', 'PROMOTED')
+                    ORDER BY updated_at DESC, final_score DESC
+                    LIMIT 60
+                    """
+                ).fetchall()
+            for r in rows:
+                d = dict(r)
+                try:
+                    meta = json.loads(d.pop("meta_json") or "{}")
+                except json.JSONDecodeError:
+                    meta = {}
+                d["summary"] = meta.get("triage_summary") or ""
+                d["scores"] = meta.get("scores") or {
+                    "final": d.get("final_score") or 0.0,
+                    "rerank_prob": d.get("rerank_prob") or 0.0,
+                }
+                d["extracted_links"] = meta.get("extracted_links") or []
+                d["in_zrc"] = d["state"] == "PROMOTED" or bool(watermark and d.get("slot_utc") and d["slot_utc"] <= watermark)
+                items_out.append(d)
+        except Exception:
+            pass
+    return items_out
+
+
 def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
-    """Read-only snapshot of live SQLite WAL state, alerts, batches, and telemetry."""
+    """Read-only snapshot of live SQLite WAL state, alerts, batches, items, and schedule."""
     load_env_safely(paths)
     models_cfg = load_models_config(paths)
     topics = list_topics(paths)
@@ -68,7 +144,9 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
     wal_path = paths.db_path.with_suffix(".db-wal")
     wal_kb = round(wal_path.stat().st_size / 1024.0, 1) if wal_path.is_file() else 0.0
     js_rt, _ = detect_js_runtime()
+    schedule = _query_windows_schedule()
 
+    ro_store: HarvesterStore | None = None
     if paths.db_path.is_file():
         ro_store = HarvesterStore(paths.db_path, read_only=True)
         nim = ro_store.get_nim_telemetry()
@@ -77,6 +155,7 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         runs = ro_store.get_recent_runs(limit=20)
         events = ro_store.get_recent_events(limit=60)
         watermark = ro_store.get_watermark("last_promoted_slot")
+        active_topic = ro_store.get_watermark("active_topic") or (topics[0].slug if topics else "path-tracing-neural-rendering")
     else:
         nim = {
             "rpm_last_60s": 0,
@@ -92,6 +171,9 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         runs = []
         events = []
         watermark = None
+        active_topic = topics[0].slug if topics else "path-tracing-neural-rendering"
+
+    recent_items = _load_recent_items(paths, ro_store, watermark)
 
     # Compute instant health banner & silent-failure alerts
     alerts: list[dict[str, str]] = []
@@ -116,7 +198,7 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
             {
                 "severity": "warning",
                 "title": "OPENALEX_API_KEY Not Configured",
-                "detail": "OpenAlex is skipped to avoid the shared $0.10/day pool. Add a free OpenAlex API key ($1.00/day) to .env.",
+                "detail": "OpenAlex is skipped until a free OpenAlex API key ($1.00/day free quota) is added to .env.",
             }
         )
     for src in sources:
@@ -182,7 +264,6 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
     else:
         overall = "HEALTHY"
 
-    # List committed harvest batches (`harvest/YYYY-MM-DD/HH-00Z/MANIFEST.json`)
     batches: list[dict[str, Any]] = []
     if paths.harvest_dir.exists():
         for mp in sorted(paths.harvest_dir.glob("*/*/MANIFEST.json"), reverse=True)[:30]:
@@ -210,8 +291,10 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         "ts_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "overall_status": overall,
         "alerts": alerts,
-        "active_topic": ro_store.get_watermark("active_topic") if paths.db_path.is_file() else (topics[0].slug if topics else "path-tracing-neural-rendering"),
+        "active_topic": active_topic,
         "topics_detail": [{"slug": t.slug, "prompt": t.prompt.strip()} for t in topics],
+        "schedule": schedule,
+        "recent_items": recent_items,
         "nim": {
             **nim,
             "max_rpm": models_cfg.provider.max_rpm,
@@ -254,7 +337,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
     resolved_zrc = (zrc_root or (resolved_paths.root.parent / "zyren-research-center")).resolve()
     csrf_token = secrets.token_urlsafe(24)
     broker = SSEBroker()
-    action_state: dict[str, Any] = {"busy": False, "last_action": None, "last_output": ""}
+    action_state: dict[str, Any] = {"busy": False, "last_action": None, "started_epoch": 0.0, "last_output": ""}
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -284,7 +367,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             except asyncio.CancelledError:
                 pass
 
-    app = FastAPI(title="ZRC Harvester v1.0 — Mission Control", lifespan=lifespan)
+    app = FastAPI(title="ŽYREN Harvester v1.0 — Mission Control", lifespan=lifespan)
     app.state.csrf_token = csrf_token
     static_dir = Path(__file__).parent / "static"
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
@@ -307,7 +390,6 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
 
     @app.get("/api/batch/{day}/{hour}")
     async def api_batch_detail(day: str, hour: str) -> JSONResponse:
-        # Strict path-segment validation against traversal
         if any(c in day + hour for c in ("..", "/", "\\")):
             raise HTTPException(status_code=400, detail="Invalid slot path")
         slot_dir = (resolved_paths.harvest_dir / day / hour).resolve()
@@ -327,7 +409,6 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
 
         async def _gen():
             try:
-                # Push initial state immediately upon SSE connect
                 init_snap = await asyncio.to_thread(_collect_snapshot, resolved_paths, resolved_zrc)
                 init_snap["action_state"] = dict(action_state)
                 yield {"event": "snapshot", "data": json.dumps(init_snap)}
@@ -349,6 +430,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             raise HTTPException(status_code=409, detail="Another control action is currently running")
         action_state["busy"] = True
         action_state["last_action"] = action_name
+        action_state["started_epoch"] = time.time()
         action_state["last_output"] = f"Running {action_name}..."
         try:
             proc = await asyncio.create_subprocess_exec(
@@ -395,13 +477,11 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
         if not str(topic_file).startswith(str(resolved_paths.topics_dir.resolve())):
             raise HTTPException(status_code=400, detail="Invalid topic slug")
 
-        # Preserve existing cadence/limits/channels if editing an existing topic; otherwise clone defaults
         if topic_file.is_file():
             data = yaml.safe_load(topic_file.read_text(encoding="utf-8")) or {}
         else:
             default_file = resolved_paths.topics_dir / "path-tracing-neural-rendering.yaml"
             data = yaml.safe_load(default_file.read_text(encoding="utf-8")) if default_file.is_file() else {}
-            # Reset domain-specific YouTube/blog seeds for brand-new topics so they stay clean
             data["seed_youtube_channels"] = []
             data["seed_blog_feeds"] = []
 
@@ -410,12 +490,10 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
         topic_file.parent.mkdir(parents=True, exist_ok=True)
         topic_file.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
-        # Invalidate cached weekly query plan so planner_llm regenerates for the updated prompt
         plan_file = resolved_paths.topics_dir / f"{clean_slug}.plan.yaml"
         if plan_file.is_file():
             plan_file.unlink()
 
-        # Persist active_topic watermark & update Windows 24/7 Task Scheduler to use the new topic
         rw = HarvesterStore(resolved_paths.db_path)
         rw.set_watermark("active_topic", clean_slug)
         rw.log_event("INFO", "topic_updated", "ui", f"Saved and activated research topic '{clean_slug}'")
@@ -433,13 +511,14 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             timeout=15,
             check=False,
         )
+        await asyncio.to_thread(_query_windows_schedule, True)
         return JSONResponse(
             {
                 "status": "OK",
                 "slug": clean_slug,
                 "topic_file": str(topic_file),
                 "schedule_updated": sched.returncode == 0,
-                "output": f"Topic '{clean_slug}' saved & activated. Weekly plan cache cleared; 24/7 hourly schedule updated.",
+                "output": f"Topic '{clean_slug}' saved & activated. 24/7 hourly schedule updated.",
             }
         )
 
@@ -467,6 +546,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             timeout=15,
             check=False,
         )
+        await asyncio.to_thread(_query_windows_schedule, True)
         msg = (proc.stdout or proc.stderr or "").strip()
         return JSONResponse({"status": "OK" if proc.returncode == 0 else "ERROR", "output": msg})
 

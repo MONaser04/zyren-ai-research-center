@@ -100,10 +100,11 @@ def test_mission_control_ui_readonly_wal_alerts_and_csrf(tmp_path: Path) -> None
     app = create_app(paths=paths, zrc_root=tmp_path)
     client = TestClient(app)
 
-    # 1. Self-contained offline HTML (zero external CDN scripts/styles)
+    # 1. Self-contained offline ŽYREN FRAME branded HTML (zero external CDN scripts/styles)
     r_idx = client.get("/")
     assert r_idx.status_code == 200
-    assert "ZRC Harvester" in r_idx.text
+    assert "HARVESTER" in r_idx.text
+    assert "zyren-mark-2d.png" in r_idx.text
     assert "cdn.jsdelivr.net" not in r_idx.text
     assert "unpkg.com" not in r_idx.text
 

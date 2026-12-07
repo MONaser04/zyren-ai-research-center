@@ -4,178 +4,301 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="zrc-csrf" content="__CSRF_TOKEN__" />
-  <title>ZRC Harvester v1.0 — Mission Control</title>
+  <title>ŽYREN HARVESTER — Research Mission Control</title>
+  <link rel="icon" type="image/png" href="/static/brand/favicon-32x32.png" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="shell">
-    <!-- Top Header & Safe Quick-Control Bar -->
-    <header class="topbar">
-      <div class="brand">
-        <span class="dot" id="status-dot"></span>
-        <div>
-          <h1>ZRC Harvester <span>v1.0</span></h1>
-          <p class="subtitle">24/7 Autonomous Multi-Source Research Mission Control · Localhost Read-Only WAL</p>
-        </div>
+  <!-- Subtle ŽYREN Blueprint Coordinate Backdrop -->
+  <div class="bg-blueprint-grid" aria-hidden="true"></div>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <!-- Official ŽYREN FRAME Sticky Navbar -->
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="#live" class="brand-lockup" onclick="switchTab('live'); return false;">
+        <img src="/static/brand/zyren-mark-2d.png" alt="ŽYREN Isometric Mark" class="brand-mark" width="32" height="32" />
+        <span class="brand-word">ŽYREN</span>
+        <span class="brand-tag">HARVESTER</span>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Primary Navigation">
+        <button class="nav-tab active" data-tab="live" onclick="switchTab('live')">Live Status</button>
+        <button class="nav-tab" data-tab="feed" onclick="switchTab('feed')">
+          Research Feed <span class="tab-count" id="nav-feed-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="topic" onclick="switchTab('topic')">Topic &amp; Schedule</button>
+        <button class="nav-tab" data-tab="system" onclick="switchTab('system')">
+          System <span class="tab-dot hidden" id="nav-alert-dot"></span>
+        </button>
+      </nav>
+
+      <div class="nav-actions">
+        <span class="status-pill healthy" id="top-status-pill">
+          <span class="pulse-dot" id="top-pulse-dot"></span>
+          <span id="top-status-text">Ready</span>
+        </span>
+        <button class="btn btn-primary" id="btn-run-top" onclick="triggerAction('run')">
+          <span id="btn-run-label">Run Now</span>
+        </button>
       </div>
-      <div class="controls">
-        <span class="badge" id="overall-badge">CONNECTING...</span>
-        <button class="btn btn-primary" id="btn-run" onclick="triggerAction('run')">▶ Run Harvest Now</button>
-        <button class="btn btn-accent" id="btn-promote" onclick="triggerAction('promote')">⬆ Promote to ZRC</button>
-        <button class="btn" id="btn-doctor" onclick="triggerAction('doctor')">🩺 Doctor</button>
-        <button class="btn" onclick="triggerSchedule('pause')">⏸ Pause 24/7</button>
-        <button class="btn" onclick="triggerSchedule('resume')">▶ Resume 24/7</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Toast Notification Bar (only appears when user clicks an action) -->
+    <div id="toast-bar" class="toast hidden">
+      <div class="toast-head">
+        <span id="toast-title">Working...</span>
+        <button class="icon-btn" onclick="hideToast()" aria-label="Close">✕</button>
       </div>
-    </header>
+      <pre id="toast-body"></pre>
+    </div>
 
-    <!-- Instant Silent-Failure Alert Banner -->
-    <section id="alerts-strip" class="alerts-strip hidden"></section>
-
-    <!-- Action Output Toast / Console -->
-    <section id="action-banner" class="action-banner hidden">
-      <div class="action-banner-head">
-        <strong id="action-title">Action Output</strong>
-        <button class="btn-close" onclick="closeActionBanner()">✕</button>
-      </div>
-      <pre id="action-output"></pre>
-    </section>
-
-    <!-- 4 Crisp Live Telemetry KPI Cards -->
-    <section class="kpi-grid">
-      <article class="card">
-        <div class="card-label">NVIDIA NIM Gateway</div>
-        <div class="card-metric"><span id="kpi-rpm">0</span> <small>/ <span id="kpi-max-rpm">30</span> RPM</small></div>
-        <div class="bar-track"><div class="bar-fill" id="bar-rpm"></div></div>
-        <div class="card-meta">
-          Leases: <strong id="kpi-leases">0/3</strong> · Today: <strong id="kpi-daily">0/600</strong>
-        </div>
-        <div class="card-sub" id="kpi-circuit">Circuit: CLOSED · Super-VL-120B (high)</div>
-      </article>
-
-      <article class="card">
-        <div class="card-label">Harvest Yield & Promotion</div>
-        <div class="card-metric"><span id="kpi-committed">0</span> <small>pending</small></div>
-        <div class="card-meta">
-          Promoted: <strong id="kpi-promoted">0</strong> · Pending Slots: <strong id="kpi-pending-slots">0</strong>
-        </div>
-        <div class="card-sub">Watermark: <code id="kpi-watermark">none</code></div>
-      </article>
-
-      <article class="card">
-        <div class="card-label">Sources & API Keys</div>
-        <div class="pills" id="secret-pills"></div>
-        <div class="card-sub" id="runtime-meta">JS Runtime: checking...</div>
-      </article>
-
-      <article class="card">
-        <div class="card-label">Storage & SQLite WAL</div>
-        <div class="card-metric"><span id="kpi-harvest-gb">0.0</span> <small>/ 30 GB</small></div>
-        <div class="bar-track"><div class="bar-fill" id="bar-disk"></div></div>
-        <div class="card-meta">
-          Drive Free: <strong id="kpi-free-gb">-- GB</strong> · WAL: <strong id="kpi-wal-kb">0 KB</strong>
-        </div>
-        <div class="card-sub" id="kpi-updated">Live SSE · Waiting for stream...</div>
-      </article>
-    </section>
-
-    <!-- Research Topic & Prompt Manager -->
-    <section class="panel topic-panel">
-      <div class="panel-head">
-        <h2>Research Topic & 24/7 Prompt Manager</h2>
-        <span class="tag" id="active-topic-tag">Active: path-tracing-neural-rendering</span>
-      </div>
-      <div class="topic-form">
-        <div class="topic-row">
-          <select id="topic-select" class="input" onchange="onTopicSelect()"></select>
-          <input id="topic-slug" class="input" type="text" placeholder="topic-slug (e.g. neural-physics-sim)" />
-          <button class="btn btn-primary" onclick="saveTopic()">💾 Save & Activate 24/7 Topic</button>
-        </div>
-        <textarea id="topic-prompt" class="input textarea" rows="3" placeholder="Describe the research field, algorithms, tools, and topics you want harvested 24/7..."></textarea>
-      </div>
-    </section>
-
-    <!-- Locked Models & Source Health Matrix -->
-    <section class="split-grid">
-      <article class="panel">
-        <div class="panel-head">
-          <h2>Source Quotas & Live Health</h2>
-          <span class="tag">0 NIM RPM Discovery</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Source</th>
-                <th>Status</th>
-                <th>Calls Today</th>
-                <th>Spend ($)</th>
-                <th>Last Success</th>
-              </tr>
-            </thead>
-            <tbody id="sources-tbody">
-              <tr><td colspan="5" class="muted">No source calls recorded today yet.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </article>
-
-      <article class="panel">
-        <div class="panel-head">
-          <h2>Locked Nemotron 3.5 Lineup</h2>
-          <span class="tag">Max Native Reasoning</span>
-        </div>
-        <div class="models-list" id="models-list"></div>
-      </article>
-    </section>
-
-    <!-- Harvested Batches Explorer + Activity & Error Timeline -->
-    <section class="split-grid">
-      <article class="panel">
-        <div class="panel-head">
-          <h2>Hourly UTC Batches (harvest/YYYY-MM-DD/HH-00Z)</h2>
-          <span class="tag" id="batch-count-tag">0 slots</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>UTC Slot</th>
-                <th>Items</th>
-                <th>NIM</th>
-                <th>Status</th>
-                <th>Inspect</th>
-              </tr>
-            </thead>
-            <tbody id="batches-tbody">
-              <tr><td colspan="5" class="muted">No committed harvest slots yet.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div id="batch-inspector" class="inspector hidden">
-          <div class="inspector-head">
-            <strong id="inspector-title">Batch Detail</strong>
-            <button class="btn-close" onclick="closeInspector()">✕</button>
+    <!-- ============================================================== -->
+    <!-- TAB 1: LIVE STATUS (3-Second Clarity Home Screen)              -->
+    <!-- ============================================================== -->
+    <section id="tab-live" class="tab-view active">
+      <!-- Hero: What is happening RIGHT NOW? -->
+      <div class="frame-card hero-card">
+        <div class="hero-top">
+          <div>
+            <div class="eyebrow" id="hero-eyebrow">24/7 AUTONOMOUS HARVESTER · AUTO-SYNC TO ZRC ON</div>
+            <h1 class="hero-title" id="hero-title">Standing By — Ready for Next Hourly Run</h1>
+            <p class="hero-sub" id="hero-sub">
+              Tracking <strong id="hero-topic">path-tracing-neural-rendering</strong>. New papers, code, and talks are automatically ranked and synced into ZRC v1.0.
+            </p>
           </div>
-          <div id="inspector-items"></div>
+          <div class="hero-schedule-box">
+            <div class="mono-label">NEXT AUTO RUN</div>
+            <div class="hero-next-time" id="hero-next-run">—</div>
+            <div class="hero-last-run" id="hero-last-run">Last completed: —</div>
+          </div>
         </div>
-      </article>
 
-      <article class="panel">
-        <div class="panel-head">
-          <h2>Activity & Error Timeline</h2>
-          <div class="filter-group">
+        <!-- Live Running Progress Bar (shown only while actively harvesting) -->
+        <div id="live-progress-wrap" class="live-progress hidden">
+          <div class="progress-steps">
+            <span class="step active">1. Discovering Sources</span>
+            <span class="step active">2. AI Ranking &amp; Dedup</span>
+            <span class="step active">3. Syncing to ZRC v1.0</span>
+          </div>
+          <div class="progress-rail"><div class="progress-indeterminate"></div></div>
+          <div class="mono-muted" id="live-elapsed">Harvest running live...</div>
+        </div>
+
+        <!-- 3 Simple Human Metrics -->
+        <div class="hero-metrics">
+          <div class="metric-tile">
+            <div class="metric-num" id="m-synced">0</div>
+            <div class="metric-label">Research Items in ZRC</div>
+          </div>
+          <div class="metric-tile">
+            <div class="metric-num" id="m-sources">0 / 0</div>
+            <div class="metric-label">Research Sources Online</div>
+          </div>
+          <div class="metric-tile">
+            <div class="metric-num" id="m-schedule">ON</div>
+            <div class="metric-label">24/7 Hourly Auto-Sync</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alert Banner ONLY if something actually needs attention -->
+      <div id="live-alert-strip" class="alert-banner hidden"></div>
+
+      <!-- WHO IS WORKING: The 4 Agents -->
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">ACTIVE PIPELINE TEAM</div>
+          <h2 class="section-title">Who Is Working in the Background</h2>
+        </div>
+        <span class="mono-muted" id="live-updated-label">Live connection active</span>
+      </div>
+
+      <div class="agents-grid">
+        <article class="frame-card agent-card">
+          <div class="agent-top">
+            <div class="agent-icon indigo">01</div>
+            <span class="mini-pill ok" id="ag-planner-pill">Ready</span>
+          </div>
+          <h3>Planner &amp; AI Judge</h3>
+          <p class="agent-desc">Turns your research prompt into sharp queries, scores relevance with Nemotron 3.5, and writes summaries.</p>
+          <div class="agent-foot" id="ag-planner-meta">Nemotron 3.5 Super 120B (High)</div>
+        </article>
+
+        <article class="frame-card agent-card">
+          <div class="agent-top">
+            <div class="agent-icon violet">02</div>
+            <span class="mini-pill ok" id="ag-academic-pill">Online</span>
+          </div>
+          <h3>Academic Papers</h3>
+          <p class="agent-desc">Scans arXiv and OpenAlex for the newest papers, citations, LaTeX sources, and open-access PDFs.</p>
+          <div class="agent-foot" id="ag-academic-meta">arXiv · OpenAlex</div>
+        </article>
+
+        <article class="frame-card agent-card">
+          <div class="agent-top">
+            <div class="agent-icon emerald">03</div>
+            <span class="mini-pill ok" id="ag-video-pill">Online</span>
+          </div>
+          <h3>Videos &amp; Talks</h3>
+          <p class="agent-desc">Monitors SIGGRAPH, NVIDIA, and research talks on YouTube, pulling transcripts and hidden paper links.</p>
+          <div class="agent-foot" id="ag-video-meta">YouTube RSS · yt-dlp</div>
+        </article>
+
+        <article class="frame-card agent-card">
+          <div class="agent-top">
+            <div class="agent-icon amber">04</div>
+            <span class="mini-pill ok" id="ag-web-pill">Online</span>
+          </div>
+          <h3>Code &amp; Community</h3>
+          <p class="agent-desc">Tracks new GitHub repositories, Hacker News discussions, and developer engineering blogs.</p>
+          <div class="agent-foot" id="ag-web-meta">GitHub · Hacker News · Blogs</div>
+        </article>
+      </div>
+
+      <!-- WHAT WAS DONE: Latest Harvested Research (Readable Cards!) -->
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">LATEST DISCOVERIES</div>
+          <h2 class="section-title">Recently Collected &amp; Synced to ZRC</h2>
+        </div>
+        <button class="btn btn-ghost" onclick="switchTab('feed')">View Full Library →</button>
+      </div>
+
+      <div id="overview-feed" class="research-grid">
+        <div class="frame-card empty-state">No research items collected yet. Click <strong>Run Now</strong> to harvest your first batch.</div>
+      </div>
+    </section>
+
+    <!-- ============================================================== -->
+    <!-- TAB 2: RESEARCH FEED (Full Searchable Library)                 -->
+    <!-- ============================================================== -->
+    <section id="tab-feed" class="tab-view">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">HARVESTED LIBRARY</div>
+          <h2 class="section-title">All Collected Research</h2>
+        </div>
+        <div class="feed-controls">
+          <input id="feed-search" class="input search-input" type="search" placeholder="Search titles, topics, or summaries..." oninput="renderFullFeed()" />
+          <div class="filter-pills">
+            <button class="chip active" onclick="setModalityFilter('all', this)">All</button>
+            <button class="chip" onclick="setModalityFilter('paper', this)">Papers</button>
+            <button class="chip" onclick="setModalityFilter('code', this)">Code</button>
+            <button class="chip" onclick="setModalityFilter('video', this)">Videos</button>
+            <button class="chip" onclick="setModalityFilter('web', this)">Articles</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="full-feed-list" class="research-grid"></div>
+    </section>
+
+    <!-- ============================================================== -->
+    <!-- TAB 3: TOPIC & SCHEDULE (Calm Research Control)                -->
+    <!-- ============================================================== -->
+    <section id="tab-topic" class="tab-view">
+      <div class="two-col">
+        <article class="frame-card panel-pad">
+          <div class="eyebrow">RESEARCH FOCUS</div>
+          <h2 class="section-title">What Should ŽYREN Harvester Search For?</h2>
+          <p class="body-muted">Edit your current research brief or create a brand-new topic. Saving automatically updates the AI query plan and 24/7 hourly schedule.</p>
+
+          <div class="form-stack">
+            <label class="field-label">Select Existing or Create New
+              <select id="topic-select" class="input" onchange="onTopicSelect()"></select>
+            </label>
+            <label class="field-label">Topic Short Name (Slug)
+              <input id="topic-slug" class="input" type="text" placeholder="e.g. path-tracing-neural-rendering" />
+            </label>
+            <label class="field-label">Research Prompt (Describe the field, algorithms, tools, and papers you want)
+              <textarea id="topic-prompt" class="input textarea" rows="5"></textarea>
+            </label>
+            <div class="form-actions">
+              <button class="btn btn-primary" onclick="saveTopic()">Save &amp; Activate 24/7 Topic</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="frame-card panel-pad">
+          <div class="eyebrow">24/7 AUTOMATION</div>
+          <h2 class="section-title">Hourly Schedule &amp; Auto-Sync</h2>
+          <p class="body-muted">Runs automatically in the background every hour via Windows Task Scheduler, even when this page and Antigravity are closed.</p>
+
+          <div class="schedule-summary">
+            <div class="kv-row"><span>Schedule State</span><strong id="sched-state-val">—</strong></div>
+            <div class="kv-row"><span>Next Automatic Run</span><strong id="sched-next-val">—</strong></div>
+            <div class="kv-row"><span>Auto-Sync to ZRC v1.0</span><strong class="text-emerald">Enabled (Automatic)</strong></div>
+            <div class="kv-row"><span>Last Synced Batch</span><code id="sched-watermark">—</code></div>
+          </div>
+
+          <div class="form-actions" style="margin-top: 20px;">
+            <button class="btn btn-ghost" onclick="triggerSchedule('pause')">Pause 24/7 Schedule</button>
+            <button class="btn btn-primary" onclick="triggerSchedule('resume')">Resume 24/7 Schedule</button>
+            <button class="btn btn-ghost" onclick="triggerAction('promote')">Force Sync Pending</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================================================== -->
+    <!-- TAB 4: SYSTEM DIAGNOSTICS (Clean Under-the-Hood View)          -->
+    <!-- ============================================================== -->
+    <section id="tab-system" class="tab-view">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">UNDER THE HOOD</div>
+          <h2 class="section-title">System Health, Models &amp; Activity Log</h2>
+        </div>
+        <button class="btn btn-ghost" onclick="triggerAction('doctor')">Run Health Check (Doctor)</button>
+      </div>
+
+      <div id="system-alerts-strip" class="alert-banner hidden"></div>
+
+      <div class="two-col" style="margin-bottom: 20px;">
+        <article class="frame-card panel-pad">
+          <div class="eyebrow">AI ENGINE (NVIDIA NIM)</div>
+          <h3 class="card-h3">Locked Nemotron 3.5 Lineup</h3>
+          <div class="quota-box">
+            <div class="kv-row"><span>Rate Window</span><strong id="sys-rpm">0 / 30 RPM</strong></div>
+            <div class="bar-track"><div class="bar-fill" id="sys-bar-rpm"></div></div>
+            <div class="kv-row" style="margin-top:8px;"><span>Daily AI Calls</span><strong id="sys-daily">0 / 600</strong></div>
+            <div class="kv-row"><span>Circuit Protection</span><strong id="sys-circuit" class="text-emerald">Healthy (Closed)</strong></div>
+          </div>
+          <div class="models-stack" id="sys-models-list"></div>
+        </article>
+
+        <article class="frame-card panel-pad">
+          <div class="eyebrow">CONNECTIONS &amp; STORAGE</div>
+          <h3 class="card-h3">API Keys, Tools &amp; Disk Guard</h3>
+          <div class="pills-wrap" id="sys-secrets"></div>
+          <div class="schedule-summary" style="margin-top: 14px;">
+            <div class="kv-row"><span>Harvest Storage Used</span><strong id="sys-disk-used">0.00 / 30 GB</strong></div>
+            <div class="kv-row"><span>Free Disk Space</span><strong id="sys-disk-free">— GB</strong></div>
+            <div class="kv-row"><span>Video Tools (yt-dlp / JS)</span><strong id="sys-tools">—</strong></div>
+          </div>
+        </article>
+      </div>
+
+      <article class="frame-card panel-pad">
+        <div class="section-head" style="margin-bottom: 14px;">
+          <div>
+            <div class="eyebrow">CHRONOLOGICAL LOG</div>
+            <h3 class="card-h3" style="margin:2px 0 0;">Recent System Activity</h3>
+          </div>
+          <div class="filter-pills">
             <button class="chip active" onclick="setEventFilter('ALL', this)">All</button>
             <button class="chip" onclick="setEventFilter('ERROR', this)">Errors</button>
             <button class="chip" onclick="setEventFilter('WARNING', this)">Warnings</button>
             <button class="chip" onclick="setEventFilter('INFO', this)">Info</button>
           </div>
         </div>
-        <div class="timeline" id="events-list">
-          <div class="muted">Waiting for live events...</div>
-        </div>
+        <div id="sys-events-list" class="log-list"></div>
       </article>
     </section>
-  </div>
+  </main>
 
   <script src="/static/app.js"></script>
 </body>

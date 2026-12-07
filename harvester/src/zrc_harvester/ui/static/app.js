@@ -1,6 +1,7 @@
 const CSRF = document.querySelector('meta[name="zrc-csrf"]').getAttribute("content");
-let latestEvents = [];
+let latestSnap = null;
 let eventFilter = "ALL";
+let modalityFilter = "all";
 let topicsCache = [];
 let topicFormInitialized = false;
 
@@ -12,215 +13,285 @@ function esc(str) {
     .replace(/"/g, "&quot;");
 }
 
-function renderSnapshot(snap) {
-  const status = (snap.overall_status || "HEALTHY").toLowerCase();
-  const dot = document.getElementById("status-dot");
-  const badge = document.getElementById("overall-badge");
-  dot.className = `dot ${status}`;
-  badge.className = `badge ${status}`;
-  badge.textContent = snap.overall_status;
+function relativeTime(isoStr) {
+  if (!isoStr) return "—";
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return isoStr;
+  const diffSec = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 1000));
+  if (diffSec < 60) return "Just now";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return `${Math.floor(diffSec / 86400)}d ago`;
+}
 
-  // Alerts banner
-  const strip = document.getElementById("alerts-strip");
-  if (snap.alerts && snap.alerts.length > 0) {
-    strip.classList.remove("hidden");
-    strip.innerHTML = snap.alerts
-      .map(
-        (a) => `<div class="alert-card ${esc(a.severity)}">
-          <div><strong>${esc(a.title)}</strong><span>${esc(a.detail)}</span></div>
-          <span class="tag">${esc(a.severity.toUpperCase())}</span>
-        </div>`
-      )
-      .join("");
+function humanKind(kind, modality) {
+  if (kind === "github_repo" || modality === "code") return { label: "GitHub Code", cls: "info" };
+  if (modality === "paper" || kind === "pdf" || kind === "arxiv_latex") return { label: "Research Paper", cls: "busy" };
+  if (modality === "video" || kind === "video_transcript") return { label: "Video Talk", cls: "ok" };
+  return { label: "Article", cls: "warn" };
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab-view").forEach((el) => el.classList.remove("active"));
+  document.querySelectorAll(".nav-tab").forEach((el) => el.classList.remove("active"));
+  const view = document.getElementById(`tab-${name}`);
+  const btn = document.querySelector(`.nav-tab[data-tab="${name}"]`);
+  if (view) view.classList.add("active");
+  if (btn) btn.classList.add("active");
+}
+
+function renderResearchCard(item) {
+  const k = humanKind(item.kind, item.modality);
+  const pct = Math.round(Number(item.scores?.final ?? item.final_score ?? 0) * 100);
+  const summary = item.summary || `Collected from ${item.source} and indexed cleanly in ZRC v1.0.`;
+  return `
+    <article class="frame-card research-card">
+      <div class="research-meta-top">
+        <div class="research-badges">
+          <span class="mini-pill ${k.cls}">${esc(k.label)}</span>
+          <span class="mini-pill ${item.in_zrc ? "ok" : "warn"}">${item.in_zrc ? "✓ Synced in ZRC" : "Pending Sync"}</span>
+        </div>
+        <span class="match-badge">${pct}% Relevance Match</span>
+      </div>
+      <a class="research-title" href="${esc(item.canonical_url)}" target="_blank" rel="noopener">${esc(item.title)}</a>
+      <p class="research-summary">${esc(summary)}</p>
+      <div class="research-foot">
+        <span>Source: <strong>${esc(item.source)}</strong> · Published ${esc(item.published_date || "recent")}</span>
+        <span>Added ${esc(relativeTime(item.updated_at))}</span>
+      </div>
+    </article>`;
+}
+
+function renderSnapshot(snap) {
+  latestSnap = snap;
+  const busy = Boolean(snap.action_state?.busy);
+  const overall = (snap.overall_status || "HEALTHY").toLowerCase();
+  const sched = snap.schedule || {};
+  const counts = snap.counts || {};
+  const items = snap.recent_items || [];
+  const sources = snap.sources || [];
+  const alerts = snap.alerts || [];
+
+  // Top Status Pill & Run Button
+  const pill = document.getElementById("top-status-pill");
+  const pillText = document.getElementById("top-status-text");
+  const runBtn = document.getElementById("btn-run-top");
+  const runLbl = document.getElementById("btn-run-label");
+  if (busy) {
+    pill.className = "status-pill running";
+    pillText.textContent = "Harvesting Now";
+    runBtn.disabled = true;
+    runLbl.textContent = "Running...";
+  } else if (overall === "error") {
+    pill.className = "status-pill error";
+    pillText.textContent = "Error";
+    runBtn.disabled = false;
+    runLbl.textContent = "Run Now";
+  } else if (overall === "degraded") {
+    pill.className = "status-pill degraded";
+    pillText.textContent = "Attention Needed";
+    runBtn.disabled = false;
+    runLbl.textContent = "Run Now";
   } else {
-    strip.classList.add("hidden");
-    strip.innerHTML = "";
+    pill.className = "status-pill healthy";
+    pillText.textContent = "All Systems Healthy";
+    runBtn.disabled = false;
+    runLbl.textContent = "Run Now";
   }
 
-  // NIM KPI
-  const nim = snap.nim || {};
-  document.getElementById("kpi-rpm").textContent = nim.rpm_last_60s ?? 0;
-  document.getElementById("kpi-max-rpm").textContent = nim.max_rpm ?? 30;
-  document.getElementById("kpi-leases").textContent = `${nim.active_leases ?? 0}/${nim.max_concurrent ?? 3}`;
-  document.getElementById("kpi-daily").textContent = `${nim.daily_calls ?? 0}/${nim.max_daily_calls ?? 600}`;
-  document.getElementById("bar-rpm").style.width = `${Math.min(100, ((nim.rpm_last_60s || 0) / (nim.max_rpm || 30)) * 100)}%`;
-  document.getElementById("kpi-circuit").textContent = nim.circuit_open
-    ? `Circuit: OPEN (${nim.circuit_last_error || "fallback"})`
-    : "Circuit: CLOSED · Super-VL-120B (reasoning_effort=high)";
+  document.getElementById("nav-feed-count").textContent = items.length;
+  document.getElementById("nav-alert-dot").classList.toggle("hidden", alerts.length === 0);
 
-  // Yield & Promotion KPI
-  const counts = snap.counts || {};
-  document.getElementById("kpi-committed").textContent = counts.COMMITTED ?? 0;
-  document.getElementById("kpi-promoted").textContent = counts.PROMOTED ?? 0;
-  document.getElementById("kpi-pending-slots").textContent = counts.unpromoted_slots ?? 0;
-  document.getElementById("kpi-watermark").textContent = snap.watermark || "none";
+  // Hero: What is happening RIGHT NOW?
+  const activeTopic = snap.active_topic || "path-tracing-neural-rendering";
+  document.getElementById("hero-topic").textContent = activeTopic;
+  document.getElementById("hero-next-run").textContent = sched.enabled ? (sched.next_run || "Every Hour") : "Paused";
+  const lastRun = (snap.runs || [])[0];
+  document.getElementById("hero-last-run").textContent = lastRun
+    ? `Last run: ${relativeTime(lastRun.started_at)} (${lastRun.accepted_count} saved)`
+    : "No completed runs yet";
 
-  // Secrets & runtime pills
-  const sec = snap.secrets || {};
-  document.getElementById("secret-pills").innerHTML = Object.entries(sec)
-    .map(([k, ok]) => `<span class="pill ${ok ? "ok" : "miss"}">${ok ? "✓" : "!"} ${esc(k)}</span>`)
+  const progressWrap = document.getElementById("live-progress-wrap");
+  if (busy) {
+    progressWrap.classList.remove("hidden");
+    const elapsed = Math.max(1, Math.floor(Date.now() / 1000 - (snap.action_state.started_epoch || Date.now() / 1000)));
+    document.getElementById("hero-title").textContent = "Harvesting Research Live Right Now...";
+    document.getElementById("live-elapsed").textContent = `Active task: ${snap.action_state.last_action} · ${elapsed}s elapsed`;
+  } else {
+    progressWrap.classList.add("hidden");
+    document.getElementById("hero-title").textContent = sched.enabled
+      ? "Standing By — 24/7 Auto-Harvest Is Active"
+      : "24/7 Auto-Harvest Is Paused";
+  }
+
+  // 3 Simple Human Metrics
+  const totalSynced = (counts.PROMOTED || 0) + (counts.COMMITTED || 0);
+  const okSources = sources.filter((s) => s.last_status === "ok").length;
+  document.getElementById("m-synced").textContent = totalSynced;
+  document.getElementById("m-sources").textContent = sources.length ? `${okSources} / ${sources.length}` : "Ready";
+  document.getElementById("m-schedule").textContent = sched.enabled ? "ON" : "PAUSED";
+  document.getElementById("live-updated-label").textContent = `Live · Updated ${relativeTime(snap.ts_utc)}`;
+
+  // Alerts Strip (only shown if needed)
+  const alertHtml = alerts
+    .map(
+      (a) => `<div class="alert-item ${esc(a.severity)}">
+        <div><strong>${esc(a.title)}</strong><span>${esc(a.detail)}</span></div>
+        <span class="mini-pill warn">${esc(a.severity.toUpperCase())}</span>
+      </div>`
+    )
     .join("");
-  const rt = snap.runtime || {};
-  document.getElementById("runtime-meta").textContent =
-    `JS: ${rt.js_runtime || "MISSING"} · yt-dlp: ${rt.yt_dlp ? "OK" : "MISSING"} · Topics: ${(rt.topics || []).join(", ")}`;
+  for (const id of ["live-alert-strip", "system-alerts-strip"]) {
+    const box = document.getElementById(id);
+    if (alerts.length > 0) {
+      box.classList.remove("hidden");
+      box.innerHTML = alertHtml;
+    } else {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+    }
+  }
 
-  // Disk KPI
-  const disk = snap.disk || {};
-  document.getElementById("kpi-harvest-gb").textContent = (disk.harvest_gb ?? 0).toFixed(2);
-  document.getElementById("kpi-free-gb").textContent = `${(disk.free_gb ?? 0).toFixed(1)} GB`;
-  document.getElementById("kpi-wal-kb").textContent = `${disk.wal_kb ?? 0} KB`;
-  document.getElementById("bar-disk").style.width = `${Math.min(100, ((disk.harvest_gb || 0) / (disk.max_harvest_gb || 30)) * 100)}%`;
-  document.getElementById("kpi-updated").textContent = `Live SSE · Updated ${snap.ts_utc}`;
+  // 4 Agents Live Strip
+  const srcMap = Object.fromEntries(sources.map((s) => [s.source, s]));
+  const setAgent = (prefix, status, pillTextVal, metaVal) => {
+    const p = document.getElementById(`${prefix}-pill`);
+    p.className = `mini-pill ${status}`;
+    p.textContent = pillTextVal;
+    document.getElementById(`${prefix}-meta`).textContent = metaVal;
+  };
+  const nim = snap.nim || {};
+  setAgent(
+    "ag-planner",
+    busy ? "busy" : nim.circuit_open ? "warn" : "ok",
+    busy ? "Working" : nim.circuit_open ? "Fallback" : "Ready",
+    `${nim.daily_calls || 0} AI calls today · Super 120B (High)`
+  );
+  const acadOk = srcMap.arxiv?.last_status === "ok" || srcMap.openalex?.last_status === "ok";
+  setAgent(
+    "ag-academic",
+    busy ? "busy" : acadOk ? "ok" : "warn",
+    busy ? "Searching" : acadOk ? "Online" : "Check",
+    `arXiv: ${srcMap.arxiv?.last_status || "ready"} · OpenAlex: ${srcMap.openalex?.last_status || "ready"}`
+  );
+  const vidOk = srcMap.youtube_rss?.last_status === "ok";
+  setAgent(
+    "ag-video",
+    busy ? "busy" : vidOk ? "ok" : "warn",
+    busy ? "Scanning" : vidOk ? "Online" : "Fallback",
+    `YouTube RSS: ${srcMap.youtube_rss?.last_status || "ready"} · 3 channels`
+  );
+  const webOk = srcMap.github?.last_status === "ok" || srcMap.hacker_news?.last_status === "ok";
+  setAgent(
+    "ag-web",
+    busy ? "busy" : webOk ? "ok" : "warn",
+    busy ? "Scanning" : webOk ? "Online" : "Ready",
+    `GitHub: ${srcMap.github?.last_status || "ready"} · HN: ${srcMap.hacker_news?.last_status || "ready"}`
+  );
 
-  // Topic selector & active badge
-  const activeSlug = snap.active_topic || "path-tracing-neural-rendering";
-  document.getElementById("active-topic-tag").textContent = `Active: ${activeSlug}`;
+  // Latest Research on Overview (Top 5)
+  const overviewEl = document.getElementById("overview-feed");
+  if (items.length === 0) {
+    overviewEl.innerHTML = `<div class="frame-card empty-state">No research items collected yet. Click <strong>Run Now</strong> above to start your first live harvest.</div>`;
+  } else {
+    overviewEl.innerHTML = items.slice(0, 5).map(renderResearchCard).join("");
+  }
+
+  // Full Research Feed tab
+  renderFullFeed();
+
+  // Topic & Schedule Tab
   topicsCache = snap.topics_detail || [];
-  const sel = document.getElementById("topic-select");
   if (!topicFormInitialized && topicsCache.length > 0) {
-    sel.innerHTML = topicsCache
-      .map((t) => `<option value="${esc(t.slug)}" ${t.slug === activeSlug ? "selected" : ""}>${esc(t.slug)}</option>`)
-      .join("") + `<option value="__new__">+ New Topic...</option>`;
-    const cur = topicsCache.find((t) => t.slug === activeSlug) || topicsCache[0];
+    const sel = document.getElementById("topic-select");
+    sel.innerHTML =
+      topicsCache
+        .map((t) => `<option value="${esc(t.slug)}" ${t.slug === activeTopic ? "selected" : ""}>${esc(t.slug)}</option>`)
+        .join("") + `<option value="__new__">+ Create New Research Topic...</option>`;
+    const cur = topicsCache.find((t) => t.slug === activeTopic) || topicsCache[0];
     document.getElementById("topic-slug").value = cur.slug;
     document.getElementById("topic-prompt").value = cur.prompt;
     topicFormInitialized = true;
   }
+  document.getElementById("sched-state-val").textContent = sched.enabled ? `Active (${sched.status})` : `Paused (${sched.status})`;
+  document.getElementById("sched-next-val").textContent = sched.next_run || "—";
+  document.getElementById("sched-watermark").textContent = snap.watermark || "none";
 
-  // Models list
-  const models = (nim.models) || {};
-  document.getElementById("models-list").innerHTML = Object.entries(models)
-    .map(([role, val]) => `<div class="model-row"><strong>${esc(role)}</strong><span>${esc(val)}</span></div>`)
+  // System Diagnostics Tab
+  document.getElementById("sys-rpm").textContent = `${nim.rpm_last_60s || 0} / ${nim.max_rpm || 30} RPM`;
+  document.getElementById("sys-bar-rpm").style.width = `${Math.min(100, ((nim.rpm_last_60s || 0) / (nim.max_rpm || 30)) * 100)}%`;
+  document.getElementById("sys-daily").textContent = `${nim.daily_calls || 0} / ${nim.max_daily_calls || 600}`;
+  document.getElementById("sys-circuit").textContent = nim.circuit_open ? "OPEN (Fallback Mode)" : "Healthy (Closed)";
+  document.getElementById("sys-models-list").innerHTML = Object.entries(nim.models || {})
+    .map(([role, val]) => `<div class="model-item"><strong>${esc(role)}</strong><span>${esc(val)}</span></div>`)
     .join("");
+  document.getElementById("sys-secrets").innerHTML = Object.entries(snap.secrets || {})
+    .map(([k, ok]) => `<span class="mini-pill ${ok ? "ok" : "warn"}">${ok ? "✓" : "○"} ${esc(k)}</span>`)
+    .join("");
+  const disk = snap.disk || {};
+  document.getElementById("sys-disk-used").textContent = `${(disk.harvest_gb || 0).toFixed(2)} / ${disk.max_harvest_gb || 30} GB`;
+  document.getElementById("sys-disk-free").textContent = `${(disk.free_gb || 0).toFixed(1)} GB Free`;
+  const rt = snap.runtime || {};
+  document.getElementById("sys-tools").textContent = `yt-dlp: ${rt.yt_dlp ? "OK" : "Missing"} · JS: ${rt.js_runtime || "Missing"}`;
 
-  // Sources table
-  const tbody = document.getElementById("sources-tbody");
-  if (!snap.sources || snap.sources.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted">No source calls recorded today yet.</td></tr>`;
-  } else {
-    tbody.innerHTML = snap.sources
-      .map(
-        (s) => `<tr>
-          <td><strong>${esc(s.source)}</strong></td>
-          <td><span class="pill ${s.last_status === "ok" ? "ok" : "miss"}">${esc(s.last_status)}</span></td>
-          <td>${esc(s.calls)}</td>
-          <td>$${Number(s.spent_usd || 0).toFixed(3)}</td>
-          <td class="muted">${esc(s.last_success_at || "—")}</td>
-        </tr>`
-      )
-      .join("");
-  }
-
-  // Batches table
-  const batches = snap.batches || [];
-  document.getElementById("batch-count-tag").textContent = `${batches.length} slots`;
-  const btbody = document.getElementById("batches-tbody");
-  if (batches.length === 0) {
-    btbody.innerHTML = `<tr><td colspan="5" class="muted">No committed harvest slots yet.</td></tr>`;
-  } else {
-    btbody.innerHTML = batches
-      .map((b) => {
-        const [day, hour] = b.slot_utc.split("/");
-        return `<tr>
-          <td><code>${esc(b.slot_utc)}</code></td>
-          <td>${esc(b.item_count)}</td>
-          <td>${esc(b.nim_calls_used)}</td>
-          <td><span class="pill ${b.promoted ? "ok" : "miss"}">${b.promoted ? "PROMOTED" : "PENDING"}</span></td>
-          <td><button class="btn" onclick="inspectBatch('${esc(day)}','${esc(hour)}')">Inspect</button></td>
-        </tr>`;
-      })
-      .join("");
-  }
-
-  // Timeline
-  latestEvents = snap.events || [];
   renderEvents();
+  bindSpotlight();
 }
 
-function setEventFilter(level, el) {
-  eventFilter = level;
-  document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+function setModalityFilter(mod, el) {
+  modalityFilter = mod;
+  el.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+  el.classList.add("active");
+  renderFullFeed();
+}
+
+function renderFullFeed() {
+  if (!latestSnap) return;
+  const q = (document.getElementById("feed-search")?.value || "").trim().toLowerCase();
+  const list = (latestSnap.recent_items || []).filter((it) => {
+    if (modalityFilter !== "all" && it.modality !== modalityFilter) return false;
+    if (q && !`${it.title} ${it.summary} ${it.source}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const container = document.getElementById("full-feed-list");
+  container.innerHTML =
+    list.length === 0
+      ? `<div class="frame-card empty-state">No matching research items found.</div>`
+      : list.map(renderResearchCard).join("");
+  bindSpotlight();
+}
+
+function setEventFilter(lvl, el) {
+  eventFilter = lvl;
+  el.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
   el.classList.add("active");
   renderEvents();
 }
 
 function renderEvents() {
-  const container = document.getElementById("events-list");
-  const filtered =
-    eventFilter === "ALL" ? latestEvents : latestEvents.filter((e) => e.level === eventFilter);
-  if (filtered.length === 0) {
-    container.innerHTML = `<div class="muted">No matching events.</div>`;
-    return;
-  }
-  container.innerHTML = filtered
-    .map(
-      (e) => `<div class="event-row ${esc(e.level)}">
-        <div class="event-meta">${esc(e.ts_utc)} · <strong>${esc(e.level)}</strong> · ${esc(e.source)} (${esc(e.category)})</div>
-        <div>${esc(e.message)}</div>
-      </div>`
-    )
-    .join("");
+  const events = latestSnap?.events || [];
+  const filtered = eventFilter === "ALL" ? events : events.filter((e) => e.level === eventFilter);
+  const el = document.getElementById("sys-events-list");
+  el.innerHTML =
+    filtered.length === 0
+      ? `<div class="mono-muted">No matching activity events.</div>`
+      : filtered
+          .map(
+            (e) => `<div class="log-row ${esc(e.level)}">
+              <div class="log-meta">${esc(relativeTime(e.ts_utc))} · ${esc(e.level)} · ${esc(e.source)}</div>
+              <div>${esc(e.message)}</div>
+            </div>`
+          )
+          .join("");
 }
 
-async function inspectBatch(day, hour) {
-  const resp = await fetch(`/api/batch/${encodeURIComponent(day)}/${encodeURIComponent(hour)}`);
-  if (!resp.ok) return;
-  const data = await resp.json();
-  const box = document.getElementById("batch-inspector");
-  box.classList.remove("hidden");
-  document.getElementById("inspector-title").textContent = `Batch ${day}/${hour} (${data.manifest.items.length} items)`;
-  document.getElementById("inspector-items").innerHTML = (data.manifest.items || [])
-    .map(
-      (it) => `<div class="item-card">
-        <a href="${esc(it.canonical_url)}" target="_blank" rel="noopener">${esc(it.title)}</a>
-        <div class="muted">
-          Kind: <code>${esc(it.kind)}</code> · Cluster: <code>${esc(it.work_cluster_id)}</code> ·
-          Score: <strong>${Number(it.scores?.final || 0).toFixed(3)}</strong> (rerank ${Number(it.scores?.rerank_prob || 0).toFixed(2)})
-        </div>
-        ${it.triage_summary ? `<div>${esc(it.triage_summary)}</div>` : ""}
-      </div>`
-    )
-    .join("");
+function showToast(title, body) {
+  document.getElementById("toast-bar").classList.remove("hidden");
+  document.getElementById("toast-title").textContent = title;
+  document.getElementById("toast-body").textContent = body;
 }
-
-function closeInspector() {
-  document.getElementById("batch-inspector").classList.add("hidden");
-}
-
-function closeActionBanner() {
-  document.getElementById("action-banner").classList.add("hidden");
-}
-
-async function triggerAction(name) {
-  const banner = document.getElementById("action-banner");
-  banner.classList.remove("hidden");
-  document.getElementById("action-title").textContent = `Running: ${name}...`;
-  document.getElementById("action-output").textContent = "Executing guarded zrc-harvest CLI command...";
-  try {
-    const resp = await fetch(`/api/actions/${name}`, {
-      method: "POST",
-      headers: { "X-ZRC-CSRF": CSRF },
-    });
-    const data = await resp.json();
-    document.getElementById("action-title").textContent = `Action ${name}: ${data.status || resp.status}`;
-    document.getElementById("action-output").textContent = data.output || JSON.stringify(data, null, 2);
-  } catch (err) {
-    document.getElementById("action-title").textContent = `Action ${name}: ERROR`;
-    document.getElementById("action-output").textContent = String(err);
-  }
-}
-
-async function triggerSchedule(mode) {
-  const banner = document.getElementById("action-banner");
-  banner.classList.remove("hidden");
-  document.getElementById("action-title").textContent = `Scheduler: ${mode}...`;
-  const resp = await fetch(`/api/actions/schedule/${mode}`, {
-    method: "POST",
-    headers: { "X-ZRC-CSRF": CSRF },
-  });
-  const data = await resp.json();
-  document.getElementById("action-title").textContent = `Scheduler ${mode}: ${data.status}`;
-  document.getElementById("action-output").textContent = data.output || "Done.";
+function hideToast() {
+  document.getElementById("toast-bar").classList.add("hidden");
 }
 
 function onTopicSelect() {
@@ -241,10 +312,7 @@ function onTopicSelect() {
 async function saveTopic() {
   const slug = document.getElementById("topic-slug").value.trim();
   const prompt = document.getElementById("topic-prompt").value.trim();
-  const banner = document.getElementById("action-banner");
-  banner.classList.remove("hidden");
-  document.getElementById("action-title").textContent = "Saving & Activating Topic...";
-  document.getElementById("action-output").textContent = "Updating topic YAML, clearing weekly plan cache, and updating 24/7 schedule...";
+  showToast("Saving Topic...", "Updating topic config and 24/7 Windows schedule...");
   try {
     const resp = await fetch("/api/topics/save", {
       method: "POST",
@@ -252,13 +320,48 @@ async function saveTopic() {
       body: JSON.stringify({ slug, prompt }),
     });
     const data = await resp.json();
-    document.getElementById("action-title").textContent = resp.ok ? `Topic Active: ${data.slug}` : `Error (${resp.status})`;
-    document.getElementById("action-output").textContent = data.output || data.detail || JSON.stringify(data, null, 2);
+    showToast(resp.ok ? `Activated Topic: ${data.slug}` : `Error (${resp.status})`, data.output || data.detail || "");
     if (resp.ok) topicFormInitialized = false;
   } catch (err) {
-    document.getElementById("action-title").textContent = "Save Topic Error";
-    document.getElementById("action-output").textContent = String(err);
+    showToast("Save Failed", String(err));
   }
+}
+
+async function triggerAction(name) {
+  showToast(`Running: ${name}...`, "Executing live guarded task...");
+  try {
+    const resp = await fetch(`/api/actions/${name}`, {
+      method: "POST",
+      headers: { "X-ZRC-CSRF": CSRF },
+    });
+    const data = await resp.json();
+    showToast(`Completed: ${name} (${data.status || resp.status})`, data.output || JSON.stringify(data, null, 2));
+  } catch (err) {
+    showToast(`Error: ${name}`, String(err));
+  }
+}
+
+async function triggerSchedule(mode) {
+  showToast(`Updating 24/7 Schedule (${mode})...`, "Applying Windows Task Scheduler change...");
+  const resp = await fetch(`/api/actions/schedule/${mode}`, {
+    method: "POST",
+    headers: { "X-ZRC-CSRF": CSRF },
+  });
+  const data = await resp.json();
+  showToast(`Schedule ${mode}: ${data.status}`, data.output || "Updated.");
+}
+
+/* Signature ŽYREN .frame-card interactive radial spotlight */
+function bindSpotlight() {
+  document.querySelectorAll(".frame-card").forEach((card) => {
+    if (card.dataset.spotBound) return;
+    card.dataset.spotBound = "1";
+    card.addEventListener("pointermove", (e) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--spot-x", `${e.clientX - rect.left}px`);
+      card.style.setProperty("--spot-y", `${e.clientY - rect.top}px`);
+    });
+  });
 }
 
 function connectSSE() {
@@ -269,7 +372,7 @@ function connectSSE() {
     } catch (_) {}
   });
   es.onerror = () => {
-    document.getElementById("kpi-updated").textContent = "SSE reconnecting...";
+    document.getElementById("live-updated-label").textContent = "Reconnecting live stream...";
   };
 }
 
