@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ def find_pending_manifests(paths: HarvesterPaths, since_watermark: str | None = 
 
 def _run_zrc_cli(zrc_root: Path, args: list[str]) -> tuple[int, str, str]:
     cmd = ["uv", "run", "zrc", *args]
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     proc = subprocess.run(
         cmd,
         cwd=str(zrc_root),
@@ -34,6 +36,7 @@ def _run_zrc_cli(zrc_root: Path, args: list[str]) -> tuple[int, str, str]:
         text=True,
         timeout=180,
         check=False,
+        env=env,
     )
     return proc.returncode, proc.stdout, proc.stderr
 
@@ -79,6 +82,11 @@ def promote_manifest(
             arxiv_id = it["item_id"].removeprefix("arxiv:")
             cli_args = ["ingest", "arxiv", arxiv_id, "--source-file", str(artifact_path)]
         elif kind == "pdf":
+            if artifact_path.stat().st_size < 256 or not artifact_path.read_bytes()[:5].startswith(b"%PDF-"):
+                skipped += 1
+                store.set_item_state(it["item_id"], "DROPPED_INVALID_PDF", slot_utc=slot_utc, local_path=local_rel)
+                details.append({"item_id": it["item_id"], "kind": kind, "status": "SKIPPED_INVALID_PDF"})
+                continue
             cli_args = ["ingest", "pdf", str(artifact_path)]
         elif kind == "pptx":
             cli_args = ["ingest", "pptx", str(artifact_path)]

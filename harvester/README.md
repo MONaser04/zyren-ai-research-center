@@ -97,7 +97,7 @@ Every enabled source is verified free with built-in per-domain politeness pacing
 ### Security & Anti-Ban Guardrails
 - **Cross-Process NIM Gateway:** SQLite `BEGIN IMMEDIATE` sliding-window lease guard (`<= 30 RPM`, `<= 3` concurrent calls, editable daily cap) + automatic `402/429` circuit breaker.
 - **Split YouTube Circuit Breakers:** A `429` on YouTube auto-subtitles pauses **only caption downloads** (`1h` → `6h`) without freezing topic video search; genuine search/bot challenges independently pause `yt-dlp` search (`2h` → `6h`).
-- **Defense-in-Depth Security:** Private-IP / loopback SSRF blocking (`validate_outbound_url`), tar/zip path-traversal & decompression-bomb verification (`verify_archive_safety`), Windows-safe atomic file replacement, disk space ceiling guards (`min_free_disk_gb = 15`, `max_harvest_disk_gb = 30`), and strict `.env` secret isolation.
+- **Defense-in-Depth Security:** Private-IP / loopback SSRF blocking (`validate_outbound_url`), `%PDF-` magic-byte verification (auto-falling back to metadata cards on 0-byte/HTML paywalls), tar/zip path-traversal & decompression-bomb verification (`verify_archive_safety`), Windows-safe atomic file replacement, disk space ceiling guards (`min_free_disk_gb = 15`, `max_harvest_disk_gb = 30`), and strict `.env` secret isolation.
 
 ---
 

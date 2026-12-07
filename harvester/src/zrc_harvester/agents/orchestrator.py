@@ -976,8 +976,8 @@ class HarvesterOrchestrator:
                             await self.arxiv_pacer.wait()
                         _, _, file_sha = await safe_stream_download(client, dl_url, dst, max_bytes=max_bytes)
                         if is_tar:
-                            head = dst.read_bytes()[:4]
-                            if head == b"%PDF":
+                            head = dst.read_bytes()[:5]
+                            if head.startswith(b"%PDF"):
                                 pdf_fname = safe_artifact_filename("pdf", c["item_id"], c["title"], "pdf")
                                 pdf_dst = stage_root / "papers" / pdf_fname
                                 atomic_replace_win(dst, pdf_dst)
@@ -986,6 +986,11 @@ class HarvesterOrchestrator:
                             else:
                                 verify_archive_safety(dst)
                                 eprint_count += 1
+                        else:
+                            # Reject 0-byte or HTML paywall/landing responses masquerading as PDF
+                            if dst.stat().st_size < 256 or not dst.read_bytes()[:5].startswith(b"%PDF-"):
+                                dst.unlink(missing_ok=True)
+                                raise ValueError("Downloaded payload is not a valid %PDF- binary")
                         local_rel = f"papers/{fname}"
                     except Exception as exc:
                         self.store.log_event("WARNING", "download_fallback", c["source"], f"Binary download fallback for {c['item_id']}: {exc}")
