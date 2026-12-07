@@ -109,7 +109,7 @@ class LimitsConfig(BaseModel):
     max_arxiv_eprint_per_hour: int = 6
     max_yt_caption_fetches_per_hour: int = 3
     max_yt_caption_fetches_per_day: int = 15
-    max_yt_search_calls_per_day: int = 8
+    max_yt_search_calls_per_day: int = 16
     yt_sub_langs: str = "en"
     yt_sleep_subtitles_s: int = 5
     max_pdf_mb: int = 50

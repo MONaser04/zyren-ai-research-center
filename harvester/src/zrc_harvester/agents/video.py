@@ -24,10 +24,14 @@ import httpx
 from zrc_harvester.config import TopicConfig, get_secret
 from zrc_harvester.gateway.pacer import (
     DomainPacerRegistry,
+    clear_yt_caption_strikes,
     clear_yt_cooldown_strikes,
     is_yt_ban_stderr,
-    is_yt_cooldown_active,
-    trip_yt_cooldown,
+    is_yt_caption_cooldown_active,
+    is_yt_search_cooldown_active,
+    is_yt_subtitle_only_429,
+    trip_yt_caption_cooldown,
+    trip_yt_search_cooldown,
 )
 from zrc_harvester.gateway.security import canonicalize_url
 from zrc_harvester.state.dedup import extract_canonical_identity
@@ -160,7 +164,7 @@ class VideoAgent:
         qk = _qkey(query)
         cur = self.store.get_or_create_cursor(self.topic.slug, "youtube_search", qk, query, "forward", "none")
         now = time.time()
-        if now < float(cur["cooldown_until"]) or is_yt_cooldown_active(self.store):
+        if now < float(cur["cooldown_until"]) or is_yt_search_cooldown_active(self.store):
             return []
         if self.store.get_source_calls_today("youtube_search") >= self.topic.limits.max_yt_search_calls_per_day:
             return []
@@ -188,16 +192,16 @@ class VideoAgent:
         qk = _qkey(query)
         cur = self.store.get_or_create_cursor(self.topic.slug, "youtube_search", qk, query, "backward", "one_shot")
         now = time.time()
-        if cur["status"] != "ACTIVE" or now < float(cur["cooldown_until"]) or is_yt_cooldown_active(self.store):
+        if cur["status"] != "ACTIVE" or now < float(cur["cooldown_until"]) or is_yt_search_cooldown_active(self.store):
             return []
         if self.store.get_source_calls_today("youtube_search") >= self.topic.limits.max_yt_search_calls_per_day:
             return []
 
         items = await self._search_youtube_api_or_ytdlp(client, query, limit=limit, sort_by_date=False, direction="backward")
         # Mark EXHAUSTED after 1 run (re-runs automatically if QueryPlan changes!) unless tripped into cooldown
-        if is_yt_cooldown_active(self.store):
+        if is_yt_search_cooldown_active(self.store):
             self.store.update_cursor(
-                self.topic.slug, "youtube_search", qk, "backward", cooldown_until=now + 21600.0
+                self.topic.slug, "youtube_search", qk, "backward", cooldown_until=now + 7200.0
             )
             return []
         self.store.update_cursor(
@@ -334,7 +338,7 @@ class VideoAgent:
                 env=env,
             )
             if is_yt_ban_stderr(proc.stderr):
-                trip_yt_cooldown(self.store, proc.stderr.strip())
+                trip_yt_search_cooldown(self.store, proc.stderr.strip())
                 self.store.record_source_activity("youtube_search", calls_delta=1, status="rate_limited", error=proc.stderr.strip()[:200])
                 return []
             if proc.returncode != 0 or not proc.stdout.strip():
@@ -773,7 +777,7 @@ class VideoAgent:
         transcript_md = ""
         runtime, _ = detect_js_runtime()
 
-        if fetch_captions and vid and runtime and not is_yt_cooldown_active(self.store):
+        if fetch_captions and vid and runtime and not is_yt_caption_cooldown_active(self.store):
             if jitter:
                 await asyncio.sleep(random.uniform(8.0, 14.0))
             base_cmd, env = _yt_dlp_base_cmd_and_env()
@@ -807,27 +811,29 @@ class VideoAgent:
                         check=False,
                         env=env,
                     )
-                    if is_yt_ban_stderr(proc.stderr):
-                        trip_yt_cooldown(self.store, proc.stderr.strip())
-                    elif proc.returncode == 0:
-                        clear_yt_cooldown_strikes(self.store)
-                        # Enrich exact upload_date & full description from .info.json (0 extra requests!)
-                        info_files = list(Path(tmpdir).glob("*.info.json"))
-                        if info_files:
-                            try:
-                                info = json.loads(info_files[0].read_text(encoding="utf-8", errors="replace"))
-                                up = str(info.get("upload_date") or "")
-                                if len(up) == 8 and up.isdigit() and not candidate.get("published_date"):
-                                    candidate["published_date"] = f"{up[:4]}-{up[4:6]}-{up[6:8]}"
-                                full_desc = (info.get("description") or "").strip()
-                                if len(full_desc) > len(candidate.get("abstract") or ""):
-                                    candidate["abstract"] = full_desc[:2500]
-                            except Exception:
-                                pass
-                        vtt_files = list(Path(tmpdir).glob("*.vtt"))
-                        if vtt_files:
-                            raw_vtt = vtt_files[0].read_text(encoding="utf-8", errors="replace")
-                            transcript_md = _parse_vtt_to_timestamped_md(raw_vtt)
+                    if is_yt_subtitle_only_429(proc.stderr):
+                        # Subtitle 429 pauses ONLY captions for 1h — NEVER freezes YouTube video discovery!
+                        trip_yt_caption_cooldown(self.store, proc.stderr.strip())
+                    elif is_yt_ban_stderr(proc.stderr):
+                        trip_yt_search_cooldown(self.store, proc.stderr.strip())
+                    # Always read .info.json & .vtt if written (even if subtitle fetch partially warned)
+                    info_files = list(Path(tmpdir).glob("*.info.json"))
+                    if info_files:
+                        try:
+                            info = json.loads(info_files[0].read_text(encoding="utf-8", errors="replace"))
+                            up = str(info.get("upload_date") or "")
+                            if len(up) == 8 and up.isdigit() and not candidate.get("published_date"):
+                                candidate["published_date"] = f"{up[:4]}-{up[4:6]}-{up[6:8]}"
+                            full_desc = (info.get("description") or "").strip()
+                            if len(full_desc) > len(candidate.get("abstract") or ""):
+                                candidate["abstract"] = full_desc[:2500]
+                        except Exception:
+                            pass
+                    vtt_files = list(Path(tmpdir).glob("*.vtt"))
+                    if vtt_files:
+                        clear_yt_caption_strikes(self.store)
+                        raw_vtt = vtt_files[0].read_text(encoding="utf-8", errors="replace")
+                        transcript_md = _parse_vtt_to_timestamped_md(raw_vtt)
                 except Exception as exc:
                     self.store.log_event(
                         "WARNING", "caption_error", "yt-dlp", f"Caption capture failed for {vid}: {exc}"

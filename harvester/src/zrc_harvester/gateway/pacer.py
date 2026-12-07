@@ -34,6 +34,11 @@ _YT_BAN_MARKERS = (
     "not a bot",
     "http error 403",
 )
+_YT_BOT_WALL_MARKERS = (
+    "sign in to confirm",
+    "not a bot",
+)
+_YT_SUBTITLE_429_MARKER = "unable to download video subtitles"
 
 
 class DomainPacerRegistry:
@@ -63,8 +68,18 @@ def is_yt_ban_stderr(stderr_text: str) -> bool:
     return any(marker in low for marker in _YT_BAN_MARKERS)
 
 
-def is_yt_cooldown_active(store: HarvesterStore) -> bool:
-    raw = store.get_watermark("yt_dlp_cooldown_until")
+def is_yt_bot_wall_stderr(stderr_text: str) -> bool:
+    low = (stderr_text or "").lower()
+    return any(marker in low for marker in _YT_BOT_WALL_MARKERS)
+
+
+def is_yt_subtitle_only_429(stderr_text: str) -> bool:
+    low = (stderr_text or "").lower()
+    return _YT_SUBTITLE_429_MARKER in low and not is_yt_bot_wall_stderr(low)
+
+
+def _is_wm_cooldown_active(store: HarvesterStore, key: str) -> bool:
+    raw = store.get_watermark(key)
     if not raw:
         return False
     try:
@@ -73,28 +88,75 @@ def is_yt_cooldown_active(store: HarvesterStore) -> bool:
         return False
 
 
-def trip_yt_cooldown(store: HarvesterStore, reason: str, *, base_seconds: float = 21600.0) -> float:
-    """Trip shared 6h (24h on consecutive strike) cooldown across yt-dlp search AND caption fetches."""
+def is_yt_search_cooldown_active(store: HarvesterStore) -> bool:
+    return _is_wm_cooldown_active(store, "yt_search_cooldown_until")
+
+
+def is_yt_caption_cooldown_active(store: HarvesterStore) -> bool:
+    return _is_wm_cooldown_active(store, "yt_caption_cooldown_until") or _is_wm_cooldown_active(
+        store, "yt_search_cooldown_until"
+    )
+
+
+def is_yt_cooldown_active(store: HarvesterStore) -> bool:
+    """Backward-compatible helper checking whether YouTube search cooldown is active."""
+    return is_yt_search_cooldown_active(store)
+
+
+def trip_yt_caption_cooldown(store: HarvesterStore, reason: str, *, base_seconds: float = 3600.0) -> float:
+    """Pause ONLY YouTube caption downloads (1h -> 6h) without blocking flat-playlist video discovery!"""
     now = time.time()
-    prev_strikes_raw = store.get_watermark("yt_dlp_cooldown_strikes") or "0"
+    prev_raw = store.get_watermark("yt_caption_cooldown_strikes") or "0"
     try:
-        strikes = int(prev_strikes_raw) + 1
+        strikes = int(prev_raw) + 1
     except ValueError:
         strikes = 1
-    duration = base_seconds if strikes <= 1 else min(86400.0, base_seconds * 4.0)
+    duration = base_seconds if strikes <= 1 else min(21600.0, base_seconds * 4.0)
     until = now + duration
-    store.set_watermark("yt_dlp_cooldown_until", str(until))
-    store.set_watermark("yt_dlp_cooldown_strikes", str(strikes))
+    store.set_watermark("yt_caption_cooldown_until", str(until))
+    store.set_watermark("yt_caption_cooldown_strikes", str(strikes))
     store.log_event(
         "WARNING",
-        "yt_circuit_open",
-        "yt_dlp",
-        f"YouTube bot/rate-limit detected ({reason[:120]}); pausing yt-dlp search & captions for {int(duration // 3600)}h.",
+        "yt_caption_cooldown",
+        "yt_dlp_captions",
+        f"YouTube subtitle 429 ({reason[:100]}); pausing caption downloads for {int(duration // 60)}m (video search stays ACTIVE).",
         {"cooldown_until": until, "strikes": strikes},
     )
     return until
 
 
+def trip_yt_search_cooldown(store: HarvesterStore, reason: str, *, base_seconds: float = 7200.0) -> float:
+    """Pause YouTube search + captions (2h -> 6h) only on genuine search 429 or bot challenge."""
+    now = time.time()
+    prev_raw = store.get_watermark("yt_dlp_cooldown_strikes") or "0"
+    try:
+        strikes = int(prev_raw) + 1
+    except ValueError:
+        strikes = 1
+    duration = base_seconds if strikes <= 1 else min(21600.0, base_seconds * 3.0)
+    until = now + duration
+    store.set_watermark("yt_search_cooldown_until", str(until))
+    store.set_watermark("yt_dlp_cooldown_strikes", str(strikes))
+    store.log_event(
+        "WARNING",
+        "yt_circuit_open",
+        "yt_dlp",
+        f"YouTube search/bot limit detected ({reason[:120]}); pausing yt-dlp search for {int(duration // 3600)}h.",
+        {"cooldown_until": until, "strikes": strikes},
+    )
+    return until
+
+
+def trip_yt_cooldown(store: HarvesterStore, reason: str, *, base_seconds: float = 7200.0) -> float:
+    """Alias for trip_yt_search_cooldown."""
+    return trip_yt_search_cooldown(store, reason, base_seconds=base_seconds)
+
+
 def clear_yt_cooldown_strikes(store: HarvesterStore) -> None:
     if (store.get_watermark("yt_dlp_cooldown_strikes") or "0") != "0":
         store.set_watermark("yt_dlp_cooldown_strikes", "0")
+
+
+def clear_yt_caption_strikes(store: HarvesterStore) -> None:
+    if (store.get_watermark("yt_caption_cooldown_strikes") or "0") != "0":
+        store.set_watermark("yt_caption_cooldown_strikes", "0")

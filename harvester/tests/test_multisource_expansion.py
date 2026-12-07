@@ -10,7 +10,11 @@ from zrc_harvester.config import HarvesterPaths, TopicConfig
 from zrc_harvester.gateway.pacer import (
     clear_yt_cooldown_strikes,
     is_yt_ban_stderr,
+    is_yt_caption_cooldown_active,
     is_yt_cooldown_active,
+    is_yt_search_cooldown_active,
+    is_yt_subtitle_only_429,
+    trip_yt_caption_cooldown,
     trip_yt_cooldown,
 )
 from zrc_harvester.state.dedup import classify_url_modality, extract_canonical_identity
@@ -111,11 +115,18 @@ def test_yt_dlp_shared_cooldown_circuit_breaker(tmp_path: Path) -> None:
     store = HarvesterStore(tmp_path / "state.db")
     assert is_yt_ban_stderr("ERROR: Sign in to confirm you're not a bot")
     assert is_yt_ban_stderr("HTTP Error 429: Too Many Requests")
+    assert is_yt_subtitle_only_429("ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests")
     assert not is_yt_ban_stderr("WARNING: No subtitles found")
     assert not is_yt_cooldown_active(store)
 
-    trip_yt_cooldown(store, "HTTP Error 429: Too Many Requests", base_seconds=3600.0)
-    assert is_yt_cooldown_active(store)
+    # Subtitle 429 MUST pause ONLY captions and NEVER freeze YouTube search!
+    trip_yt_caption_cooldown(store, "Unable to download video subtitles HTTP Error 429", base_seconds=3600.0)
+    assert is_yt_caption_cooldown_active(store)
+    assert not is_yt_search_cooldown_active(store)
+
+    # Search/bot wall pauses search too
+    trip_yt_cooldown(store, "Sign in to confirm you're not a bot", base_seconds=3600.0)
+    assert is_yt_search_cooldown_active(store)
     clear_yt_cooldown_strikes(store)
     assert store.get_watermark("yt_dlp_cooldown_strikes") == "0"
 
@@ -127,12 +138,15 @@ def test_query_plan_sanitization_populates_video_se_and_lobsters(tmp_path: Path)
     plan = orch._sanitize_plan(
         QueryPlan(
             academic_queries=["path tracing OR ReSTIR"],
-            code_social_queries=["path tracing ReSTIR", "3D Gaussian Splatting"],
+            code_social_queries=["ReSTIR implementation", "3D Gaussian Splatting"],
             stackexchange_sites=["computergraphics", "invalid_site_xyz"],
             lobsters_tags=["graphics", "not_a_real_tag"],
             rerank_query="Real-time path tracing and neural rendering",
         )
     )
-    assert len(plan.video_queries) == 2
+    assert len(plan.video_queries) >= 3
+    assert all("talk lecture" not in q for q in plan.video_queries)
+    assert "path tracing" in [q.lower() for q in plan.video_queries]
+    assert len(plan.code_social_queries) >= 3
     assert plan.stackexchange_sites == ["computergraphics"]
     assert plan.lobsters_tags == ["graphics"]

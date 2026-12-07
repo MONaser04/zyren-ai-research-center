@@ -167,10 +167,31 @@ class HarvesterOrchestrator:
         return self.paths.topics_dir / f"{self.topic.slug}.plan.yaml"
 
     def _sanitize_plan(self, plan: QueryPlan) -> QueryPlan:
-        """Ensure video_queries, stackexchange_sites, and lobsters_tags are always populated and allowlisted."""
-        if not plan.video_queries:
-            base = plan.code_social_queries[:2] or plan.academic_queries[:2]
-            plan.video_queries = [f"{q.split(' OR ')[0].strip()} talk lecture" for q in base if q.strip()][:2]
+        """Ensure video_queries, stackexchange_sites, and lobsters_tags are clean, broad-enough, and allowlisted."""
+        core_phrases: list[str] = []
+        seen_low: set[str] = set()
+        for raw in list(plan.code_social_queries) + list(plan.academic_queries):
+            for part in raw.split(" OR "):
+                clean = part.replace('"', "").replace("implementation", "").strip()
+                clean = " ".join(clean.split()[:3])
+                if len(clean) >= 4 and clean.lower() not in seen_low:
+                    seen_low.add(clean.lower())
+                    core_phrases.append(clean)
+
+        cleaned_v: list[str] = []
+        for vq in list(plan.video_queries) + core_phrases:
+            c = vq.replace("talk lecture", "").replace("implementation", "").strip()
+            if len(c) >= 4 and c.lower() not in {x.lower() for x in cleaned_v}:
+                cleaned_v.append(c)
+        plan.video_queries = cleaned_v[:4]
+
+        merged_cs: list[str] = []
+        for q in list(plan.code_social_queries) + core_phrases:
+            ql = q.strip().lower()
+            if len(ql) >= 4 and ql not in {x.lower() for x in merged_cs}:
+                merged_cs.append(q.strip())
+        plan.code_social_queries = merged_cs[:4]
+
         plan.stackexchange_sites = [s.strip().lower() for s in plan.stackexchange_sites if s.strip().lower() in _SE_SITE_ALLOWLIST][:2]
         if not plan.stackexchange_sites:
             low = self.topic.prompt.lower()
@@ -276,7 +297,7 @@ class HarvesterOrchestrator:
             self.store.get_or_create_cursor(self.topic.slug, "crossref", qk, q, "backward", "keyset_token")
 
         # Code & Web/Communities (GitHub, HF Hub, HN, Stack Exchange, optional Tavily)
-        for q in plan.code_social_queries[:2]:
+        for q in plan.code_social_queries[:4]:
             qk = query_key_for(q)
             active_keys.add(qk)
             self.store.get_or_create_cursor(self.topic.slug, "github", qk, q, "forward", "none")
@@ -287,16 +308,18 @@ class HarvesterOrchestrator:
             if has_secret("TAVILY_API_KEY"):
                 self.store.get_or_create_cursor(self.topic.slug, "tavily", qk, q, "forward", "none")
 
-        # Stack Exchange (site|query pairs)
+        # Stack Exchange (broad clean domain terms across each site so Q&A never stalls!)
+        se_queries = [q for q in plan.video_queries[:2] if q] or plan.code_social_queries[:2]
         for site in plan.stackexchange_sites[:2]:
-            sq = f"{site}|{plan.code_social_queries[0]}" if plan.code_social_queries else f"{site}|{self.topic.slug.replace('-', ' ')}"
-            qk = query_key_for(sq)
-            active_keys.add(qk)
-            self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, sq, "forward", "none")
-            self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, sq, "backward", "page_num")
+            for q in se_queries[:2]:
+                sq = f"{site}|{q}"
+                qk = query_key_for(sq)
+                active_keys.add(qk)
+                self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, sq, "forward", "none")
+                self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, sq, "backward", "page_num")
 
-        # Videos & Talks (YouTube Topic Search + media.ccc.de + PeerTube)
-        for q in plan.video_queries[:2]:
+        # Videos & Talks (YouTube Topic Search + media.ccc.de + PeerTube — up to 4 clean queries!)
+        for q in plan.video_queries[:4]:
             qk = query_key_for(q)
             active_keys.add(qk)
             self.store.get_or_create_cursor(self.topic.slug, "youtube_search", qk, q, "forward", "none")
@@ -396,7 +419,7 @@ class HarvesterOrchestrator:
                 if src == "stackexchange":
                     return await self.web_social.drill_stackexchange_backward(client, q, limit=15)
                 if src == "youtube_search":
-                    return await self.video.drill_youtube_search_backward(client, q, limit=18)
+                    return await self.video.drill_youtube_search_backward(client, q, limit=25)
                 if src == "media_ccc":
                     return await self.video.drill_media_ccc_backward(client, q)
                 return []

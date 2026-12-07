@@ -604,7 +604,8 @@ class AcademicAgent:
                 if isinstance(cdate_ms, (int, float)) and cdate_ms > 0:
                     pub = datetime.fromtimestamp(cdate_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
                 forum_url = f"https://openreview.net/forum?id={forum}"
-                pdf_url = f"https://openreview.net/pdf?id={forum}"
+                has_pdf = bool(_unwrap_or_val(content.get("pdf")).strip())
+                pdf_url = f"https://openreview.net/pdf?id={forum}" if has_pdf else None
                 canon_id, _, _ = extract_canonical_identity(forum_url)
                 venue_boost = 40.0 if any(k in venue.lower() for k in ("oral", "spotlight", "accepted", "poster")) else 5.0
                 items.append(
@@ -613,7 +614,7 @@ class AcademicAgent:
                         "canonical_id": canon_id,
                         "arxiv_base_id": None,
                         "arxiv_version": None,
-                        "kind": "pdf",
+                        "kind": "paper_meta",  # OpenReview PDF endpoints are Cloudflare-gated for bots; metadata+abstract card is clean & instant
                         "modality": "paper",
                         "source": "openreview",
                         "direction": direction,
@@ -690,7 +691,7 @@ class AcademicAgent:
     ) -> tuple[list[dict[str, Any]], str | None, int | None]:
         await self.pacer.wait("crossref")
         params: dict[str, Any] = {
-            "query": query,
+            "query.bibliographic": query,
             "rows": rows,
             "filter": extra_filter,
             "mailto": "research@zyren.local",
@@ -720,6 +721,11 @@ class AcademicAgent:
                 raw_abs = re.sub(r"<[^>]+>", " ", (w.get("abstract") or "")).strip()
                 venue = ((w.get("container-title") or [""])[0] or "").strip()
                 if not raw_abs and not venue:
+                    continue
+                # Fast lexical guard: drop off-topic medical/humanities Crossref matches before NIM rerank
+                q_terms = [t.lower() for t in re.findall(r"[A-Za-z0-9]{4,}", query) if t.lower() not in {"with", "from", "using", "based"}]
+                blob_low = f"{title} {raw_abs} {venue}".lower()
+                if q_terms and sum(1 for t in set(q_terms) if t in blob_low) < min(2, len(set(q_terms))):
                     continue
                 dp = ((w.get("published") or w.get("created") or {}).get("date-parts") or [[]])[0]
                 pub = None
