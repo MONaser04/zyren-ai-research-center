@@ -103,6 +103,11 @@ function renderSnapshot(snap) {
     runBtn.disabled = true;
     runLbl.textContent = busy ? "Running Cycle..." : "Continuous Active";
     stopBtn.classList.remove("hidden");
+    if (contActive) {
+      if (cont.mode) document.getElementById("sel-mode").value = cont.mode;
+      if (cont.interval_minutes) document.getElementById("sel-interval").value = String(cont.interval_minutes);
+      if (cont.duration_hours !== undefined) document.getElementById("sel-duration").value = String(cont.duration_hours);
+    }
   } else {
     startContBtn.disabled = false;
     runBtn.disabled = false;
