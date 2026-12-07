@@ -36,11 +36,8 @@
       <div class="nav-actions">
         <span class="status-pill healthy" id="top-status-pill">
           <span class="pulse-dot" id="top-pulse-dot"></span>
-          <span id="top-status-text">Ready</span>
+          <span id="top-status-text">All Systems Healthy</span>
         </span>
-        <button class="btn btn-primary" id="btn-run-top" onclick="triggerAction('run')">
-          <span id="btn-run-label">Run Now</span>
-        </button>
       </div>
     </div>
   </header>
@@ -74,6 +71,19 @@
             <div class="hero-next-time" id="hero-next-run">—</div>
             <div class="hero-last-run" id="hero-last-run">Last completed: —</div>
           </div>
+        </div>
+
+        <!-- Primary Unmistakable Controls (Right on Home Screen!) -->
+        <div class="hero-controls">
+          <button class="btn btn-primary" id="btn-run-once" onclick="triggerAction('run')">
+            <span id="btn-run-label">▶ Run 1 Harvest Cycle Now</span>
+          </button>
+          <button class="btn btn-danger hidden" id="btn-stop-run" onclick="triggerAction('stop')">
+            ■ Stop Current Run
+          </button>
+          <button class="btn btn-schedule-on" id="btn-toggle-247" onclick="toggle247()">
+            <span id="btn-247-label">⏸ Pause 24/7 Auto-Harvest</span>
+          </button>
         </div>
 
         <!-- Live Running Progress Bar (shown only while actively harvesting) -->

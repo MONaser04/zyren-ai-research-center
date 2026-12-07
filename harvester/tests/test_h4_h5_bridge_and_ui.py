@@ -137,3 +137,8 @@ def test_mission_control_ui_readonly_wal_alerts_and_csrf(tmp_path: Path) -> None
         )
         assert r_topic_ok.status_code == 200
         assert (paths.topics_dir / "quantum-optics.yaml").is_file()
+
+    # 6. Stop endpoint requires CSRF and safely handles idle state
+    assert client.post("/api/actions/stop").status_code == 403
+    r_stop = client.post("/api/actions/stop", headers={"X-ZRC-CSRF": app.state.csrf_token})
+    assert r_stop.status_code == 200

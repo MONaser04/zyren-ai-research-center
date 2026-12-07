@@ -338,6 +338,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
     csrf_token = secrets.token_urlsafe(24)
     broker = SSEBroker()
     action_state: dict[str, Any] = {"busy": False, "last_action": None, "started_epoch": 0.0, "last_output": ""}
+    active_proc_ref: dict[str, asyncio.subprocess.Process | None] = {"proc": None}
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -443,19 +444,35 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
+            active_proc_ref["proc"] = proc
             stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=300.0)
             out_txt = (stdout_b or b"").decode("utf-8", errors="replace").strip()
             err_txt = (stderr_b or b"").decode("utf-8", errors="replace").strip()
             action_state["last_output"] = (out_txt or err_txt)[:4000]
             return JSONResponse(
                 {
-                    "status": "OK" if proc.returncode == 0 else "ERROR",
+                    "status": "OK" if proc.returncode == 0 else "STOPPED" if proc.returncode in (-15, 1) and not active_proc_ref["proc"] else "ERROR",
                     "returncode": proc.returncode,
                     "output": action_state["last_output"],
                 }
             )
         finally:
+            active_proc_ref["proc"] = None
             action_state["busy"] = False
+
+    @app.post("/api/actions/stop")
+    async def action_stop(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        proc = active_proc_ref.get("proc")
+        if proc is None or proc.returncode is not None:
+            return JSONResponse({"status": "OK", "output": "No active harvest run to stop."})
+        try:
+            active_proc_ref["proc"] = None
+            proc.terminate()
+            action_state["last_output"] = "Active run stopped by user."
+            return JSONResponse({"status": "OK", "output": "Stopped the active harvest run."})
+        except Exception as exc:
+            return JSONResponse({"status": "ERROR", "output": f"Could not stop process: {exc}"})
 
     @app.post("/api/actions/run")
     async def action_run(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:

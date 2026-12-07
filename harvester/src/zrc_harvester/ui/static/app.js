@@ -72,31 +72,43 @@ function renderSnapshot(snap) {
   const sources = snap.sources || [];
   const alerts = snap.alerts || [];
 
-  // Top Status Pill & Run Button
+  // Top Status Pill & Home Screen Controls (Run 1 Cycle / Stop / 24-7 Toggle)
   const pill = document.getElementById("top-status-pill");
   const pillText = document.getElementById("top-status-text");
-  const runBtn = document.getElementById("btn-run-top");
+  const runBtn = document.getElementById("btn-run-once");
   const runLbl = document.getElementById("btn-run-label");
+  const stopBtn = document.getElementById("btn-stop-run");
+  const toggleBtn = document.getElementById("btn-toggle-247");
+  const toggleLbl = document.getElementById("btn-247-label");
+
   if (busy) {
     pill.className = "status-pill running";
     pillText.textContent = "Harvesting Now";
     runBtn.disabled = true;
-    runLbl.textContent = "Running...";
-  } else if (overall === "error") {
-    pill.className = "status-pill error";
-    pillText.textContent = "Error";
-    runBtn.disabled = false;
-    runLbl.textContent = "Run Now";
-  } else if (overall === "degraded") {
-    pill.className = "status-pill degraded";
-    pillText.textContent = "Attention Needed";
-    runBtn.disabled = false;
-    runLbl.textContent = "Run Now";
+    runLbl.textContent = "Harvest Cycle Running...";
+    stopBtn.classList.remove("hidden");
   } else {
-    pill.className = "status-pill healthy";
-    pillText.textContent = "All Systems Healthy";
     runBtn.disabled = false;
-    runLbl.textContent = "Run Now";
+    runLbl.textContent = "▶ Run 1 Harvest Cycle Now";
+    stopBtn.classList.add("hidden");
+    if (overall === "error") {
+      pill.className = "status-pill error";
+      pillText.textContent = "Error";
+    } else if (overall === "degraded") {
+      pill.className = "status-pill degraded";
+      pillText.textContent = "Attention Needed";
+    } else {
+      pill.className = "status-pill healthy";
+      pillText.textContent = "All Systems Healthy";
+    }
+  }
+
+  if (sched.enabled) {
+    toggleBtn.className = "btn btn-schedule-on";
+    toggleLbl.textContent = "⏸ Pause 24/7 Auto-Harvest";
+  } else {
+    toggleBtn.className = "btn btn-schedule-off";
+    toggleLbl.textContent = "▶ Turn ON 24/7 Auto-Harvest";
   }
 
   document.getElementById("nav-feed-count").textContent = items.length;
@@ -339,6 +351,11 @@ async function triggerAction(name) {
   } catch (err) {
     showToast(`Error: ${name}`, String(err));
   }
+}
+
+async function toggle247() {
+  const isOn = Boolean(latestSnap?.schedule?.enabled);
+  await triggerSchedule(isOn ? "pause" : "resume");
 }
 
 async function triggerSchedule(mode) {
