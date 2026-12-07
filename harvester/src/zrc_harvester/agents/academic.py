@@ -180,18 +180,26 @@ class AcademicAgent:
             return []
 
         items: list[dict[str, Any]] = []
-        since_date = (datetime.now(timezone.utc) - timedelta(days=365 if not seminal_backfill else 3650)).strftime("%Y-%m-%d")
+        now_utc = datetime.now(timezone.utc)
+        since_date = (now_utc - timedelta(days=365 if not seminal_backfill else 3650)).strftime("%Y-%m-%d")
+        today_date = now_utc.strftime("%Y-%m-%d")
         sort_param = "cited_by_count:desc" if seminal_backfill else "publication_date:desc"
 
-        # Use filter= (10x cheaper than search=: $0.10/1,000 vs $1.00/1,000) + per_page=100
+        # Use title_and_abstract.search with quoted phrases (filter= is 10x cheaper than search=)
+        # and cap to_publication_date at today UTC so future-dated publisher stubs never pollute results.
         for q in queries[:2]:
-            clean_q = re.sub(r"[^A-Za-z0-9 \-]", " ", q).strip()
-            if not clean_q:
+            phrases = [p.strip().strip('"') for p in re.split(r"\s+OR\s+|,", q) if p.strip()]
+            primary = re.sub(r"[^A-Za-z0-9 \-]", " ", phrases[0] if phrases else q).strip()
+            if not primary:
                 continue
             try:
                 params = {
                     "api_key": api_key,
-                    "filter": f"default.search:{clean_q},from_publication_date:{since_date}",
+                    "filter": (
+                        f'title_and_abstract.search:"{primary}",'
+                        f"from_publication_date:{since_date},"
+                        f"to_publication_date:{today_date}"
+                    ),
                     "sort": sort_param,
                     "per-page": min(100, max(25, limit)),
                     "select": "id,doi,title,publication_date,cited_by_count,open_access,primary_location,abstract_inverted_index,authorships",
