@@ -1,4 +1,45 @@
 {
   "schema_version": "zrc.sources.v1",
-  "sources": {}
+  "sources": {
+    "note:repo-30a1367b-mrnerf-lichtfeld-studio-train-insp-8938c78b": {
+      "kind": "note",
+      "title": "repo_30a1367b_mrnerf-lichtfeld-studio-train-inspec",
+      "sha256": "8938c78bb9d40a802ad32a947364877f45a5fec773e48444d907b29d70a48fd7",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\16-00Z\\web_social\\repo_30a1367b_mrnerf-lichtfeld-studio-train-inspec.md",
+      "blob": ".zrc/blobs/notes/8938c78bb9d40a802ad32a947364877f45a5fec773e48444d907b29d70a48fd7.md",
+      "ingested_at": "2026-12-07T16:30:58Z"
+    },
+    "note:repo-7b2dab70-maxcastelcast-restir-for-mitsuba-f-337ec583": {
+      "kind": "note",
+      "title": "repo_7b2dab70_maxcastelcast-restir-for-mitsuba-for",
+      "sha256": "337ec5835d662a9fbc943e30c60816a615d9fe24f3d4572876ef85d083d7c9fa",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\16-00Z\\web_social\\repo_7b2dab70_maxcastelcast-restir-for-mitsuba-for.md",
+      "blob": ".zrc/blobs/notes/337ec5835d662a9fbc943e30c60816a615d9fe24f3d4572876ef85d083d7c9fa.md",
+      "ingested_at": "2026-12-07T16:31:03Z"
+    },
+    "note:repo-e96d2d53-txst54-webgl-pathtracer-webgl-impl-b99c5613": {
+      "kind": "note",
+      "title": "repo_e96d2d53_txst54-webgl-pathtracer-webgl-implem",
+      "sha256": "b99c5613c02803e5a6de3128db1fe911f6bcb3471b14d5467c561df2bbe59851",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\16-00Z\\web_social\\repo_e96d2d53_txst54-webgl-pathtracer-webgl-implem.md",
+      "blob": ".zrc/blobs/notes/b99c5613c02803e5a6de3128db1fe911f6bcb3471b14d5467c561df2bbe59851.md",
+      "ingested_at": "2026-12-07T16:31:09Z"
+    },
+    "note:web-9fca2621-mojosplat-3d-gaussian-splatting-tra-026f95e2": {
+      "kind": "note",
+      "title": "web_9fca2621_mojosplat-3d-gaussian-splatting-trai",
+      "sha256": "026f95e27fdc39483e1382148c446fdc43a974aa8899e12bd93c3e278d96eff2",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\16-00Z\\web_social\\web_9fca2621_mojosplat-3d-gaussian-splatting-trai.md",
+      "blob": ".zrc/blobs/notes/026f95e27fdc39483e1382148c446fdc43a974aa8899e12bd93c3e278d96eff2.md",
+      "ingested_at": "2026-12-07T16:31:00Z"
+    },
+    "note:web-bc12346c-3d-gaussian-splatting-for-real-time-74fd7586": {
+      "kind": "note",
+      "title": "web_bc12346c_3d-gaussian-splatting-for-real-time-",
+      "sha256": "74fd758624b155e49a26e26b539988de61ae6fe29dac54f10e830ff5fd8d479c",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-07\\16-00Z\\web_social\\web_bc12346c_3d-gaussian-splatting-for-real-time-.md",
+      "blob": ".zrc/blobs/notes/74fd758624b155e49a26e26b539988de61ae6fe29dac54f10e830ff5fd8d479c.md",
+      "ingested_at": "2026-12-07T16:31:06Z"
+    }
+  }
 }
