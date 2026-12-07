@@ -28,5 +28,8 @@ harvester_state.db-shm
 # Secrets & OS noise
 .env
 .env.*
+!.env.example
+!harvester/.env.example
+*.lnk
 .DS_Store
 Thumbs.db

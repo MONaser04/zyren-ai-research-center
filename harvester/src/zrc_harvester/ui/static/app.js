@@ -55,13 +55,31 @@ function switchTab(name) {
 function renderResearchCard(item) {
   const k = humanKind(item.kind, item.modality);
   const pct = Math.round(Number(item.scores?.final ?? item.final_score ?? 0) * 100);
-  const summary = item.summary || `Collected from ${item.source} and indexed cleanly in ZRC v1.0.`;
+  let syncLabel = "✓ Synced in ZRC";
+  let syncCls = "ok";
+  if (!item.in_zrc) {
+    if (item.state === "RUNNING") {
+      syncLabel = "Downloading Now";
+      syncCls = "busy";
+    } else if (item.state === "QUEUED") {
+      syncLabel = "Queued in SQLite";
+      syncCls = "warn";
+    } else {
+      syncLabel = "Awaiting ZRC Sync";
+      syncCls = "warn";
+    }
+  }
+  const summary =
+    item.summary ||
+    (item.in_zrc
+      ? `Collected from ${item.source} and indexed cleanly in ZRC v1.0.`
+      : `Saved safely from ${item.source} — pending automatic sync into Zyren Research Center.`);
   return `
     <article class="frame-card research-card">
       <div class="research-meta-top">
         <div class="research-badges">
           <span class="mini-pill ${k.cls}">${esc(k.label)}</span>
-          <span class="mini-pill ${item.in_zrc ? "ok" : "warn"}">${item.in_zrc ? "✓ Synced in ZRC" : "Pending Sync"}</span>
+          <span class="mini-pill ${syncCls}">${esc(syncLabel)}</span>
         </div>
         <span class="match-badge">${pct}% Relevance Match</span>
       </div>
@@ -335,27 +353,53 @@ function setModalityFilter(mod, el) {
 function renderFullFeed() {
   if (!latestSnap) return;
   const allItems = latestSnap.recent_items || [];
+  const pendingItems = latestSnap.pending_items || [];
 
   // Update live category count badges on every filter button
-  const modCounts = { all: allItems.length, paper: 0, code: 0, video: 0, web: 0 };
+  const modCounts = { all: allItems.length, paper: 0, code: 0, video: 0, web: 0, pending: pendingItems.length };
+  const activePool = modalityFilter === "pending" ? pendingItems : allItems;
   const sourceCounts = {};
   for (const it of allItems) {
     const m = it.modality || "web";
     if (m in modCounts) modCounts[m] += 1;
     else modCounts.web += 1;
+  }
+  for (const it of activePool) {
     const s = it.source || "unknown";
     sourceCounts[s] = (sourceCounts[s] || 0) + 1;
   }
-  for (const key of ["all", "paper", "code", "video", "web"]) {
+  for (const key of ["all", "paper", "code", "video", "web", "pending"]) {
     const el = document.getElementById(`cnt-${key}`);
     if (el) el.textContent = modCounts[key];
+  }
+
+  // Pending Sync banner (shown only when viewing Pending Sync tab)
+  const pendingBanner = document.getElementById("pending-sync-banner");
+  if (pendingBanner) {
+    if (modalityFilter === "pending") {
+      const nRun = pendingItems.filter((i) => i.state === "RUNNING").length;
+      const nReady = pendingItems.filter((i) => i.state === "COMMITTED").length;
+      const nQueued = pendingItems.filter((i) => i.state === "QUEUED").length;
+      pendingBanner.classList.remove("hidden");
+      if (pendingItems.length === 0) {
+        pendingBanner.innerHTML = `<div class="alert-item info"><div><strong>All Caught Up — 0 Items Pending Sync</strong><span>Every harvested item is already promoted and indexed inside Zyren Research Center (ZRC v1.0).</span></div><span class="mini-pill ok">SYNCED</span></div>`;
+      } else {
+        const syncBtn = nReady > 0
+          ? `<button class="btn btn-primary" onclick="triggerAction('promote')">⬆ Sync ${nReady} Ready to ZRC Now</button>`
+          : `<span class="mini-pill warn">AUTO-SYNC ON</span>`;
+        pendingBanner.innerHTML = `<div class="alert-item warning"><div><strong>${pendingItems.length} Items Pending Sync to Zyren Research Center</strong><span>Downloading now: ${nRun} · Ready for ZRC sync: ${nReady} · Safe in SQLite Queue: ${nQueued}</span></div>${syncBtn}</div>`;
+      }
+    } else {
+      pendingBanner.classList.add("hidden");
+      pendingBanner.innerHTML = "";
+    }
   }
 
   // Keep source filter dropdown populated with live per-source counts without losing user's selection
   const srcSel = document.getElementById("feed-source");
   if (srcSel) {
     const prevVal = srcSel.value || "all";
-    const opts = [`<option value="all">All Sources (${allItems.length})</option>`];
+    const opts = [`<option value="all">All Sources (${activePool.length})</option>`];
     for (const [src, cnt] of Object.entries(sourceCounts).sort((a, b) => a[0].localeCompare(b[0]))) {
       opts.push(`<option value="${esc(src)}">${esc(src)} (${cnt})</option>`);
     }
@@ -367,9 +411,9 @@ function renderFullFeed() {
   const srcFilter = document.getElementById("feed-source")?.value || "all";
   const sortMode = document.getElementById("feed-sort")?.value || "added_desc";
 
-  let list = allItems.filter((it) => {
+  let list = activePool.filter((it) => {
     const m = it.modality || "web";
-    if (modalityFilter !== "all" && m !== modalityFilter) return false;
+    if (modalityFilter !== "all" && modalityFilter !== "pending" && m !== modalityFilter) return false;
     if (srcFilter !== "all" && it.source !== srcFilter) return false;
     if (q && !`${it.title} ${it.summary} ${it.source}`.toLowerCase().includes(q)) return false;
     return true;
@@ -390,12 +434,12 @@ function renderFullFeed() {
   });
 
   const lbl = document.getElementById("feed-showing-label");
-  if (lbl) lbl.textContent = `· Showing ${list.length} of ${allItems.length}`;
+  if (lbl) lbl.textContent = `· Showing ${list.length} of ${activePool.length}`;
 
   const container = document.getElementById("full-feed-list");
   container.innerHTML =
     list.length === 0
-      ? `<div class="frame-card empty-state">No matching research items found.</div>`
+      ? `<div class="frame-card empty-state">${modalityFilter === "pending" ? "No pending items — everything is synced to Zyren Research Center." : "No matching research items found."}</div>`
       : list.map(renderResearchCard).join("");
   bindSpotlight();
 }

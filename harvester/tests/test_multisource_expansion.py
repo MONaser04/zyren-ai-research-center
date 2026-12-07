@@ -150,3 +150,64 @@ def test_query_plan_sanitization_populates_video_se_and_lobsters(tmp_path: Path)
     assert len(plan.code_social_queries) >= 3
     assert plan.stackexchange_sites == ["computergraphics"]
     assert plan.lobsters_tags == ["graphics"]
+
+
+def test_ui_snapshot_exposes_pending_sync_items_cleanly(tmp_path: Path) -> None:
+    from zrc_harvester.ui.server import _load_pending_items
+
+    store = HarvesterStore(tmp_path / "state.db")
+    # 1. QUEUED item (must appear in pending)
+    store.enqueue_item(
+        {
+            "item_id": "yt:pendingVid01",
+            "canonical_id": "yt:pendingVid01",
+            "kind": "video_transcript",
+            "modality": "video",
+            "source": "youtube_search",
+            "title": "Queued Talk",
+            "canonical_url": "https://www.youtube.com/watch?v=pendingVid01",
+            "rerank_prob": 0.85,
+            "final_score": 0.85,
+        },
+        topic_slug="t1",
+    )
+    # 2. COMMITTED item newer than watermark (must appear in pending)
+    store.upsert_item(
+        {
+            "item_id": "arxiv:2601.99999v1",
+            "canonical_id": "arxiv:2601.99999v1",
+            "kind": "arxiv_latex",
+            "modality": "paper",
+            "source": "arxiv",
+            "state": "COMMITTED",
+            "title": "Unpromoted Paper",
+            "canonical_url": "https://arxiv.org/abs/2601.99999v1",
+            "slot_utc": "2026-12-07/20-00-00Z_AAAAAA",
+            "final_score": 0.90,
+            "meta": {"triage_summary": "Ready for ZRC"},
+        }
+    )
+    # 3. PROMOTED item (must NOT appear in pending)
+    store.upsert_item(
+        {
+            "item_id": "gh:org/already-synced",
+            "canonical_id": "gh:org/already-synced",
+            "kind": "github_repo",
+            "modality": "code",
+            "source": "github",
+            "state": "PROMOTED",
+            "title": "Synced Repo",
+            "canonical_url": "https://github.com/org/already-synced",
+            "slot_utc": "2026-12-07/19-00-00Z_BBBBBB",
+            "final_score": 0.92,
+            "meta": {},
+        }
+    )
+
+    ro = HarvesterStore(tmp_path / "state.db", read_only=True)
+    pending = _load_pending_items(ro, watermark="2026-12-07/19-30-00Z_CCCCCC")
+    ids = [p["item_id"] for p in pending]
+    assert "yt:pendingVid01" in ids
+    assert "arxiv:2601.99999v1" in ids
+    assert "gh:org/already-synced" not in ids
+    assert all(p["in_zrc"] is False for p in pending)

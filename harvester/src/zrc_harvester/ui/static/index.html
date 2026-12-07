@@ -262,8 +262,11 @@
           <button class="chip" data-mod="code" onclick="setModalityFilter('code', this)">Code <span class="chip-cnt" id="cnt-code">0</span></button>
           <button class="chip" data-mod="video" onclick="setModalityFilter('video', this)">Videos <span class="chip-cnt" id="cnt-video">0</span></button>
           <button class="chip" data-mod="web" onclick="setModalityFilter('web', this)">Articles <span class="chip-cnt" id="cnt-web">0</span></button>
+          <button class="chip" data-mod="pending" onclick="setModalityFilter('pending', this)">⏳ Pending Sync <span class="chip-cnt" id="cnt-pending">0</span></button>
         </div>
       </div>
+
+      <div id="pending-sync-banner" class="alert-banner hidden" style="margin-bottom: 16px;"></div>
 
       <div id="full-feed-list" class="research-grid"></div>
     </section>

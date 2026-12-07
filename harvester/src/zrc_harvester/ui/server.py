@@ -147,6 +147,51 @@ def _load_recent_items(paths: HarvesterPaths, ro_store: HarvesterStore | None, w
     return items_out
 
 
+def _load_pending_items(ro_store: HarvesterStore | None, watermark: str | None) -> list[dict[str, Any]]:
+    """Return all items not yet synced into ZRC v1.0 (RUNNING, unpromoted COMMITTED, and QUEUED)."""
+    pending_out: list[dict[str, Any]] = []
+    if ro_store is None:
+        return pending_out
+    try:
+        with ro_store.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT item_id, kind, modality, source, state, title, canonical_url,
+                       published_date, work_cluster_id, slot_utc, rerank_prob, final_score,
+                       meta_json, updated_at
+                FROM items
+                WHERE state IN ('RUNNING', 'QUEUED', 'COMMITTED')
+                ORDER BY
+                    CASE state WHEN 'RUNNING' THEN 0 WHEN 'COMMITTED' THEN 1 ELSE 2 END,
+                    final_score DESC,
+                    updated_at DESC
+                LIMIT 500
+                """
+            ).fetchall()
+        for r in rows:
+            d = dict(r)
+            in_zrc = d["state"] == "PROMOTED" or (
+                d["state"] == "COMMITTED" and bool(watermark and d.get("slot_utc") and d["slot_utc"] <= watermark)
+            )
+            if in_zrc:
+                continue
+            try:
+                meta = json.loads(d.pop("meta_json") or "{}")
+            except json.JSONDecodeError:
+                meta = {}
+            d["summary"] = meta.get("triage_summary") or meta.get("abstract", "")[:260] or ""
+            d["scores"] = meta.get("scores") or {
+                "final": d.get("final_score") or 0.0,
+                "rerank_prob": d.get("rerank_prob") or 0.0,
+            }
+            d["extracted_links"] = meta.get("extracted_links") or []
+            d["in_zrc"] = False
+            pending_out.append(d)
+    except Exception:
+        pass
+    return pending_out
+
+
 def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
     """Read-only snapshot of live SQLite WAL state, alerts, batches, items, and schedule."""
     load_env_safely(paths)
@@ -186,6 +231,7 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         active_topic = topics[0].slug if topics else "path-tracing-neural-rendering"
 
     recent_items = _load_recent_items(paths, ro_store, watermark)
+    pending_items = _load_pending_items(ro_store, watermark)
 
     # Summarize Dual-Direction Backward Drill depth per source for the UI
     drill_progress: list[dict[str, Any]] = []
@@ -334,6 +380,7 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         "topics_detail": [{"slug": t.slug, "prompt": t.prompt.strip()} for t in topics],
         "schedule": schedule,
         "recent_items": recent_items,
+        "pending_items": pending_items,
         "drill_progress": drill_progress,
         "nim": {
             **nim,
