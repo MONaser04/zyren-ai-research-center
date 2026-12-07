@@ -142,3 +142,13 @@ def test_mission_control_ui_readonly_wal_alerts_and_csrf(tmp_path: Path) -> None
     assert client.post("/api/actions/stop").status_code == 403
     r_stop = client.post("/api/actions/stop", headers={"X-ZRC-CSRF": app.state.csrf_token})
     assert r_stop.status_code == 200
+
+    # 7. Limits endpoint requires CSRF and updates models.yaml cleanly (0 = Unlimited)
+    assert client.post("/api/settings/limits", json={"max_rpm": 35, "max_daily_nim_calls": 0}).status_code == 403
+    r_lim = client.post(
+        "/api/settings/limits",
+        headers={"X-ZRC-CSRF": app.state.csrf_token},
+        json={"max_rpm": 35, "max_daily_nim_calls": 0},
+    )
+    assert r_lim.status_code == 200
+    assert r_lim.json()["max_daily_nim_calls"] == 0

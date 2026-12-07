@@ -4,6 +4,18 @@ let eventFilter = "ALL";
 let modalityFilter = "all";
 let topicsCache = [];
 let topicFormInitialized = false;
+let limitsFormInitialized = false;
+
+function formatCountdown(targetEpoch) {
+  if (!targetEpoch) return "—";
+  const sec = Math.max(0, Math.floor(targetEpoch - Date.now() / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
 
 function esc(str) {
   return String(str ?? "")
@@ -65,6 +77,8 @@ function renderResearchCard(item) {
 function renderSnapshot(snap) {
   latestSnap = snap;
   const busy = Boolean(snap.action_state?.busy);
+  const cont = snap.continuous_state || {};
+  const contActive = Boolean(cont.active);
   const overall = (snap.overall_status || "HEALTHY").toLowerCase();
   const sched = snap.schedule || {};
   const counts = snap.counts || {};
@@ -72,24 +86,27 @@ function renderSnapshot(snap) {
   const sources = snap.sources || [];
   const alerts = snap.alerts || [];
 
-  // Top Status Pill & Home Screen Controls (Run 1 Cycle / Stop / 24-7 Toggle)
+  // Top Status Pill & Home Screen Controls (Start Continuous / Run 1 Cycle / Stop / Background Schedule)
   const pill = document.getElementById("top-status-pill");
   const pillText = document.getElementById("top-status-text");
+  const startContBtn = document.getElementById("btn-start-cont");
   const runBtn = document.getElementById("btn-run-once");
   const runLbl = document.getElementById("btn-run-label");
   const stopBtn = document.getElementById("btn-stop-run");
   const toggleBtn = document.getElementById("btn-toggle-247");
   const toggleLbl = document.getElementById("btn-247-label");
 
-  if (busy) {
+  if (busy || contActive) {
     pill.className = "status-pill running";
-    pillText.textContent = "Harvesting Now";
+    pillText.textContent = contActive ? `Continuous · Cycle #${cont.cycle_count || 1}` : "Harvesting Now";
+    startContBtn.disabled = true;
     runBtn.disabled = true;
-    runLbl.textContent = "Harvest Cycle Running...";
+    runLbl.textContent = busy ? "Running Cycle..." : "Continuous Active";
     stopBtn.classList.remove("hidden");
   } else {
+    startContBtn.disabled = false;
     runBtn.disabled = false;
-    runLbl.textContent = "▶ Run 1 Harvest Cycle Now";
+    runLbl.textContent = "⚡ Run 1 Cycle Only";
     stopBtn.classList.add("hidden");
     if (overall === "error") {
       pill.className = "status-pill error";
@@ -105,10 +122,10 @@ function renderSnapshot(snap) {
 
   if (sched.enabled) {
     toggleBtn.className = "btn btn-schedule-on";
-    toggleLbl.textContent = "⏸ Pause 24/7 Auto-Harvest";
+    toggleLbl.textContent = "⏸ Pause Background Schedule";
   } else {
     toggleBtn.className = "btn btn-schedule-off";
-    toggleLbl.textContent = "▶ Turn ON 24/7 Auto-Harvest";
+    toggleLbl.textContent = "▶ Enable Background Schedule";
   }
 
   document.getElementById("nav-feed-count").textContent = items.length;
@@ -117,23 +134,39 @@ function renderSnapshot(snap) {
   // Hero: What is happening RIGHT NOW?
   const activeTopic = snap.active_topic || "path-tracing-neural-rendering";
   document.getElementById("hero-topic").textContent = activeTopic;
-  document.getElementById("hero-next-run").textContent = sched.enabled ? (sched.next_run || "Every Hour") : "Paused";
+  document.getElementById("hero-next-run").textContent = contActive
+    ? cont.phase === "running_cycle"
+      ? `Running Cycle #${cont.cycle_count}`
+      : `In ${formatCountdown(cont.next_cycle_epoch)}`
+    : sched.enabled
+      ? sched.next_run || "Every Hour"
+      : "Manual Only";
   const lastRun = (snap.runs || [])[0];
-  document.getElementById("hero-last-run").textContent = lastRun
-    ? `Last run: ${relativeTime(lastRun.started_at)} (${lastRun.accepted_count} saved)`
-    : "No completed runs yet";
+  document.getElementById("hero-last-run").textContent = contActive && cont.ends_at_epoch > 0
+    ? `Auto-stops in ${formatCountdown(cont.ends_at_epoch)} · Every ${cont.interval_minutes}m`
+    : lastRun
+      ? `Last run: ${relativeTime(lastRun.started_at)} (${lastRun.accepted_count} saved)`
+      : "No completed runs yet";
 
   const progressWrap = document.getElementById("live-progress-wrap");
-  if (busy) {
+  if (busy || contActive) {
     progressWrap.classList.remove("hidden");
-    const elapsed = Math.max(1, Math.floor(Date.now() / 1000 - (snap.action_state.started_epoch || Date.now() / 1000)));
-    document.getElementById("hero-title").textContent = "Harvesting Research Live Right Now...";
-    document.getElementById("live-elapsed").textContent = `Active task: ${snap.action_state.last_action} · ${elapsed}s elapsed`;
+    if (busy) {
+      const elapsed = Math.max(1, Math.floor(Date.now() / 1000 - (snap.action_state.started_epoch || Date.now() / 1000)));
+      document.getElementById("hero-title").textContent = contActive
+        ? `Continuous Mode Active — Running Cycle #${cont.cycle_count}...`
+        : "Harvesting Research Live Right Now...";
+      document.getElementById("live-elapsed").textContent = `Active task: ${snap.action_state.last_action} · ${elapsed}s elapsed · Auto-syncing to ZRC`;
+    } else {
+      document.getElementById("hero-title").textContent = `Continuous Mode Active — Waiting for Cycle #${(cont.cycle_count || 0) + 1}`;
+      const stopTxt = cont.ends_at_epoch > 0 ? `Auto-stops in ${formatCountdown(cont.ends_at_epoch)}` : "Running until you click Stop";
+      document.getElementById("live-elapsed").textContent = `Next cycle in ${formatCountdown(cont.next_cycle_epoch)} · ${stopTxt}`;
+    }
   } else {
     progressWrap.classList.add("hidden");
     document.getElementById("hero-title").textContent = sched.enabled
-      ? "Standing By — 24/7 Auto-Harvest Is Active"
-      : "24/7 Auto-Harvest Is Paused";
+      ? "Ready — Click Start Continuous Now or Wait for Auto-Schedule"
+      : "Ready — Click Start Continuous Now to Begin Harvesting";
   }
 
   // 3 Simple Human Metrics
@@ -230,9 +263,17 @@ function renderSnapshot(snap) {
   document.getElementById("sched-watermark").textContent = snap.watermark || "none";
 
   // System Diagnostics Tab
+  const maxDaily = Number(nim.max_daily_calls || 0);
   document.getElementById("sys-rpm").textContent = `${nim.rpm_last_60s || 0} / ${nim.max_rpm || 30} RPM`;
   document.getElementById("sys-bar-rpm").style.width = `${Math.min(100, ((nim.rpm_last_60s || 0) / (nim.max_rpm || 30)) * 100)}%`;
-  document.getElementById("sys-daily").textContent = `${nim.daily_calls || 0} / ${nim.max_daily_calls || 600}`;
+  document.getElementById("sys-daily").textContent = maxDaily === 0
+    ? `${nim.daily_calls || 0} / Unlimited`
+    : `${nim.daily_calls || 0} / ${maxDaily}`;
+  if (!limitsFormInitialized) {
+    document.getElementById("inp-max-rpm").value = nim.max_rpm || 30;
+    document.getElementById("inp-daily-cap").value = maxDaily;
+    limitsFormInitialized = true;
+  }
   document.getElementById("sys-circuit").textContent = nim.circuit_open ? "OPEN (Fallback Mode)" : "Healthy (Closed)";
   document.getElementById("sys-models-list").innerHTML = Object.entries(nim.models || {})
     .map(([role, val]) => `<div class="model-item"><strong>${esc(role)}</strong><span>${esc(val)}</span></div>`)
@@ -350,6 +391,41 @@ async function triggerAction(name) {
     showToast(`Completed: ${name} (${data.status || resp.status})`, data.output || JSON.stringify(data, null, 2));
   } catch (err) {
     showToast(`Error: ${name}`, String(err));
+  }
+}
+
+async function startContinuous() {
+  const interval_minutes = Number(document.getElementById("sel-interval").value || 30);
+  const duration_hours = Number(document.getElementById("sel-duration").value || 24);
+  showToast("Starting Continuous Mode...", `Interval: every ${interval_minutes}m · Duration: ${duration_hours === 0 ? "Unlimited" : duration_hours + "h"}`);
+  try {
+    const resp = await fetch("/api/actions/start-continuous", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ZRC-CSRF": CSRF },
+      body: JSON.stringify({ interval_minutes, duration_hours }),
+    });
+    const data = await resp.json();
+    showToast(resp.ok ? "Continuous Mode Started" : `Error (${resp.status})`, data.output || data.detail || "");
+  } catch (err) {
+    showToast("Start Error", String(err));
+  }
+}
+
+async function saveLimits() {
+  const max_rpm = Number(document.getElementById("inp-max-rpm").value || 30);
+  const max_daily_nim_calls = Number(document.getElementById("inp-daily-cap").value || 0);
+  showToast("Saving API Limits...", "Updating models.yaml...");
+  try {
+    const resp = await fetch("/api/settings/limits", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ZRC-CSRF": CSRF },
+      body: JSON.stringify({ max_rpm, max_daily_nim_calls }),
+    });
+    const data = await resp.json();
+    showToast(resp.ok ? "API Limits Saved" : `Error (${resp.status})`, data.output || data.detail || "");
+    if (resp.ok) limitsFormInitialized = false;
+  } catch (err) {
+    showToast("Save Error", String(err));
   }
 }
 

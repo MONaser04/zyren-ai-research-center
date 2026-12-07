@@ -25,7 +25,7 @@ class ProviderConfig(BaseModel):
     api_key_env: str = "NVIDIA_API_KEY"
     max_rpm: int = Field(default=30, ge=1, le=40)
     max_concurrent: int = Field(default=3, ge=1, le=3)
-    max_daily_nim_calls: int = Field(default=600, ge=1)
+    max_daily_nim_calls: int = Field(default=0, ge=0)  # 0 = Unlimited
     circuit_breaker_threshold: int = Field(default=3, ge=1)
     circuit_cooldown_seconds: int = Field(default=900, ge=30)
 

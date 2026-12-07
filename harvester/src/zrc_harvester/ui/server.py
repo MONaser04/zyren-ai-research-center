@@ -33,6 +33,16 @@ class TopicUpdateRequest(BaseModel):
     prompt: str = Field(min_length=10, max_length=4000)
 
 
+class ContinuousStartRequest(BaseModel):
+    interval_minutes: int = Field(default=30, ge=5, le=180)
+    duration_hours: int = Field(default=24, ge=0, le=168)  # 0 = Unlimited until manually stopped
+
+
+class LimitsUpdateRequest(BaseModel):
+    max_rpm: int = Field(default=30, ge=1, le=38)
+    max_daily_nim_calls: int = Field(default=0, ge=0, le=100000)  # 0 = Unlimited
+
+
 class SSEBroker:
     """Single-poller -> multi-tab Pub/Sub broadcaster (zero extra DB queries per connected browser tab)."""
 
@@ -339,6 +349,17 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
     broker = SSEBroker()
     action_state: dict[str, Any] = {"busy": False, "last_action": None, "started_epoch": 0.0, "last_output": ""}
     active_proc_ref: dict[str, asyncio.subprocess.Process | None] = {"proc": None}
+    continuous_state: dict[str, Any] = {
+        "active": False,
+        "phase": "idle",  # idle | running_cycle | waiting_next_cycle
+        "cycle_count": 0,
+        "interval_minutes": 30,
+        "duration_hours": 24,
+        "started_epoch": 0.0,
+        "ends_at_epoch": 0.0,
+        "next_cycle_epoch": 0.0,
+    }
+    loop_task_ref: dict[str, asyncio.Task[None] | None] = {"task": None}
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -349,6 +370,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                 try:
                     snap = await asyncio.to_thread(_collect_snapshot, resolved_paths, resolved_zrc)
                     snap["action_state"] = dict(action_state)
+                    snap["continuous_state"] = dict(continuous_state)
                     await broker.broadcast(snap)
                 except Exception:
                     pass
@@ -362,6 +384,8 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             yield
         finally:
             stop_evt.set()
+            if loop_task_ref["task"] and not loop_task_ref["task"].done():
+                loop_task_ref["task"].cancel()
             task.cancel()
             try:
                 await task
@@ -387,6 +411,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
     async def api_snapshot() -> JSONResponse:
         snap = await asyncio.to_thread(_collect_snapshot, resolved_paths, resolved_zrc)
         snap["action_state"] = dict(action_state)
+        snap["continuous_state"] = dict(continuous_state)
         return JSONResponse(snap)
 
     @app.get("/api/batch/{day}/{hour}")
@@ -412,6 +437,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             try:
                 init_snap = await asyncio.to_thread(_collect_snapshot, resolved_paths, resolved_zrc)
                 init_snap["action_state"] = dict(action_state)
+                init_snap["continuous_state"] = dict(continuous_state)
                 yield {"event": "snapshot", "data": json.dumps(init_snap)}
                 while True:
                     if await request.is_disconnected():
@@ -463,16 +489,111 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
     @app.post("/api/actions/stop")
     async def action_stop(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
         _verify_csrf(x_zrc_csrf)
+        stopped_parts: list[str] = []
+        if loop_task_ref["task"] and not loop_task_ref["task"].done():
+            loop_task_ref["task"].cancel()
+            loop_task_ref["task"] = None
+            stopped_parts.append("continuous loop")
+        continuous_state["active"] = False
+        continuous_state["phase"] = "idle"
+        continuous_state["next_cycle_epoch"] = 0.0
+        continuous_state["ends_at_epoch"] = 0.0
+
         proc = active_proc_ref.get("proc")
-        if proc is None or proc.returncode is not None:
-            return JSONResponse({"status": "OK", "output": "No active harvest run to stop."})
-        try:
-            active_proc_ref["proc"] = None
-            proc.terminate()
-            action_state["last_output"] = "Active run stopped by user."
-            return JSONResponse({"status": "OK", "output": "Stopped the active harvest run."})
-        except Exception as exc:
-            return JSONResponse({"status": "ERROR", "output": f"Could not stop process: {exc}"})
+        if proc is not None and proc.returncode is None:
+            try:
+                active_proc_ref["proc"] = None
+                proc.terminate()
+                stopped_parts.append("active harvest cycle")
+            except Exception as exc:
+                return JSONResponse({"status": "ERROR", "output": f"Could not stop process: {exc}"})
+        if stopped_parts:
+            msg = "Stopped: " + " & ".join(stopped_parts) + "."
+            action_state["last_output"] = msg
+            return JSONResponse({"status": "OK", "output": msg})
+        return JSONResponse({"status": "OK", "output": "Harvester is already idle."})
+
+    @app.post("/api/actions/start-continuous")
+    async def action_start_continuous(
+        body: ContinuousStartRequest, x_zrc_csrf: str | None = Header(default=None)
+    ) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        if continuous_state["active"] or action_state["busy"]:
+            raise HTTPException(status_code=409, detail="Harvester is already running; click Stop first.")
+
+        now = time.time()
+        continuous_state.update(
+            {
+                "active": True,
+                "phase": "running_cycle",
+                "cycle_count": 0,
+                "interval_minutes": body.interval_minutes,
+                "duration_hours": body.duration_hours,
+                "started_epoch": now,
+                "ends_at_epoch": (now + body.duration_hours * 3600.0) if body.duration_hours > 0 else 0.0,
+                "next_cycle_epoch": 0.0,
+            }
+        )
+
+        async def _continuous_runner() -> None:
+            try:
+                while continuous_state["active"]:
+                    ends_at = continuous_state["ends_at_epoch"]
+                    if ends_at > 0 and time.time() >= ends_at:
+                        break
+                    continuous_state["phase"] = "running_cycle"
+                    continuous_state["cycle_count"] += 1
+                    rw = HarvesterStore(resolved_paths.db_path)
+                    active = rw.get_watermark("active_topic") or "path-tracing-neural-rendering"
+                    await _dispatch_cli(
+                        f"continuous_cycle_{continuous_state['cycle_count']}",
+                        ["run", "--once", "--auto-promote", "--topic", active, "--zrc-root", str(resolved_zrc)],
+                    )
+                    if not continuous_state["active"]:
+                        break
+                    if ends_at > 0 and time.time() >= ends_at:
+                        break
+                    sleep_s = body.interval_minutes * 60.0
+                    if ends_at > 0:
+                        sleep_s = min(sleep_s, max(0.0, ends_at - time.time()))
+                    if sleep_s <= 0:
+                        break
+                    continuous_state["phase"] = "waiting_next_cycle"
+                    continuous_state["next_cycle_epoch"] = time.time() + sleep_s
+                    await asyncio.sleep(sleep_s)
+            except asyncio.CancelledError:
+                pass
+            finally:
+                continuous_state["active"] = False
+                continuous_state["phase"] = "idle"
+                continuous_state["next_cycle_epoch"] = 0.0
+
+        loop_task_ref["task"] = asyncio.create_task(_continuous_runner())
+        dur_txt = f"{body.duration_hours} hours" if body.duration_hours > 0 else "unlimited (until stopped)"
+        return JSONResponse(
+            {
+                "status": "OK",
+                "output": f"Started Continuous Mode immediately: every {body.interval_minutes} min for {dur_txt}. Cycle #1 running now.",
+            }
+        )
+
+    @app.post("/api/settings/limits")
+    async def save_limits(body: LimitsUpdateRequest, x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        data = yaml.safe_load(resolved_paths.models_yaml.read_text(encoding="utf-8")) or {}
+        data.setdefault("provider", {})
+        data["provider"]["max_rpm"] = body.max_rpm
+        data["provider"]["max_daily_nim_calls"] = body.max_daily_nim_calls
+        resolved_paths.models_yaml.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+        cap_txt = "Unlimited" if body.max_daily_nim_calls == 0 else f"{body.max_daily_nim_calls}/day"
+        return JSONResponse(
+            {
+                "status": "OK",
+                "max_rpm": body.max_rpm,
+                "max_daily_nim_calls": body.max_daily_nim_calls,
+                "output": f"Saved API limits: {body.max_rpm} RPM max, Daily Cap = {cap_txt}.",
+            }
+        )
 
     @app.post("/api/actions/run")
     async def action_run(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:

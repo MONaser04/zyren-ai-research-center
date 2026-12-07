@@ -112,7 +112,17 @@ code, pre, .mono-label, .mono-muted { font-family: var(--font-mono); }
 .btn-schedule-off { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.5); color: #6EE7B7; }
 .btn-schedule-off:hover { background: rgba(16, 185, 129, 0.28); color: #fff; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
-.hero-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.btn-sm { padding: 8px 13px; font-size: 0.8rem; }
+.control-deck {
+  margin-top: 22px; padding: 16px 18px; border-radius: 12px;
+  background: rgba(7, 11, 20, 0.72); border: 1px solid rgba(99, 102, 241, 0.24);
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px;
+}
+.control-group { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.ctrl-mini { display: grid; gap: 5px; font-family: var(--font-mono); font-size: 0.68rem; color: #A5B4FC; text-transform: uppercase; letter-spacing: 0.08em; }
+.input-sm { padding: 8px 10px; font-size: 0.84rem; min-width: 145px; }
+.hero-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.limits-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 12px 0 16px; }
 .icon-btn { background: transparent; border: none; color: var(--slate-400); cursor: pointer; font-size: 1rem; }
 
 /* Main Container */

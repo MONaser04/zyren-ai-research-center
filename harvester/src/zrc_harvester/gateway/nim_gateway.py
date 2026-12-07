@@ -110,15 +110,16 @@ class NIMGateway:
                 raise CircuitOpenError(
                     f"NIM circuit breaker open until {row['opened_until']:.0f}: {row['last_error']}"
                 )
-            daily = conn.execute(
-                "SELECT COUNT(*) AS c FROM nim_requests WHERE day_utc = ?",
-                (utc_today(),),
-            ).fetchone()
-            if daily and int(daily["c"]) >= self.cfg.provider.max_daily_nim_calls:
-                self.degraded_mode = True
-                raise CircuitOpenError(
-                    f"Daily NIM call budget reached ({daily['c']}/{self.cfg.provider.max_daily_nim_calls})"
-                )
+            if self.cfg.provider.max_daily_nim_calls > 0:
+                daily = conn.execute(
+                    "SELECT COUNT(*) AS c FROM nim_requests WHERE day_utc = ?",
+                    (utc_today(),),
+                ).fetchone()
+                if daily and int(daily["c"]) >= self.cfg.provider.max_daily_nim_calls:
+                    self.degraded_mode = True
+                    raise CircuitOpenError(
+                        f"Daily NIM call budget reached ({daily['c']}/{self.cfg.provider.max_daily_nim_calls})"
+                    )
 
     def _record_success(self) -> None:
         with self.store.connect() as conn:

@@ -3,7 +3,7 @@ provider:
   api_key_env: "NVIDIA_API_KEY"
   max_rpm: 30                 # Safe margin below NVIDIA NIM's 40 RPM free tier
   max_concurrent: 3           # Hard ceiling across ALL processes via SQLite lease table
-  max_daily_nim_calls: 600    # Protects finite free starter credits
+  max_daily_nim_calls: 0      # 0 = Unlimited (user-editable in UI; 402/429 circuit breaker still protects key)
   circuit_breaker_threshold: 3
   circuit_cooldown_seconds: 900
 
