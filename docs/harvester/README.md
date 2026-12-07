@@ -1,13 +1,13 @@
 <div align="center">
 
-# ŽYREN Harvester (`ZRC Harvester v1.0`) — 24/7 Dual-Direction Autonomous Research Engine
+# ŽYREN Harvester (`ZRC Harvester v1.1`) — 24/7 Dual-Direction Multi-Modal Research Engine
 
-**A Portable, Rate-Limit-Safe, Dual-Direction (*Forward Watch + Backward Historical Drill*) Research Harvester with a Durable SQLite WAL Queue & ŽYREN FRAME Mission Control UI**
+**A Portable, 100% Free Multi-Source, Rate-Limit-Safe, Dual-Direction (*Forward Watch + Backward Historical Drill*) Research Harvester with a Modality-Stratified SQLite WAL Queue & ŽYREN FRAME Mission Control UI**
 
-[![Status](https://img.shields.io/badge/Status-Production%20Live%20%7C%2017%2F17%20Tests-10B981?style=for-the-badge)]()
-[![Mode](https://img.shields.io/badge/Engine-Dual--Direction%20%2B%20Durable%20Queue-6366F1?style=for-the-badge)]()
+[![Status](https://img.shields.io/badge/Status-Production%20Live%20%7C%2023%2F23%20Tests-10B981?style=for-the-badge)]()
+[![Sources](https://img.shields.io/badge/Free%20Sources-12%2B%20Multi--Modal%20APIs-6366F1?style=for-the-badge)]()
 [![Models](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20(High%20Reasoning)-76B900?style=for-the-badge)]()
-[![Rate Limit](https://img.shields.io/badge/Safety-30%20RPM%20Cap%20%7C%20Per--Domain%20Pacing-8B5CF6?style=for-the-badge)]()
+[![Rate Limit](https://img.shields.io/badge/Safety-30%20RPM%20%7C%20DomainPacer%20%7C%20YT%20Breaker-8B5CF6?style=for-the-badge)]()
 [![UI](https://img.shields.io/badge/Mission%20Control-%C5%BDYREN%20FRAME%20Web%20UI-0B101E?style=for-the-badge)]()
 
 </div>
@@ -19,12 +19,15 @@
 **ZRC Harvester (`v1.0`)** is a standalone, 100% portable Python 3.12 async subsystem living on Git branch **`harvester`** inside an isolated `git worktree` (`d:\PROJECTS\zrc-harvester-wt`). It continuously discovers, scores, deduplicates, clusters, downloads, and automatically promotes high-signal scientific papers, LaTeX sources, PDFs, open-source repositories, conference talks, and technical articles directly into **Zyren Research Center (`ZRC v1.0`)** without consuming your interactive Antigravity / Gemini quota.
 
 ### Core Production Capabilities (Verified Live)
-- **Dual-Direction Discovery (*Forward Watch + Backward Historical Drill*):**
-  - **Forward Head:** Cadence-gated monitoring for brand-new releases (`arXiv` & `OpenAlex` every `6h`, `GitHub` & `YouTube RSS` every `2h`, `Hacker News` every `1h`, `Blogs` every `4h`) — zero source spam.
-  - **Backward Drill:** Persistent SQLite `crawl_cursors` excavating newest → oldest back to `2018-01-01` using official pagination mechanisms (`OpenAlex cursor=*` with full `|` OR expressions, `arXiv` adaptive reverse `submittedDate` windows with shared `3.5s` pacer, `GitHub` immutable `created:` date slices bypassing the `1,000`-result cap, and `HN Algolia` `created_at_i<` keyset cursors) with recency-neutral landmark ranking (`65%` relevance + `35%` impact) and a `5`-empty-page Dry-Well guard.
-- **Durable SQLite WAL Producer-Consumer Queue (Zero Dropped Items & Crash Recovery):**
-  - **Zero truncation & zero silent drops:** `100%` of novel items are scored in automatic `32`-item batches, and `100%` of items passing `relevance_floor` (`#1`, `#11`, `#50`, `#80`...) are immediately persisted to SQLite as **`QUEUED`** with backpressure preventing backward cursors from advancing until the queue drains.
-  - **Per-item crash-safe commits:** Each downloaded item is moved atomically to its unique monotonic UTC slot (`YYYY-MM-DD/HH-MM-SSZ_<ulid6>/`) and committed individually (`COMMITTED`). On startup, `reap_stale_running_items` automatically returns any orphaned `RUNNING` job from a power/network cut back to `QUEUED`.
+- **100% Free Multi-Modal Source Coverage (`12+` APIs, Zero Paid Tiers, Concurrent `asyncio.gather`):**
+  - **Academic Papers (`5` sources):** `arXiv` (reverse `submittedDate` windows, `3.5s` pacer, full LaTeX `.tar.gz`), `OpenAlex` (`cursor=*`, `$0.90/day` budget guard), `Hugging Face Papers` (community upvotes solving `0`-citation cold-start + auto-spawned official GitHub repos), `OpenReview API v2` (ICLR/NeurIPS/ICML/TMLR + direct OA PDFs), and `Crossref REST Polite Pool` (ACM SIGGRAPH/IEEE/Eurographics/Nature DOIs with `cursor=*` and zero-key fallback).
+  - **Videos & Conference Talks (`5` layers — Universal for ANY Topic):** Topic-driven `YouTube Search` (`yt-dlp --flat-playlist` newest-first Forward Watch + one-shot relevance Backward Drill, `180s–10800s` noise filter, shared `6h/24h` anti-ban circuit breaker), **Cross-Modal Video Promotion** (automatically routes YouTube URLs found on HN/Lobste.rs/Blogs to `video_transcript` AND resolves YouTube demo links embedded inside paper abstracts & GitHub READMEs via free `YouTube oEmbed`), `media.ccc.de` public JSON API, federated `PeerTube` (`SepiaSearch`), and optional seed `YouTube RSS` + Data API v3 fallback.
+  - **Code, Models & Interactive Demos (`2` sources):** `GitHub` (immutable `created:` date slices, `2.5s` auth / `6.5s` unauth pacer) + `Hugging Face Hub` Models & Spaces (`sort=likes`, `likes >= 3`, anti-quant-spam filter, full `README.md` materialization).
+  - **Communities & Open Web (`4` sources):** `Hacker News Algolia` (`created_at_i<` infinite epoch drill), `Stack Exchange API v2.3` (domain-allowlisted Q&A sites like `computergraphics`/`scicomp`/`ai`/`cs`, honors JSON `backoff` & quota guard), `Lobste.rs` tag JSON feeds, `Blogs RSS`, plus optional free-no-CC `Tavily` web search (`1,000` credits/month if `TAVILY_API_KEY` is added).
+- **Dual-Direction Discovery & Modality-Stratified Durable SQLite WAL Queue:**
+  - **Zero truncation, zero silent drops & zero video starvation:** `100%` of novel items are scored in automatic `32`-item batches, and `100%` of relevant items (`#1`, `#11`, `#50`, `#80`...) are persisted to topic-scoped SQLite **`QUEUED`** with backpressure and **modality-stratified claiming** (reserving video/code/web slots so papers never starve videos).
+  - **Per-item crash-safe commits:** Each downloaded item moves atomically to its monotonic UTC slot (`YYYY-MM-DD/HH-MM-SSZ_<ulid6>/`) and commits individually (`COMMITTED`). On startup, `reap_stale_running_items` returns any orphaned `RUNNING` item from a power/network cut back to `QUEUED`.
+  - **Hardened Tier-1 Deduplication:** Normalizes arXiv DOIs (`10.48550/arXiv.*`) to `arxiv:<id>v1` alongside `openreview:`, `hf:`, `ccc:`, `se:`, `yt:`, `gh:`, and `doi:` IDs with modality-partitioned `work_cluster_id` soft clustering.
 - **Locked NVIDIA Nemotron 3.5 Trio (Empirically Calibrated):**
   - `planner_llm` & tool-less `triage_llm`: **`nvidia/nemotron-3.5-super-vl-120b-a12b`** (`reasoning_effort: "high"`, `enable_thinking: true`, uncapped CoT, `temperature: 1.0`, `top_p: 0.95`, `max_tokens: 16384`, honoring `keep=false` verdicts).
   - `reranker_model`: **`nvidia/nemotron-3.5-rerank-8b`** → automatic failover to **`nvidia/nemotron-3.5-rerank-1b`** (`ai.api.nvidia.com/v1/retrieval/.../reranking`, empirically Platt-calibrated at `logit_center: -3.20`, `logit_scale: 2.0`, `truncate: "END"`).
@@ -43,11 +46,11 @@
 flowchart TB
     U["Topic Brief & Mode<br/>(Dual | Backward Drill | Forward Watch)"] --> O["Agent 0: Dual-Direction Orchestrator<br/>(Weekly Plan Cache + Cadence Gate + Backpressure)"]
 
-    subgraph WORKERS["3 Parallel Specialists (Per-Domain Politeness · 0 NIM RPM)"]
+    subgraph WORKERS["3 Concurrent Specialists (DomainPacerRegistry · 12+ Free Sources · 0 NIM RPM)"]
         direction LR
-        A1["Agent 1: Academic<br/>arXiv (Reverse Windows · 3.5s Pacer)<br/>OpenAlex (cursor=* · $0.90/d Guard)"]
-        A2["Agent 2: Videos & Talks<br/>YouTube RSS (200 OK · 3 Channels)<br/>Capped yt-dlp (Node + certifi) + Regex Links"]
-        A3["Agent 3: Code & Web<br/>GitHub (created: Date Slices · 403/429 Guard)<br/>HN Algolia (created_at_i< Cursor) · Blogs"]
+        A1["Agent 1: Academic Papers<br/>arXiv · OpenAlex · HF Papers<br/>OpenReview v2 · Crossref Polite"]
+        A2["Agent 2: Videos & Talks<br/>YouTube Search (Flat + Breaker)<br/>Cross-Modal oEmbed · media.ccc · PeerTube"]
+        A3["Agent 3: Code & Communities<br/>GitHub · HF Hub (Models/Spaces)<br/>HN · StackExchange · Lobste.rs · Blogs"]
     end
 
     O --> A1 & A2 & A3
@@ -82,14 +85,18 @@ uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest run --once
 # 4. Inspect or reset historical backward drill cursors
 uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest cursors --topic path-tracing-neural-rendering
 
-# 5. Run the automated test suite (17/17 passing)
+# 5. Run the automated test suite (23/23 passing)
 uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester pytest -v
 ```
 
-### Environment Keys (`.env` — Strictly Gitignored)
+### Environment Keys (`.env` — Strictly Gitignored, 100% Free Only)
 - **Required:** `NVIDIA_API_KEY` (free at `build.nvidia.com` — `40 RPM` tier)
-- **Strongly Recommended (Free):** `OPENALEX_API_KEY` (`$1.00/day` free allowance at `openalex.org/settings/api`, no credit card) and `GITHUB_TOKEN` (fine-grained read-only public repos PAT — `30` search req/min & `5,000` core req/hr)
-- **Optional (Free):** `YOUTUBE_API_KEY` (fallback only if YouTube RSS has outages) and `S2_API_KEY` (Semantic Scholar)
+- **Strongly Recommended (Free, No Card):** `OPENALEX_API_KEY` (`$1.00/day` free allowance at `openalex.org/settings/api`) and `GITHUB_TOKEN` (fine-grained read-only public repos PAT — `30` search req/min & `5,000` core req/hr)
+- **Optional Free Upgrades (Zero Credit Card, Silent When Unset):**
+  - `TAVILY_API_KEY` (`1,000` free open-web searches/month at `app.tavily.com`, no credit card)
+  - `HF_TOKEN` (free Hugging Face read token lifting anonymous rate limits on HF Papers & Hub)
+  - `STACKEXCHANGE_KEY` (free app key lifting Stack Exchange quota from `300/day` to `10,000/day`)
+  - `YOUTUBE_API_KEY` (free Google Cloud YouTube Data API v3 `10,000 units/day` fallback)
 
 ---
 
