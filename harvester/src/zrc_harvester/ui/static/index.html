@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="zrc-csrf" content="__CSRF_TOKEN__" />
+  <title>ZRC Harvester v1.0 — Mission Control</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Header & Safe Quick-Control Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot" id="status-dot"></span>
+        <div>
+          <h1>ZRC Harvester <span>v1.0</span></h1>
+          <p class="subtitle">24/7 Autonomous Multi-Source Research Mission Control · Localhost Read-Only WAL</p>
+        </div>
+      </div>
+      <div class="controls">
+        <span class="badge" id="overall-badge">CONNECTING...</span>
+        <button class="btn btn-primary" id="btn-run" onclick="triggerAction('run')">▶ Run Harvest Now</button>
+        <button class="btn btn-accent" id="btn-promote" onclick="triggerAction('promote')">⬆ Promote to ZRC</button>
+        <button class="btn" id="btn-doctor" onclick="triggerAction('doctor')">🩺 Doctor</button>
+        <button class="btn" onclick="triggerSchedule('pause')">⏸ Pause 24/7</button>
+        <button class="btn" onclick="triggerSchedule('resume')">▶ Resume 24/7</button>
+      </div>
+    </header>
+
+    <!-- Instant Silent-Failure Alert Banner -->
+    <section id="alerts-strip" class="alerts-strip hidden"></section>
+
+    <!-- Action Output Toast / Console -->
+    <section id="action-banner" class="action-banner hidden">
+      <div class="action-banner-head">
+        <strong id="action-title">Action Output</strong>
+        <button class="btn-close" onclick="closeActionBanner()">✕</button>
+      </div>
+      <pre id="action-output"></pre>
+    </section>
+
+    <!-- 4 Crisp Live Telemetry KPI Cards -->
+    <section class="kpi-grid">
+      <article class="card">
+        <div class="card-label">NVIDIA NIM Gateway</div>
+        <div class="card-metric"><span id="kpi-rpm">0</span> <small>/ <span id="kpi-max-rpm">30</span> RPM</small></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-rpm"></div></div>
+        <div class="card-meta">
+          Leases: <strong id="kpi-leases">0/3</strong> · Today: <strong id="kpi-daily">0/600</strong>
+        </div>
+        <div class="card-sub" id="kpi-circuit">Circuit: CLOSED · Super-VL-120B (high)</div>
+      </article>
+
+      <article class="card">
+        <div class="card-label">Harvest Yield & Promotion</div>
+        <div class="card-metric"><span id="kpi-committed">0</span> <small>pending</small></div>
+        <div class="card-meta">
+          Promoted: <strong id="kpi-promoted">0</strong> · Pending Slots: <strong id="kpi-pending-slots">0</strong>
+        </div>
+        <div class="card-sub">Watermark: <code id="kpi-watermark">none</code></div>
+      </article>
+
+      <article class="card">
+        <div class="card-label">Sources & API Keys</div>
+        <div class="pills" id="secret-pills"></div>
+        <div class="card-sub" id="runtime-meta">JS Runtime: checking...</div>
+      </article>
+
+      <article class="card">
+        <div class="card-label">Storage & SQLite WAL</div>
+        <div class="card-metric"><span id="kpi-harvest-gb">0.0</span> <small>/ 30 GB</small></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-disk"></div></div>
+        <div class="card-meta">
+          Drive Free: <strong id="kpi-free-gb">-- GB</strong> · WAL: <strong id="kpi-wal-kb">0 KB</strong>
+        </div>
+        <div class="card-sub" id="kpi-updated">Live SSE · Waiting for stream...</div>
+      </article>
+    </section>
+
+    <!-- Locked Models & Source Health Matrix -->
+    <section class="split-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Source Quotas & Live Health</h2>
+          <span class="tag">0 NIM RPM Discovery</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Status</th>
+                <th>Calls Today</th>
+                <th>Spend ($)</th>
+                <th>Last Success</th>
+              </tr>
+            </thead>
+            <tbody id="sources-tbody">
+              <tr><td colspan="5" class="muted">No source calls recorded today yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Locked Nemotron 3.5 Lineup</h2>
+          <span class="tag">Max Native Reasoning</span>
+        </div>
+        <div class="models-list" id="models-list"></div>
+      </article>
+    </section>
+
+    <!-- Harvested Batches Explorer + Activity & Error Timeline -->
+    <section class="split-grid">
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Hourly UTC Batches (harvest/YYYY-MM-DD/HH-00Z)</h2>
+          <span class="tag" id="batch-count-tag">0 slots</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>UTC Slot</th>
+                <th>Items</th>
+                <th>NIM</th>
+                <th>Status</th>
+                <th>Inspect</th>
+              </tr>
+            </thead>
+            <tbody id="batches-tbody">
+              <tr><td colspan="5" class="muted">No committed harvest slots yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="batch-inspector" class="inspector hidden">
+          <div class="inspector-head">
+            <strong id="inspector-title">Batch Detail</strong>
+            <button class="btn-close" onclick="closeInspector()">✕</button>
+          </div>
+          <div id="inspector-items"></div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Activity & Error Timeline</h2>
+          <div class="filter-group">
+            <button class="chip active" onclick="setEventFilter('ALL', this)">All</button>
+            <button class="chip" onclick="setEventFilter('ERROR', this)">Errors</button>
+            <button class="chip" onclick="setEventFilter('WARNING', this)">Warnings</button>
+            <button class="chip" onclick="setEventFilter('INFO', this)">Info</button>
+          </div>
+        </div>
+        <div class="timeline" id="events-list">
+          <div class="muted">Waiting for live events...</div>
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

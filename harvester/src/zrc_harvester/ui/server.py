@@ -1,0 +1,400 @@
+"""FastAPI + SSE Local Mission Control Server (127.0.0.1, read-only SQLite WAL, CSRF-protected controls)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import secrets
+import shutil
+import subprocess
+import sys
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from sse_starlette.sse import EventSourceResponse
+
+from zrc_harvester.agents.video import detect_js_runtime
+from zrc_harvester.config import HarvesterPaths, has_secret, list_topics, load_env_safely, load_models_config
+from zrc_harvester.gateway.security import get_disk_usage_gb
+from zrc_harvester.state.store import HarvesterStore
+
+
+class SSEBroker:
+    """Single-poller -> multi-tab Pub/Sub broadcaster (zero extra DB queries per connected browser tab)."""
+
+    def __init__(self) -> None:
+        self._subs: set[asyncio.Queue[dict[str, Any]]] = set()
+
+    def subscribe(self) -> asyncio.Queue[dict[str, Any]]:
+        q: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=16)
+        self._subs.add(q)
+        return q
+
+    def unsubscribe(self, q: asyncio.Queue[dict[str, Any]]) -> None:
+        self._subs.discard(q)
+
+    async def broadcast(self, payload: dict[str, Any]) -> None:
+        for q in list(self._subs):
+            if q.full():
+                try:
+                    q.get_nowait()
+                except asyncio.QueueEmpty:
+                    pass
+            try:
+                q.put_nowait(payload)
+            except asyncio.QueueFull:
+                pass
+
+
+def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
+    """Read-only snapshot of live SQLite WAL state, alerts, batches, and telemetry."""
+    load_env_safely(paths)
+    models_cfg = load_models_config(paths)
+    topics = list_topics(paths)
+    harvest_gb, free_gb = get_disk_usage_gb(paths.harvest_dir)
+    wal_path = paths.db_path.with_suffix(".db-wal")
+    wal_kb = round(wal_path.stat().st_size / 1024.0, 1) if wal_path.is_file() else 0.0
+    js_rt, _ = detect_js_runtime()
+
+    if paths.db_path.is_file():
+        ro_store = HarvesterStore(paths.db_path, read_only=True)
+        nim = ro_store.get_nim_telemetry()
+        sources = ro_store.get_all_source_health()
+        counts = ro_store.get_item_counts()
+        runs = ro_store.get_recent_runs(limit=20)
+        events = ro_store.get_recent_events(limit=60)
+        watermark = ro_store.get_watermark("last_promoted_slot")
+    else:
+        nim = {
+            "rpm_last_60s": 0,
+            "daily_calls": 0,
+            "active_leases": 0,
+            "circuit_open": False,
+            "circuit_opened_until": 0.0,
+            "circuit_failures": 0,
+            "circuit_last_error": "",
+        }
+        sources = []
+        counts = {"unpromoted_slots": 0}
+        runs = []
+        events = []
+        watermark = None
+
+    # Compute instant health banner & silent-failure alerts
+    alerts: list[dict[str, str]] = []
+    if not has_secret("NVIDIA_API_KEY"):
+        alerts.append(
+            {
+                "severity": "error",
+                "title": "NVIDIA_API_KEY Missing",
+                "detail": "Add NVIDIA_API_KEY to .env to activate Nemotron 3.5 planning, reranking, and embeddings.",
+            }
+        )
+    if nim["circuit_open"]:
+        alerts.append(
+            {
+                "severity": "error",
+                "title": "NVIDIA NIM Circuit Breaker OPEN",
+                "detail": nim["circuit_last_error"] or "Degraded BM25 + local embedding fallback active.",
+            }
+        )
+    if not has_secret("OPENALEX_API_KEY"):
+        alerts.append(
+            {
+                "severity": "warning",
+                "title": "OPENALEX_API_KEY Not Configured",
+                "detail": "OpenAlex is skipped to avoid the shared $0.10/day pool. Add a free OpenAlex API key ($1.00/day) to .env.",
+            }
+        )
+    for src in sources:
+        if src["source"] == "openalex" and src["spent_usd"] >= 0.85:
+            alerts.append(
+                {
+                    "severity": "warning",
+                    "title": "OpenAlex Daily Budget Near Cap",
+                    "detail": f"Spent ${src['spent_usd']:.3f} / $0.90 daily safety ceiling (resets midnight UTC).",
+                }
+            )
+        if src["last_status"] == "fallback":
+            alerts.append(
+                {
+                    "severity": "warning",
+                    "title": f"{src['source']} Auto-Fallback Active",
+                    "detail": src["last_error"] or "Switched automatically to backup API.",
+                }
+            )
+        if src["last_status"] == "error":
+            alerts.append(
+                {
+                    "severity": "warning",
+                    "title": f"Source Error: {src['source']}",
+                    "detail": src["last_error"] or "Check Activity & Error Timeline.",
+                }
+            )
+    if js_rt is None:
+        alerts.append(
+            {
+                "severity": "warning",
+                "title": "yt-dlp JS Runtime Missing",
+                "detail": "Install Deno >= 2.3.0 or Node >= 22 for YouTube caption extraction.",
+            }
+        )
+    if free_gb < 15.0:
+        alerts.append(
+            {
+                "severity": "error",
+                "title": "Low Disk Space Guard",
+                "detail": f"Only {free_gb:.1f} GB free (< 15 GB minimum). Binary downloads paused.",
+            }
+        )
+    if runs:
+        try:
+            last_dt = datetime.strptime(runs[0]["started_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            hrs = (datetime.now(timezone.utc) - last_dt).total_seconds() / 3600.0
+            if hrs > 3.0:
+                alerts.append(
+                    {
+                        "severity": "warning",
+                        "title": "Stale Harvest Schedule",
+                        "detail": f"Last run was {hrs:.1f} hours ago. Verify Windows Task Scheduler is enabled.",
+                    }
+                )
+        except Exception:
+            pass
+
+    if any(a["severity"] == "error" for a in alerts):
+        overall = "ERROR"
+    elif alerts:
+        overall = "DEGRADED"
+    else:
+        overall = "HEALTHY"
+
+    # List committed harvest batches (`harvest/YYYY-MM-DD/HH-00Z/MANIFEST.json`)
+    batches: list[dict[str, Any]] = []
+    if paths.harvest_dir.exists():
+        for mp in sorted(paths.harvest_dir.glob("*/*/MANIFEST.json"), reverse=True)[:30]:
+            try:
+                m = json.loads(mp.read_text(encoding="utf-8"))
+                slot = m.get("slot_utc", f"{mp.parent.parent.name}/{mp.parent.name}")
+                batches.append(
+                    {
+                        "slot_utc": slot,
+                        "topic_slug": m.get("topic_slug", ""),
+                        "generated_at": m.get("generated_at", ""),
+                        "nim_calls_used": m.get("nim_calls_used", 0),
+                        "degraded_mode": m.get("degraded_mode", False),
+                        "rerank_model": m.get("rerank_model", ""),
+                        "embed_model": m.get("embed_model", ""),
+                        "stats": m.get("stats", {}),
+                        "promoted": bool(watermark and slot <= watermark),
+                        "item_count": len(m.get("items", [])),
+                    }
+                )
+            except Exception:
+                continue
+
+    return {
+        "ts_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "overall_status": overall,
+        "alerts": alerts,
+        "nim": {
+            **nim,
+            "max_rpm": models_cfg.provider.max_rpm,
+            "max_concurrent": models_cfg.provider.max_concurrent,
+            "max_daily_calls": models_cfg.provider.max_daily_nim_calls,
+            "models": {
+                "planner": f"{models_cfg.roles.planner_llm.model} ({models_cfg.roles.planner_llm.reasoning_effort})",
+                "triage": f"{models_cfg.roles.triage_llm.model} ({models_cfg.roles.triage_llm.reasoning_effort})",
+                "reranker": f"{models_cfg.roles.reranker_model.model} -> {models_cfg.roles.reranker_model.fallback_model}",
+                "embedding": f"{models_cfg.roles.embedding_model.model} -> {models_cfg.roles.embedding_model.fallback_model}",
+            },
+        },
+        "secrets": {
+            "NVIDIA_API_KEY": has_secret("NVIDIA_API_KEY"),
+            "OPENALEX_API_KEY": has_secret("OPENALEX_API_KEY"),
+            "GITHUB_TOKEN": has_secret("GITHUB_TOKEN"),
+            "YOUTUBE_API_KEY": has_secret("YOUTUBE_API_KEY"),
+            "S2_API_KEY": has_secret("S2_API_KEY"),
+        },
+        "runtime": {
+            "js_runtime": js_rt or "MISSING",
+            "yt_dlp": shutil.which("yt-dlp") is not None,
+            "ffmpeg": shutil.which("ffmpeg") is not None,
+            "zrc_root": str(zrc_root),
+            "topics": [t.slug for t in topics],
+        },
+        "disk": {"harvest_gb": harvest_gb, "free_gb": free_gb, "max_harvest_gb": 30.0, "wal_kb": wal_kb},
+        "counts": counts,
+        "watermark": watermark,
+        "sources": sources,
+        "runs": runs,
+        "events": events,
+        "batches": batches,
+    }
+
+
+def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None) -> FastAPI:
+    resolved_paths = paths or HarvesterPaths()
+    resolved_paths.ensure_dirs()
+    resolved_zrc = (zrc_root or (resolved_paths.root.parent / "zyren-research-center")).resolve()
+    csrf_token = secrets.token_urlsafe(24)
+    broker = SSEBroker()
+    action_state: dict[str, Any] = {"busy": False, "last_action": None, "last_output": ""}
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        stop_evt = asyncio.Event()
+
+        async def _poller() -> None:
+            while not stop_evt.is_set():
+                try:
+                    snap = await asyncio.to_thread(_collect_snapshot, resolved_paths, resolved_zrc)
+                    snap["action_state"] = dict(action_state)
+                    await broker.broadcast(snap)
+                except Exception:
+                    pass
+                try:
+                    await asyncio.wait_for(stop_evt.wait(), timeout=2.0)
+                except asyncio.TimeoutError:
+                    continue
+
+        task = asyncio.create_task(_poller())
+        try:
+            yield
+        finally:
+            stop_evt.set()
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+    app = FastAPI(title="ZRC Harvester v1.0 — Mission Control", lifespan=lifespan)
+    app.state.csrf_token = csrf_token
+    static_dir = Path(__file__).parent / "static"
+    app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+    def _verify_csrf(x_zrc_csrf: str | None) -> None:
+        if not x_zrc_csrf or not secrets.compare_digest(x_zrc_csrf, csrf_token):
+            raise HTTPException(status_code=403, detail="Invalid or missing CSRF token")
+
+    @app.get("/", response_class=HTMLResponse)
+    async def index() -> HTMLResponse:
+        html = (static_dir / "index.html").read_text(encoding="utf-8")
+        html = html.replace("__CSRF_TOKEN__", csrf_token)
+        return HTMLResponse(html)
+
+    @app.get("/api/snapshot")
+    async def api_snapshot() -> JSONResponse:
+        snap = await asyncio.to_thread(_collect_snapshot, resolved_paths, resolved_zrc)
+        snap["action_state"] = dict(action_state)
+        return JSONResponse(snap)
+
+    @app.get("/api/batch/{day}/{hour}")
+    async def api_batch_detail(day: str, hour: str) -> JSONResponse:
+        # Strict path-segment validation against traversal
+        if any(c in day + hour for c in ("..", "/", "\\")):
+            raise HTTPException(status_code=400, detail="Invalid slot path")
+        slot_dir = (resolved_paths.harvest_dir / day / hour).resolve()
+        if not str(slot_dir).startswith(str(resolved_paths.harvest_dir.resolve())):
+            raise HTTPException(status_code=400, detail="Invalid slot path")
+        mp = slot_dir / "MANIFEST.json"
+        if not mp.is_file():
+            raise HTTPException(status_code=404, detail="Batch manifest not found")
+        manifest = json.loads(mp.read_text(encoding="utf-8"))
+        report_path = slot_dir / "HOUR_REPORT.md"
+        report = report_path.read_text(encoding="utf-8") if report_path.is_file() else ""
+        return JSONResponse({"manifest": manifest, "report_md": report})
+
+    @app.get("/api/stream")
+    async def api_stream(request: Request) -> EventSourceResponse:
+        q = broker.subscribe()
+
+        async def _gen():
+            try:
+                # Push initial state immediately upon SSE connect
+                init_snap = await asyncio.to_thread(_collect_snapshot, resolved_paths, resolved_zrc)
+                init_snap["action_state"] = dict(action_state)
+                yield {"event": "snapshot", "data": json.dumps(init_snap)}
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    try:
+                        data = await asyncio.wait_for(q.get(), timeout=15.0)
+                        yield {"event": "snapshot", "data": json.dumps(data)}
+                    except asyncio.TimeoutError:
+                        yield {"event": "ping", "data": "{}"}
+            finally:
+                broker.unsubscribe(q)
+
+        return EventSourceResponse(_gen())
+
+    async def _dispatch_cli(action_name: str, cli_args: list[str]) -> JSONResponse:
+        if action_state["busy"]:
+            raise HTTPException(status_code=409, detail="Another control action is currently running")
+        action_state["busy"] = True
+        action_state["last_action"] = action_name
+        action_state["last_output"] = f"Running {action_name}..."
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-m",
+                "zrc_harvester.cli",
+                "--root",
+                str(resolved_paths.root),
+                *cli_args,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=300.0)
+            out_txt = (stdout_b or b"").decode("utf-8", errors="replace").strip()
+            err_txt = (stderr_b or b"").decode("utf-8", errors="replace").strip()
+            action_state["last_output"] = (out_txt or err_txt)[:4000]
+            return JSONResponse(
+                {
+                    "status": "OK" if proc.returncode == 0 else "ERROR",
+                    "returncode": proc.returncode,
+                    "output": action_state["last_output"],
+                }
+            )
+        finally:
+            action_state["busy"] = False
+
+    @app.post("/api/actions/run")
+    async def action_run(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        return await _dispatch_cli("run_once", ["run", "--once", "--zrc-root", str(resolved_zrc)])
+
+    @app.post("/api/actions/promote")
+    async def action_promote(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        return await _dispatch_cli("promote", ["promote", "--since-watermark", "--zrc-root", str(resolved_zrc)])
+
+    @app.post("/api/actions/doctor")
+    async def action_doctor(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        return await _dispatch_cli("doctor", ["doctor"])
+
+    @app.post("/api/actions/schedule/{mode}")
+    async def action_schedule(mode: str, x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        if mode not in ("pause", "resume"):
+            raise HTTPException(status_code=400, detail="Mode must be pause or resume")
+        flag = "/DISABLE" if mode == "pause" else "/ENABLE"
+        proc = await asyncio.to_thread(
+            subprocess.run,
+            ["schtasks", "/Change", "/TN", "ZRC-Harvester-Hourly", flag],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        msg = (proc.stdout or proc.stderr or "").strip()
+        return JSONResponse({"status": "OK" if proc.returncode == 0 else "ERROR", "output": msg})
+
+    return app

@@ -1,0 +1,149 @@
+"""Typed ZRC v1.0 promotion bridge: invokes main's `zrc` CLI by item.kind, zero index pollution."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from zrc_harvester.config import HarvesterPaths
+from zrc_harvester.state.store import HarvesterStore
+
+
+def find_pending_manifests(paths: HarvesterPaths, since_watermark: str | None = None) -> list[Path]:
+    """Return sorted MANIFEST.json files strictly newer than last_promoted_slot watermark."""
+    if not paths.harvest_dir.exists():
+        return []
+    manifests: list[tuple[str, Path]] = []
+    for mpath in paths.harvest_dir.glob("*/*/MANIFEST.json"):
+        slot = f"{mpath.parent.parent.name}/{mpath.parent.name}"
+        if since_watermark and slot <= since_watermark:
+            continue
+        manifests.append((slot, mpath))
+    manifests.sort(key=lambda x: x[0])
+    return [p for _, p in manifests]
+
+
+def _run_zrc_cli(zrc_root: Path, args: list[str]) -> tuple[int, str, str]:
+    cmd = ["uv", "run", "zrc", *args]
+    proc = subprocess.run(
+        cmd,
+        cwd=str(zrc_root),
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def promote_manifest(
+    paths: HarvesterPaths,
+    store: HarvesterStore,
+    manifest_path: Path,
+    zrc_root: Path,
+    *,
+    clone_repos: bool = False,
+) -> dict[str, Any]:
+    """
+    Promote a single atomic harvest slot into ZRC v1.0 strictly by item.kind.
+    - NEVER ingests MANIFEST.json or HOUR_REPORT.md into ZRC FTS5.
+    - Promotes GitHub repos as README + metadata (.md) by default; full clone only with clone_repos=True.
+    - Invokes main ZRC CLI cleanly (never writes directly to main's SQLite DB).
+    """
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    slot_dir = manifest_path.parent
+    slot_utc = data["slot_utc"]
+    items = data.get("items", [])
+
+    promoted = 0
+    skipped = 0
+    failed = 0
+    details: list[dict[str, Any]] = []
+
+    for it in items:
+        kind = it.get("kind", "")
+        local_rel = it.get("local_path", "")
+        artifact_path = (slot_dir / local_rel).resolve()
+
+        if not artifact_path.is_file():
+            failed += 1
+            details.append({"item_id": it["item_id"], "status": "MISSING_FILE", "path": str(artifact_path)})
+            continue
+
+        # Dispatch strictly by typed item.kind (MANIFEST.json & HOUR_REPORT.md are never in `items`)
+        if kind == "github_repo" and clone_repos:
+            cli_args = ["ingest", "repo", it["canonical_url"]]
+        elif kind == "arxiv_latex" and artifact_path.name.lower().endswith(".tar.gz"):
+            arxiv_id = it["item_id"].removeprefix("arxiv:")
+            cli_args = ["ingest", "arxiv", arxiv_id, "--source-file", str(artifact_path)]
+        elif kind == "pdf":
+            cli_args = ["ingest", "pdf", str(artifact_path)]
+        elif kind == "pptx":
+            cli_args = ["ingest", "pptx", str(artifact_path)]
+        else:
+            # Structured markdown artifacts: video_transcript, github_repo README, web_article, paper_meta, social_post
+            cli_args = ["ingest", "auto", str(artifact_path)]
+
+        rc, stdout, stderr = _run_zrc_cli(zrc_root, cli_args)
+        if rc == 0:
+            if "SKIPPED_DUPLICATE" in stdout:
+                skipped += 1
+                st = "SKIPPED_DUPLICATE"
+            else:
+                promoted += 1
+                st = "PROMOTED"
+            store.set_item_state(it["item_id"], "PROMOTED", slot_utc=slot_utc, local_path=local_rel)
+            details.append({"item_id": it["item_id"], "kind": kind, "status": st})
+        else:
+            failed += 1
+            err_msg = (stderr or stdout or f"exit {rc}")[:300]
+            details.append({"item_id": it["item_id"], "kind": kind, "status": "ERROR", "error": err_msg})
+            store.log_event(
+                "ERROR",
+                "promote_error",
+                "bridge",
+                f"Failed to promote {it['item_id']} into ZRC v1.0: {err_msg}",
+            )
+
+    if failed == 0:
+        cur_wm = store.get_watermark("last_promoted_slot")
+        if not cur_wm or slot_utc > cur_wm:
+            store.set_watermark("last_promoted_slot", slot_utc)
+
+    store.log_event(
+        "INFO",
+        "promote",
+        "bridge",
+        f"Promoted slot {slot_utc} into ZRC v1.0: {promoted} ingested, {skipped} deduped, {failed} failed",
+        {"slot_utc": slot_utc, "promoted": promoted, "skipped": skipped, "failed": failed},
+    )
+    store.checkpoint()
+    return {
+        "slot_utc": slot_utc,
+        "promoted": promoted,
+        "skipped": skipped,
+        "failed": failed,
+        "details": details,
+    }
+
+
+def promote_since_watermark(
+    paths: HarvesterPaths,
+    store: HarvesterStore,
+    zrc_root: Path,
+    *,
+    clone_repos: bool = False,
+) -> dict[str, Any]:
+    wm = store.get_watermark("last_promoted_slot")
+    manifests = find_pending_manifests(paths, since_watermark=wm)
+    results = []
+    for mp in manifests:
+        results.append(promote_manifest(paths, store, mp, zrc_root, clone_repos=clone_repos))
+    return {
+        "previous_watermark": wm,
+        "new_watermark": store.get_watermark("last_promoted_slot"),
+        "slots_processed": len(results),
+        "results": results,
+    }

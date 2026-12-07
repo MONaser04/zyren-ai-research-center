@@ -1,0 +1,60 @@
+provider:
+  base_url: "https://integrate.api.nvidia.com/v1"
+  api_key_env: "NVIDIA_API_KEY"
+  max_rpm: 30                 # Safe margin below NVIDIA NIM's 40 RPM free tier
+  max_concurrent: 3           # Hard ceiling across ALL processes via SQLite lease table
+  max_daily_nim_calls: 600    # Protects finite free starter credits
+  circuit_breaker_threshold: 3
+  circuit_cooldown_seconds: 900
+
+roles:
+  planner_llm:
+    model: "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    full_url: "https://integrate.api.nvidia.com/v1/chat/completions"
+    reasoning_effort: "high"
+    extra_body:
+      chat_template_kwargs:
+        enable_thinking: true
+    temperature: 1.0
+    top_p: 0.95
+    max_input_tokens: 32000
+    max_tokens: 16384
+
+  triage_llm:
+    model: "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    full_url: "https://integrate.api.nvidia.com/v1/chat/completions"
+    reasoning_effort: "high"
+    extra_body:
+      chat_template_kwargs:
+        enable_thinking: true
+    temperature: 1.0
+    top_p: 0.95
+    max_input_tokens: 16000
+    max_tokens: 16384
+    max_batch_items: 12
+
+  reranker_model:
+    model: "nvidia/nemotron-3.5-rerank-8b"
+    full_url: "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking"
+    fallback_model: "nvidia/nemotron-3.5-rerank-1b"
+    fallback_url: "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/reranking"
+    schema: "nvidia_retrieval_rerank"
+    truncate: "END"
+    max_input_tokens: 4096
+    max_batch_items: 32
+    logit_center: -3.20       # Empirically calibrated on Dec 2026 live Nemotron-3.5-Rerank-8B samples
+    logit_scale: 2.0
+    relevance_floor: 0.55
+
+  embedding_model:
+    backend: "nim"
+    model: "nvidia/nemotron-3.5-embed-8b"
+    full_url: "https://integrate.api.nvidia.com/v1/embeddings"
+    fallback_model: "nvidia/nemotron-3.5-embed-1b"
+    fallback_url: "https://integrate.api.nvidia.com/v1/embeddings"
+    circuit_breaker_local_model: "BAAI/bge-small-en-v1.5"
+    input_type: "passage"
+    encoding_format: "float"
+    truncate: "END"
+    max_input_tokens: 4096
+    max_batch_items: 32

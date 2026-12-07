@@ -20,6 +20,7 @@ build/
 # ZRC Harvester runtime artifacts & state (strictly untracked)
 harvest/
 .harvester/
+harvester/topics/*.plan.yaml
 harvester_state.db
 harvester_state.db-wal
 harvester_state.db-shm
