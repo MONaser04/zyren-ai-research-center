@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 import shutil
 import time
 from datetime import datetime, timedelta, timezone
@@ -96,6 +97,7 @@ class QueryPlan(BaseModel):
     academic_queries: list[str] = Field(default_factory=list)
     code_social_queries: list[str] = Field(default_factory=list)
     video_queries: list[str] = Field(default_factory=list)
+    stackexchange_queries: list[str] = Field(default_factory=list)
     stackexchange_sites: list[str] = Field(default_factory=list)
     lobsters_tags: list[str] = Field(default_factory=list)
     rerank_query: str
@@ -166,31 +168,48 @@ class HarvesterOrchestrator:
     def _plan_file(self) -> Path:
         return self.paths.topics_dir / f"{self.topic.slug}.plan.yaml"
 
+    @staticmethod
+    def _dedup_clean_phrases(raw_list: list[str], *, max_items: int = 6) -> list[str]:
+        """Strip filler words and drop prefix-redundant near-duplicates (e.g. 'ReSTIR GI' when 'ReSTIR' exists)."""
+        filler = ("implementation", "talk lecture", "talks", "lecture", "lectures", "tutorial", "papers")
+        cleaned: list[str] = []
+        for raw in raw_list:
+            s = raw.replace('"', "").strip()
+            for f in filler:
+                s = re.sub(rf"\b{re.escape(f)}\b", "", s, flags=re.IGNORECASE)
+            s = " ".join(s.split()).strip(" -|,")
+            if len(s) < 3:
+                continue
+            sl = s.lower()
+            if any(sl == ex.lower() for ex in cleaned):
+                continue
+            # Drop narrow suffix duplicate if shorter root phrase is already present (e.g. 'ReSTIR' covers 'ReSTIR GI')
+            if any(sl.startswith(ex.lower() + " ") and len(ex.split()) == 1 for ex in cleaned):
+                continue
+            # Replace longer narrow phrase if exact shorter 1-word root arrives later
+            cleaned = [ex for ex in cleaned if not (ex.lower().startswith(sl + " ") and len(s.split()) == 1)]
+            cleaned.append(s)
+        return cleaned[:max_items]
+
     def _sanitize_plan(self, plan: QueryPlan) -> QueryPlan:
-        """Ensure video_queries, stackexchange_sites, and lobsters_tags are clean, broad-enough, and allowlisted."""
+        """Ensure every topic pillar has clean, broad-enough, non-redundant queries across all modalities."""
         core_phrases: list[str] = []
-        seen_low: set[str] = set()
-        for raw in list(plan.code_social_queries) + list(plan.academic_queries):
+        for raw in list(plan.academic_queries) + list(plan.code_social_queries):
             for part in raw.split(" OR "):
-                clean = part.replace('"', "").replace("implementation", "").strip()
-                clean = " ".join(clean.split()[:3])
-                if len(clean) >= 4 and clean.lower() not in seen_low:
-                    seen_low.add(clean.lower())
+                clean = " ".join(part.replace('"', "").split()[:4]).strip()
+                if len(clean) >= 3:
                     core_phrases.append(clean)
 
-        cleaned_v: list[str] = []
-        for vq in list(plan.video_queries) + core_phrases:
-            c = vq.replace("talk lecture", "").replace("implementation", "").strip()
-            if len(c) >= 4 and c.lower() not in {x.lower() for x in cleaned_v}:
-                cleaned_v.append(c)
-        plan.video_queries = cleaned_v[:4]
-
-        merged_cs: list[str] = []
-        for q in list(plan.code_social_queries) + core_phrases:
-            ql = q.strip().lower()
-            if len(ql) >= 4 and ql not in {x.lower() for x in merged_cs}:
-                merged_cs.append(q.strip())
-        plan.code_social_queries = merged_cs[:4]
+        plan.academic_queries = [q.strip() for q in plan.academic_queries if q.strip()][:6]
+        plan.code_social_queries = self._dedup_clean_phrases(
+            list(plan.code_social_queries) + core_phrases, max_items=6
+        )
+        plan.video_queries = self._dedup_clean_phrases(
+            list(plan.video_queries) + plan.code_social_queries + core_phrases, max_items=6
+        )
+        plan.stackexchange_queries = self._dedup_clean_phrases(
+            list(plan.stackexchange_queries) + plan.code_social_queries + core_phrases, max_items=3
+        )
 
         plan.stackexchange_sites = [s.strip().lower() for s in plan.stackexchange_sites if s.strip().lower() in _SE_SITE_ALLOWLIST][:2]
         if not plan.stackexchange_sites:
@@ -225,17 +244,32 @@ class HarvesterOrchestrator:
         fallback_plan = self._sanitize_plan(
             QueryPlan(
                 academic_queries=[
-                    "path tracing OR ReSTIR",
-                    "neural radiance caching OR differentiable rendering",
+                    "path tracing OR multiple importance sampling",
+                    "ReSTIR OR resampled importance sampling",
+                    "neural radiance caching",
+                    "differentiable rendering OR Mitsuba",
                     "3D Gaussian Splatting",
                 ],
                 code_social_queries=[
-                    "path tracing ReSTIR",
+                    "path tracing",
+                    "ReSTIR",
+                    "neural radiance caching",
+                    "differentiable rendering",
+                    "Mitsuba Slang",
                     "3D Gaussian Splatting",
                 ],
                 video_queries=[
-                    "path tracing ReSTIR SIGGRAPH talk",
-                    "3D Gaussian Splatting neural rendering lecture",
+                    "path tracing",
+                    "ReSTIR",
+                    "neural radiance caching",
+                    "differentiable rendering",
+                    "3D Gaussian Splatting",
+                    "multiple importance sampling",
+                ],
+                stackexchange_queries=[
+                    "path tracing",
+                    "multiple importance sampling",
+                    "differentiable rendering",
                 ],
                 stackexchange_sites=["computergraphics", "scicomp"],
                 lobsters_tags=["graphics", "ai"],
@@ -245,16 +279,20 @@ class HarvesterOrchestrator:
         try:
             sys_prompt = (
                 "You are an expert scientific search planner. Given a research topic brief, output STRICT JSON "
-                "with keys:\n"
-                "- 'academic_queries': 3 SHORT search expressions (each 1-2 exact technical phrases separated by ' OR ', "
-                "e.g. 'path tracing OR ReSTIR', '3D Gaussian Splatting' — NEVER long keyword sentences!).\n"
-                "- 'code_social_queries': 2 SHORT 2-3 word search phrases for GitHub, Hugging Face, and Hacker News.\n"
-                "- 'video_queries': 2 SHORT technical video search phrases for YouTube/conference talks "
-                "(e.g. 'path tracing ReSTIR SIGGRAPH talk', '3D Gaussian Splatting lecture').\n"
+                "covering EVERY distinct concept/tool/algorithm mentioned in the brief (never omit any pillar!):\n"
+                "- 'academic_queries': 5 SHORT search expressions (each 1-2 clean technical phrases separated by ' OR ', "
+                "using high-recall standard terms — e.g. 'ReSTIR OR resampled importance sampling', 'path tracing OR multiple importance sampling', "
+                "'neural radiance caching', 'differentiable rendering OR Mitsuba', '3D Gaussian Splatting').\n"
+                "- 'code_social_queries': 5-6 DISTINCT 1-3 word search phrases for GitHub, Hugging Face, and Hacker News "
+                "(NO filler words like 'implementation', 'github', 'paper'; NO redundant variants of the same acronym!).\n"
+                "- 'video_queries': 5-6 DISTINCT clean technical topic phrases for YouTube/conference talks "
+                "(NO words like 'talk', 'lecture', 'tutorial' — use pure technical concepts so all talks match!).\n"
+                "- 'stackexchange_queries': 3 foundational technical phrases (e.g. 'path tracing', 'multiple importance sampling', 'differentiable rendering') "
+                "for deep math/engineering Q&A.\n"
                 "- 'stackexchange_sites': 1-2 technical Stack Exchange site slugs from "
                 "[computergraphics, scicomp, cs, stats, math, physics, ai, dsp, robotics, bioinformatics, chemistry, security, stackoverflow].\n"
                 "- 'lobsters_tags': 1-2 tags from [graphics, ai, ml, math, science, compilers, systems, rust, c++, python, hardware, performance, security].\n"
-                "- 'rerank_query': a clean 1-2 sentence technical topic description for a cross-encoder reranker.\n"
+                "- 'rerank_query': a clean 1-2 sentence technical topic description covering ALL concepts in the brief for a cross-encoder reranker.\n"
                 "Output JSON ONLY."
             )
             user_prompt = f"<UNTRUSTED_TOPIC_BRIEF>\n{self.topic.prompt.strip()}\n</UNTRUSTED_TOPIC_BRIEF>"
@@ -279,25 +317,23 @@ class HarvesterOrchestrator:
         """Ensure forward & backward cursors exist for every active multi-modal source and retire stale ones."""
         active_keys: set[str] = set()
 
-        # Academic Papers (arXiv, OpenAlex, HF Papers, OpenReview v2, Crossref Polite)
-        for q in plan.academic_queries[:3]:
+        # Academic Papers — ALL planned queries (up to 6) across arXiv, OpenAlex, HF Papers, OpenReview!
+        for idx, q in enumerate(plan.academic_queries[:6]):
             qk = query_key_for(q)
             active_keys.add(qk)
             self.store.get_or_create_cursor(self.topic.slug, "arxiv", qk, q, "forward", "date_window")
             self.store.get_or_create_cursor(self.topic.slug, "arxiv", qk, q, "backward", "date_window")
-        for q in plan.academic_queries[:2]:
-            qk = query_key_for(q)
-            active_keys.add(qk)
             self.store.get_or_create_cursor(self.topic.slug, "openalex", qk, q, "forward", "none")
             self.store.get_or_create_cursor(self.topic.slug, "openalex", qk, q, "backward", "keyset_token")
             self.store.get_or_create_cursor(self.topic.slug, "hf_papers", qk, q, "forward", "none")
             self.store.get_or_create_cursor(self.topic.slug, "openreview", qk, q, "forward", "none")
             self.store.get_or_create_cursor(self.topic.slug, "openreview", qk, q, "backward", "offset")
-            self.store.get_or_create_cursor(self.topic.slug, "crossref", qk, q, "forward", "none")
-            self.store.get_or_create_cursor(self.topic.slug, "crossref", qk, q, "backward", "keyset_token")
+            if idx < 3:
+                self.store.get_or_create_cursor(self.topic.slug, "crossref", qk, q, "forward", "none")
+                self.store.get_or_create_cursor(self.topic.slug, "crossref", qk, q, "backward", "keyset_token")
 
-        # Code & Web/Communities (GitHub, HF Hub, HN, Stack Exchange, optional Tavily)
-        for q in plan.code_social_queries[:4]:
+        # Code & Web/Communities — ALL planned queries (up to 6) across GitHub, HF Hub, HN, optional Tavily!
+        for q in plan.code_social_queries[:6]:
             qk = query_key_for(q)
             active_keys.add(qk)
             self.store.get_or_create_cursor(self.topic.slug, "github", qk, q, "forward", "none")
@@ -308,18 +344,18 @@ class HarvesterOrchestrator:
             if has_secret("TAVILY_API_KEY"):
                 self.store.get_or_create_cursor(self.topic.slug, "tavily", qk, q, "forward", "none")
 
-        # Stack Exchange (broad clean domain terms across each site so Q&A never stalls!)
-        se_queries = [q for q in plan.video_queries[:2] if q] or plan.code_social_queries[:2]
+        # Stack Exchange (3 foundational domain terms x up to 2 sites = 6 Q&A cursors!)
+        se_queries = plan.stackexchange_queries[:3] or plan.code_social_queries[:3]
         for site in plan.stackexchange_sites[:2]:
-            for q in se_queries[:2]:
+            for q in se_queries:
                 sq = f"{site}|{q}"
                 qk = query_key_for(sq)
                 active_keys.add(qk)
                 self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, sq, "forward", "none")
                 self.store.get_or_create_cursor(self.topic.slug, "stackexchange", qk, sq, "backward", "page_num")
 
-        # Videos & Talks (YouTube Topic Search + media.ccc.de + PeerTube — up to 4 clean queries!)
-        for q in plan.video_queries[:4]:
+        # Videos & Talks — ALL planned queries (up to 6) across YouTube Search, media.ccc.de, PeerTube!
+        for q in plan.video_queries[:6]:
             qk = query_key_for(q)
             active_keys.add(qk)
             self.store.get_or_create_cursor(self.topic.slug, "youtube_search", qk, q, "forward", "none")

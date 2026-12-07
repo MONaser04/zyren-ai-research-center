@@ -132,22 +132,26 @@ def test_yt_dlp_shared_cooldown_circuit_breaker(tmp_path: Path) -> None:
 
 
 def test_query_plan_sanitization_populates_video_se_and_lobsters(tmp_path: Path) -> None:
-    topic = TopicConfig(slug="rendering-test", prompt="Real-time path tracing, ReSTIR, and 3D Gaussian Splatting")
+    topic = TopicConfig(slug="rendering-test", prompt="Real-time path tracing, ReSTIR, neural radiance caching, and 3D Gaussian Splatting")
     orch = HarvesterOrchestrator.__new__(HarvesterOrchestrator)
     orch.topic = topic
     plan = orch._sanitize_plan(
         QueryPlan(
-            academic_queries=["path tracing OR ReSTIR"],
-            code_social_queries=["ReSTIR implementation", "3D Gaussian Splatting"],
+            academic_queries=["path tracing OR ReSTIR", "neural radiance caching OR differentiable rendering"],
+            code_social_queries=["ReSTIR implementation", "ReSTIR GI", "ReSTIR PT", "3D Gaussian Splatting"],
             stackexchange_sites=["computergraphics", "invalid_site_xyz"],
             lobsters_tags=["graphics", "not_a_real_tag"],
             rerank_query="Real-time path tracing and neural rendering",
         )
     )
-    assert len(plan.video_queries) >= 3
+    assert len(plan.video_queries) >= 4
     assert all("talk lecture" not in q for q in plan.video_queries)
+    # Prefix-redundant variants ('ReSTIR GI', 'ReSTIR PT') must collapse into single 'ReSTIR'
+    restir_hits = [q for q in plan.code_social_queries if q.lower().startswith("restir")]
+    assert restir_hits == ["ReSTIR"]
     assert "path tracing" in [q.lower() for q in plan.video_queries]
-    assert len(plan.code_social_queries) >= 3
+    assert "neural radiance caching" in [q.lower() for q in plan.video_queries]
+    assert len(plan.stackexchange_queries) == 3
     assert plan.stackexchange_sites == ["computergraphics"]
     assert plan.lobsters_tags == ["graphics"]
 
