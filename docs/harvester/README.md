@@ -1,10 +1,10 @@
 <div align="center">
 
-# ŽYREN Harvester (`ZRC Harvester v1.1`) — 24/7 Dual-Direction Multi-Modal Research Engine
+# ŽYREN Harvester (`ZRC Harvester v1.2`) — 24/7 Dual-Direction Multi-Modal Research Engine
 
 **A Portable, 100% Free Multi-Source, Rate-Limit-Safe, Dual-Direction (*Forward Watch + Backward Historical Drill*) Research Harvester with a Modality-Stratified SQLite WAL Queue & ŽYREN FRAME Mission Control UI**
 
-[![Status](https://img.shields.io/badge/Status-Production%20Live%20%7C%2025%2F25%20Tests-10B981?style=for-the-badge)]()
+[![Status](https://img.shields.io/badge/Status-v1.2.1%20Live%20%7C%2038%2F38%20Tests-10B981?style=for-the-badge)]()
 [![Sources](https://img.shields.io/badge/Free%20Sources-12%2B%20Multi--Modal%20APIs-6366F1?style=for-the-badge)]()
 [![Models](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20(High%20Reasoning)-76B900?style=for-the-badge)]()
 [![Rate Limit](https://img.shields.io/badge/Safety-30%20RPM%20%7C%20DomainPacer%20%7C%20YT%20Breaker-8B5CF6?style=for-the-badge)]()
@@ -16,18 +16,18 @@
 
 ## Executive Overview
 
-**ZRC Harvester (`v1.0`)** is a standalone, 100% portable Python 3.12 async subsystem living on Git branch **`harvester`** inside an isolated `git worktree` (`d:\PROJECTS\zrc-harvester-wt`). It continuously discovers, scores, deduplicates, clusters, downloads, and automatically promotes high-signal scientific papers, LaTeX sources, PDFs, open-source repositories, conference talks, and technical articles directly into **Zyren Research Center (`ZRC v1.0`)** without consuming your interactive Antigravity / Gemini quota.
+**ŽYREN Harvester (`v1.2.1`)** is a standalone, 100% portable Python 3.12 async subsystem living on Git branch **`harvester`** inside an isolated `git worktree` (`d:\PROJECTS\zrc-harvester-wt`). It continuously discovers, scores, deduplicates, clusters, downloads, and automatically promotes high-signal scientific papers, LaTeX sources, PDFs, open-source repositories, conference talks, and technical articles directly into **Zyren Research Center (`ZRC v1.0`)** without consuming your interactive Antigravity / Gemini quota.
 
 ### Core Production Capabilities (Verified Live)
-- **100% Free Multi-Modal Source Coverage (`12+` APIs, Zero Paid Tiers, Concurrent `asyncio.gather`):**
-  - **Academic Papers (`5` sources):** `arXiv` (reverse `submittedDate` windows, `3.5s` pacer, full LaTeX `.tar.gz`), `OpenAlex` (`cursor=*`, `$0.90/day` budget guard), `Hugging Face Papers` (community upvotes solving `0`-citation cold-start + auto-spawned official GitHub repos), `OpenReview API v2` (ICLR/NeurIPS/ICML/TMLR + direct OA PDFs), and `Crossref REST Polite Pool` (ACM SIGGRAPH/IEEE/Eurographics/Nature DOIs with `cursor=*` and zero-key fallback).
-  - **Videos & Conference Talks (`5` layers — Universal for ANY Topic):** Topic-driven `YouTube Search` (`yt-dlp --flat-playlist` newest-first Forward Watch + one-shot relevance Backward Drill, `180s–10800s` noise filter, shared `6h/24h` anti-ban circuit breaker), **Cross-Modal Video Promotion** (automatically routes YouTube URLs found on HN/Lobste.rs/Blogs to `video_transcript` AND resolves YouTube demo links embedded inside paper abstracts & GitHub READMEs via free `YouTube oEmbed`), `media.ccc.de` public JSON API, federated `PeerTube` (`SepiaSearch`), and optional seed `YouTube RSS` + Data API v3 fallback.
-  - **Code, Models & Interactive Demos (`2` sources):** `GitHub` (immutable `created:` date slices, `2.5s` auth / `6.5s` unauth pacer) + `Hugging Face Hub` Models & Spaces (`sort=likes`, `likes >= 3`, anti-quant-spam filter, full `README.md` materialization).
-  - **Communities & Open Web (`4` sources):** `Hacker News Algolia` (`created_at_i<` infinite epoch drill), `Stack Exchange API v2.3` (domain-allowlisted Q&A sites like `computergraphics`/`scicomp`/`ai`/`cs`, honors JSON `backoff` & quota guard), `Lobste.rs` tag JSON feeds, `Blogs RSS`, plus optional free-no-CC `Tavily` web search (`1,000` credits/month if `TAVILY_API_KEY` is added).
-- **Dual-Direction Discovery & Modality-Stratified Durable SQLite WAL Queue:**
-  - **Zero truncation, zero silent drops & zero video starvation:** `100%` of novel items are scored in automatic `32`-item batches, and `100%` of relevant items (`#1`, `#11`, `#50`, `#80`...) are persisted to topic-scoped SQLite **`QUEUED`** with backpressure and **modality-stratified claiming** (reserving video/code/web slots so papers never starve videos).
-  - **Per-item crash-safe commits:** Each downloaded item moves atomically to its monotonic UTC slot (`YYYY-MM-DD/HH-MM-SSZ_<ulid6>/`) and commits individually (`COMMITTED`). On startup, `reap_stale_running_items` returns any orphaned `RUNNING` item from a power/network cut back to `QUEUED`.
-  - **Hardened Tier-1 Deduplication:** Normalizes arXiv DOIs (`10.48550/arXiv.*`) to `arxiv:<id>v1` alongside `openreview:`, `hf:`, `ccc:`, `se:`, `yt:`, `gh:`, and `doi:` IDs with modality-partitioned `work_cluster_id` soft clustering.
+- **100% Free Universal Multi-Modal Source Coverage (`12+` APIs, Zero Paid Tiers, Zero Channel Hardcoding, Concurrent `asyncio.gather`):**
+  - **Academic Papers (`5` sources):** `arXiv` (reverse `submittedDate` windows, `3.5s` pacer, full LaTeX `.tar.gz`, version-safe `v1` dedup), `OpenAlex` (`cursor=*`, `$0.90/day` budget guard), `Hugging Face Papers` (community upvotes solving `0`-citation cold-start + auto-spawned official GitHub repos), `OpenReview API v2` (ICLR/NeurIPS/ICML/TMLR + floor-date guard), and `Crossref REST Polite Pool` (ACM SIGGRAPH/IEEE/Eurographics/Nature DOIs with `cursor=*` and zero-key fallback).
+  - **Videos & Conference Talks (`5` layers — Universal for ANY Topic):** Topic-driven `YouTube Search` (`yt-dlp --flat-playlist` newest-first Forward Watch + universal **3-Pass Backward Drill** [`ytsearch50`, `lecture OR talk`, `conference OR tutorial`], consumer gaming/FPS/mod noise filter, `180s–10800s` filter, split caption vs. search anti-ban circuit breakers), **Cross-Modal Video Promotion** (automatically routes YouTube URLs found on HN/Lobste.rs/Blogs to `video_transcript` AND resolves YouTube demo links embedded inside paper abstracts & GitHub READMEs via free `YouTube oEmbed`), `media.ccc.de` public JSON API, federated `PeerTube` (`SepiaSearch`), and optional seed `YouTube RSS` + Data API v3 fallback.
+  - **Code, Models & Interactive Demos (`2` sources):** `GitHub` (immutable `created:` date slices, `2.5s` auth / `6.5s` unauth pacer, official `/repos/{owner}/{repo}/readme` API with `main`/`master` fallback) + `Hugging Face Hub` Models & Spaces (`sort=likes`, `likes >= 3`, anti-quant-spam filter, full `README.md` materialization).
+  - **Communities & Open Web (`4` sources):** `Hacker News Algolia` (`created_at_i<` infinite epoch drill + strict acronym & `typoTolerance=false` guards), `Stack Exchange API v2.3` (full question body `filter=withbody` + top 2 answers on domain-allowlisted Q&A sites like `computergraphics`/`scicomp`/`ai`/`cs`, honors JSON `backoff` & quota guard), `Lobste.rs` tag JSON feeds, `Blogs RSS` (`60`-entry RFC 2822 parsing), plus optional free-no-CC `Tavily` web search (`1,000` credits/month if `TAVILY_API_KEY` is added).
+- **Dual-Direction Discovery, Fair Scheduling & Modality-Stratified Durable SQLite WAL Queue:**
+  - **Fair Least-Recently-Polled Modality Round-Robin & User-Configurable `Dig Back To Year` (`1970–2026`):** Dynamically orders modalities by their oldest-polled active cursor so `Hacker News` and `Stack Exchange` are never starved by papers/code, while letting researchers adjust historical backfill depth on the fly with smart cursor resume.
+  - **Zero truncation, zero silent drops & promotion watermark safety:** `100%` of novel items are scored via **Per-Pillar Max-Score Reranking** (`HTTP 422` bisection + `>= 0.72` smart-skip), filtered by **Fail-Closed `triage_llm`** (omitted/errored items re-queued safely), persisted to topic-scoped SQLite **`QUEUED`** with modality-stratified claiming, and promoted without ever advancing `last_promoted_slot` past a failed slot.
+  - **Hardened Tier-1 Deduplication & Source-Aware Rejections:** Normalizes arXiv DOIs (`10.48550/arXiv.*`) and `v1` suffixes cleanly without prefix wipeouts, ensures stub sources (`HN`/`Lobste.rs`/`RSS`) never poison rich primary sources (`GitHub`/`YouTube`/`arXiv`), and runs intra-batch Tier-4 semantic dedup.
 - **Locked NVIDIA Nemotron 3.5 Trio (Empirically Calibrated):**
   - `planner_llm` & tool-less `triage_llm`: **`nvidia/nemotron-3.5-super-vl-120b-a12b`** (`reasoning_effort: "high"`, `enable_thinking: true`, uncapped CoT, `temperature: 1.0`, `top_p: 0.95`, `max_tokens: 16384`, honoring `keep=false` verdicts).
   - `reranker_model`: **`nvidia/nemotron-3.5-rerank-8b`** → automatic failover to **`nvidia/nemotron-3.5-rerank-1b`** (`ai.api.nvidia.com/v1/retrieval/.../reranking`, empirically Platt-calibrated at `logit_center: -3.20`, `logit_scale: 2.0`, `truncate: "END"`).
@@ -36,7 +36,7 @@
   - Runs continuously in **Continuous Stream** mode (no artificial idle sleeps while digging/draining, relying on exact per-domain politeness delays) OR on fixed intervals (`5 / 15 / 60 min`) for `6h / 12h / 24h / Unlimited`, plus hourly background Windows Task Scheduler (`ZRC-Harvester-Hourly`), auto-promoting every committed slot cleanly via `main`'s `zrc` CLI with zero index pollution.
 - **ŽYREN FRAME Mission Control Web UI (`http://127.0.0.1:8787`):**
   - Offline, zero-CDN `FastAPI` + single-worker `Uvicorn` + `SSE` Pub/Sub dashboard reading `SQLite WAL` strictly read-only (`?mode=ro` + `PRAGMA query_only=ON`) with per-session `CSRF` protection, one-click portable Windows launch (`start-harvester.bat`), and Windows process-tree stop (`taskkill /T /F`).
-  - Styled faithfully to the official **ŽYREN FRAME** brand identity (`#070B14` Void, `#0B101E` spotlight `.frame-card`s, `#6366F1`/`#8B5CF6` Indigo/Violet, official 2D isometric `Ž` mark) across 4 clean tabs: **`Live Status`**, **`Research Feed`** (uncapped full library with `total_feed_items`, live category counts, **`⏳ Pending Sync`** view, 7 sort modes, and `10–90`/page pagination), **`Topic & Schedule`**, and **`System`**.
+  - Styled faithfully to the official **ŽYREN FRAME** brand identity (`#070B14` Void, `#0B101E` spotlight `.frame-card`s, `#6366F1`/`#8B5CF6` Indigo/Violet, official 2D isometric `Ž` mark) across 4 clean tabs: **`Live Status`** (live moving per-query drill dates & progress bars, interactive `Dig Back To Year`, strict separation of chronological vs. relevance sources), **`Research Feed`** (uncapped full library with `total_feed_items`, live category counts, **`⏳ Pending Sync`** view, 7 sort modes, and `10–90`/page pagination), **`Topic & Schedule`**, and **`System`**.
 
 ---
 
@@ -85,7 +85,7 @@ uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest run --once
 # 4. Inspect or reset historical backward drill cursors
 uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest cursors --topic path-tracing-neural-rendering
 
-# 5. Run the automated test suite (24/24 passing)
+# 5. Run the automated test suite (38/38 passing)
 uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester pytest -v
 ```
 
