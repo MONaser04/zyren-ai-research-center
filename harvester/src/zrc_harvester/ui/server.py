@@ -1228,12 +1228,13 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             f"Saved and activated research topic '{clean_slug}' (floor={new_floor}, resumed={resumed})",
         )
 
-        # Auto-provision matching isolated ZRC v1.1 project DB & vault immediately
+        # Auto-provision & activate matching isolated ZRC v1.1 project DB & vault immediately
         zrc_ok, _ = await asyncio.to_thread(
             ensure_zrc_project,
             resolved_zrc,
             clean_slug,
             title=clean_slug.replace("-", " ").title(),
+            activate=True,
         )
 
         uv_bin = shutil.which("uv") or "uv"
@@ -1292,6 +1293,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             resolved_zrc,
             clean_slug,
             title=clean_slug.replace("-", " ").title(),
+            activate=True,
         )
         rw.log_event("INFO", "topic_switched", "ui", f"Switched active isolated topic to '{clean_slug}'")
         extra = " (paused previous active cycle safely)" if stopped_active else ""

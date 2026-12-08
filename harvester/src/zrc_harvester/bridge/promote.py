@@ -97,13 +97,21 @@ def _run_zrc_cli(zrc_root: Path, args: list[str]) -> tuple[int, str, str]:
     return proc.returncode, proc.stdout, proc.stderr
 
 
-def ensure_zrc_project(zrc_root: Path, project_slug: str, *, title: str | None = None) -> tuple[bool, str]:
-    """Ensure the isolated ZRC v1.1 project exists before promoting items into it (idempotent --exist-ok)."""
+def ensure_zrc_project(
+    zrc_root: Path,
+    project_slug: str,
+    *,
+    title: str | None = None,
+    activate: bool = False,
+) -> tuple[bool, str]:
+    """Ensure the isolated ZRC v1.1 project exists (idempotent --exist-ok); optionally activate .zrc/active_project."""
     if not project_slug or not _zrc_uses_multi_project(zrc_root):
         return True, "legacy_or_empty"
     args = ["project", "create", project_slug, "--exist-ok"]
     if title:
         args.extend(["--title", title])
+    if activate:
+        args.append("--use")
     rc, stdout, stderr = _run_zrc_cli(zrc_root, args)
     return rc == 0, (stdout or stderr).strip()[:400]
 
