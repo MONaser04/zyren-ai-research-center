@@ -102,6 +102,53 @@ def test_pdf_ingest_search_and_lazy_zoom(tmp_path: Path) -> None:
     assert zoomed2["cache_hit"] is True
 
 
+def test_zoom_canonical_cache_key_prevents_duplicate_renders(tmp_path: Path) -> None:
+    """Equivalent target spellings ('1', 'page:1', 'PAGE:01', 'p1') & full-page bbox must share ONE WebP."""
+    from zrc.ingest.zoom import _canonicalize_target
+
+    paths = ZRCPaths(tmp_path)
+    paths.ensure_dirs()
+    db = ZRCIndexDB(paths.db_path)
+    budget = BudgetConfig()
+
+    pdf_file = _make_sample_pdf(tmp_path / "gris_paper.pdf")
+    info = ingest_pdf(paths, db, pdf_file, title="GRIS Test")
+    sid = info["source_id"]
+
+    first = zoom_source(paths, db, budget, sid, "1")
+    assert first["cache_hit"] is False
+    assert first["canonical_target"] == "page:1"
+    assert "__page-1__" in Path(first["image_path"]).name
+
+    for variant, box in [
+        ("page:1", None),
+        ("PAGE:01", None),
+        (" 1 ", None),
+        ("p1", None),
+        ("p.1", (0.0, 0.0, 1.0, 1.0)),
+        ("1", (0, 0, 1, 1)),
+    ]:
+        hit = zoom_source(paths, db, budget, sid, variant, bbox=box)
+        assert hit["cache_hit"] is True, f"Expected cache hit for variant={variant!r}, bbox={box!r}"
+        assert hit["image_path"] == first["image_path"]
+        assert hit["canonical_target"] == "page:1"
+
+    # Exactly ONE WebP file should exist in zoom_cache for all 7 calls
+    assert len(list(paths.zoom_cache.glob("*.webp"))) == 1
+
+    # Sub-crop gets its own cache entry and float noise rounds cleanly
+    crop1 = zoom_source(paths, db, budget, sid, "page:1", bbox=(0.0, 0.2, 1.0, 0.8))
+    crop2 = zoom_source(paths, db, budget, sid, "1", bbox=(0.0, 0.20001, 1.0, 0.79999))
+    assert crop1["cache_hit"] is False
+    assert crop2["cache_hit"] is True
+    assert crop2["image_path"] == crop1["image_path"]
+    assert len(list(paths.zoom_cache.glob("*.webp"))) == 2
+
+    # Video timestamp normalization
+    ts_variants = ["00:00:01", "ts:00:00:01", "0:01", "1", "ts:00:00:01-00:00:05"]
+    assert len({_canonicalize_target("video", v)[0] for v in ts_variants}) == 1
+
+
 def test_pptx_omml_math_not_silently_dropped(tmp_path: Path) -> None:
     """Regression test for docling#4603 / python-pptx#947 OMML silent equation drop."""
     paths = ZRCPaths(tmp_path)

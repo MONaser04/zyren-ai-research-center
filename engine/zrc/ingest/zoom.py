@@ -5,8 +5,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+import re
 import shutil
 import subprocess
+import uuid
 from pathlib import Path
 from typing import Any, Optional
 
@@ -19,6 +21,71 @@ from zrc.storage.blobs import enforce_lru_cache, touch_cache_file
 from zrc.storage.db import ZRCIndexDB
 
 
+def _canonicalize_target(kind: str, target: str) -> tuple[str, int | str]:
+    """
+    Canonicalize zoom target BEFORE cache-key hashing so equivalent spellings
+    (e.g., '5', 'page:5', 'PAGE:05', ' 5 ', 'p5') always map to ONE cache key.
+    """
+    raw = str(target).strip()
+    if kind == "pdf":
+        cleaned = re.sub(r"^(?:page\s*[:#-]?\s*|p\.?\s*[:#-]?\s*)", "", raw, flags=re.IGNORECASE).strip()
+        if not cleaned.isdigit():
+            raise ValueError(f"Invalid PDF page target: {target!r}")
+        page_num = int(cleaned)
+        if page_num < 1:
+            raise ValueError(f"PDF page must be >= 1, got {page_num}")
+        return f"page:{page_num}", page_num
+    if kind == "pptx":
+        cleaned = re.sub(
+            r"^(?:slide\s*[:#-]?\s*|page\s*[:#-]?\s*|s\.?\s*[:#-]?\s*)", "", raw, flags=re.IGNORECASE
+        ).strip()
+        if not cleaned.isdigit():
+            raise ValueError(f"Invalid PPTX slide target: {target!r}")
+        slide_num = int(cleaned)
+        if slide_num < 1:
+            raise ValueError(f"PPTX slide must be >= 1, got {slide_num}")
+        return f"slide:{slide_num}", slide_num
+    if kind == "video":
+        ts = re.sub(r"^ts\s*:\s*", "", raw, flags=re.IGNORECASE).split("-")[0].strip()
+        if not ts:
+            raise ValueError(f"Invalid video timestamp target: {target!r}")
+        # Normalize HH:MM:SS / MM:SS / numeric seconds into canonical HH:MM:SS(.mmm) when numeric
+        if re.fullmatch(r"\d+(?:\.\d+)?", ts):
+            total_s = float(ts)
+            hrs = int(total_s // 3600)
+            mins = int((total_s % 3600) // 60)
+            secs = total_s % 60
+            ts_canon = f"{hrs:02d}:{mins:02d}:{secs:06.3f}" if (secs % 1) else f"{hrs:02d}:{mins:02d}:{int(secs):02d}"
+        elif re.fullmatch(r"\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?", ts):
+            parts = ts.split(":")
+            if len(parts) == 2:
+                ts_canon = f"00:{int(parts[0]):02d}:{parts[1]}"
+            else:
+                ts_canon = f"{int(parts[0]):02d}:{int(parts[1]):02d}:{parts[2]}"
+        else:
+            ts_canon = ts
+        return f"ts:{ts_canon}", ts_canon
+    raise ValueError(f"Visual zoom is not applicable to source kind '{kind}'")
+
+
+def _canonicalize_bbox(
+    bbox: Optional[tuple[float, float, float, float]],
+) -> tuple[Optional[tuple[float, float, float, float]], str]:
+    """
+    Canonicalize normalized crop bbox so None and full-page (0, 0, 1, 1) share
+    one cache key, and float representation noise never creates duplicate renders.
+    """
+    if bbox is None:
+        return None, "full"
+    x1, y1, x2, y2 = (float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3]))
+    if not (0.0 <= x1 < x2 <= 1.0 and 0.0 <= y1 < y2 <= 1.0):
+        raise ValueError(f"Invalid normalized bbox (expected 0<=x1<x2<=1, 0<=y1<y2<=1): {bbox!r}")
+    if x1 <= 1e-6 and y1 <= 1e-6 and x2 >= 1.0 - 1e-6 and y2 >= 1.0 - 1e-6:
+        return None, "full"
+    norm = (round(x1, 4), round(y1, 4), round(x2, 4), round(y2, 4))
+    return norm, f"{norm[0]:.4f},{norm[1]:.4f},{norm[2]:.4f},{norm[3]:.4f}"
+
+
 def _resize_and_save_webp(img: Image.Image, dest: Path, max_dim: int, quality: int) -> Path:
     img = img.convert("RGB")
     w, h = img.size
@@ -26,7 +93,13 @@ def _resize_and_save_webp(img: Image.Image, dest: Path, max_dim: int, quality: i
         scale = max_dim / float(max(w, h))
         img = img.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    img.save(str(dest), format="WEBP", quality=quality, method=4)
+    # Atomic write prevents torn/corrupted WebP reads when parallel /boost workers zoom the same page
+    tmp_dest = dest.with_name(f".{dest.stem}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp.webp")
+    try:
+        img.save(str(tmp_dest), format="WEBP", quality=quality, method=4)
+        os.replace(tmp_dest, dest)
+    finally:
+        tmp_dest.unlink(missing_ok=True)
     return dest
 
 
@@ -155,20 +228,24 @@ def zoom_source(
 
     kind = src["kind"]
     blob_path = (paths.root / src["blob_path"]).resolve()
-    key_raw = f"{source_id}|{target}|{bbox}|{src['sha256']}"
-    cache_key = hashlib.sha256(key_raw.encode("utf-8")).hexdigest()[:20]
-    out_webp = paths.zoom_cache / f"{cache_key}.webp"
+    canon_target, parsed_val = _canonicalize_target(kind, target)
+    norm_bbox, canon_bbox_key = _canonicalize_bbox(bbox)
+    max_dim = budget.storage.zoom_max_dimension_px
+    quality = budget.storage.zoom_webp_quality
+
+    key_raw = f"{source_id}|{canon_target}|{canon_bbox_key}|{src['sha256']}|{max_dim}|{quality}"
+    cache_key = hashlib.sha256(key_raw.encode("utf-8")).hexdigest()[:12]
+    safe_src = re.sub(r"[^A-Za-z0-9_-]+", "_", source_id.split(":", 1)[-1]).strip("_")[:40] or "src"
+    safe_tgt = re.sub(r"[^A-Za-z0-9_-]+", "", canon_target.replace(":", "-"))[:24]
+    out_webp = paths.zoom_cache / f"{safe_src}__{safe_tgt}__{cache_key}.webp"
 
     if out_webp.exists():
         touch_cache_file(out_webp)
         cache_hit = True
     else:
         cache_hit = False
-        max_dim = budget.storage.zoom_max_dimension_px
-        quality = budget.storage.zoom_webp_quality
         if kind == "pdf":
-            page_num = int(str(target).replace("page:", ""))
-            _render_pdf_page_webp(blob_path, page_num, out_webp, max_dim, quality, bbox=bbox)
+            _render_pdf_page_webp(blob_path, int(parsed_val), out_webp, max_dim, quality, bbox=norm_bbox)
         elif kind == "pptx":
             comp_pdf = src.get("metadata", {}).get("companion_pdf")
             if not comp_pdf:
@@ -176,11 +253,9 @@ def zoom_source(
                     "PPTX visual zoom requires LibreOffice (`soffice`) during ingest. "
                     "OMML math text is already indexed in SQLite; install LibreOffice for slide PNG zoom."
                 )
-            slide_num = int(str(target).replace("slide:", ""))
-            _render_pdf_page_webp(paths.root / comp_pdf, slide_num, out_webp, max_dim, quality, bbox=bbox)
+            _render_pdf_page_webp(paths.root / comp_pdf, int(parsed_val), out_webp, max_dim, quality, bbox=norm_bbox)
         elif kind == "video":
-            ts = str(target).replace("ts:", "").split("-")[0]
-            _render_video_frame_webp(blob_path, ts, out_webp, max_dim, quality)
+            _render_video_frame_webp(blob_path, str(parsed_val), out_webp, max_dim, quality)
         else:
             raise ValueError(f"Visual zoom is not applicable to source kind '{kind}'")
 
@@ -190,6 +265,7 @@ def zoom_source(
         "source_id": source_id,
         "kind": kind,
         "target": target,
+        "canonical_target": canon_target,
         "image_path": str(out_webp),
         "cache_hit": cache_hit,
         "size_bytes": out_webp.stat().st_size,
