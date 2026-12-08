@@ -31,6 +31,11 @@ from zrc_harvester.state.store import HarvesterStore
 class TopicUpdateRequest(BaseModel):
     slug: str = Field(min_length=2, max_length=64)
     prompt: str = Field(min_length=10, max_length=4000)
+    backfill_floor_date: str | None = Field(default=None, max_length=16)
+
+
+class FloorDateUpdateRequest(BaseModel):
+    floor_date: str = Field(min_length=4, max_length=16)  # Accepts "2010" or "2010-01-01"
 
 
 class ContinuousStartRequest(BaseModel):
@@ -240,7 +245,7 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
     # (openreview, youtube_search, media_ccc, stackexchange) NEVER spoof drill dates.
     CHRONO_SOURCES = {"arxiv", "github", "hacker_news", "openalex", "crossref"}
     active_topic_obj = next((t for t in topics if t.slug == active_topic), None)
-    floor_date = getattr(getattr(active_topic_obj, "backfill", None), "floor_date", None) or "2018-01-01"
+    floor_date = getattr(getattr(active_topic_obj, "limits", None), "backfill_floor_date", None) or "2018-01-01"
 
     def _cursor_chrono_date(c: dict[str, Any]) -> str | None:
         """Extract the true chronological drill frontier date directly from cursor state."""
@@ -248,10 +253,13 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         if src not in CHRONO_SOURCES:
             return None
         ctype = str(c.get("cursor_type") or "")
-        try:
-            cjson = json.loads(c.get("cursor_json") or "{}")
-        except json.JSONDecodeError:
-            cjson = {}
+        if isinstance(c.get("cursor"), dict):
+            cjson = c["cursor"]
+        else:
+            try:
+                cjson = json.loads(c.get("cursor_json") or "{}")
+            except json.JSONDecodeError:
+                cjson = {}
         if ctype == "date_window" and cjson.get("window_end"):
             we = str(cjson["window_end"])[:10]
             return floor_date if we < floor_date else we
@@ -519,7 +527,14 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         "overall_status": overall,
         "alerts": alerts,
         "active_topic": active_topic,
-        "topics_detail": [{"slug": t.slug, "prompt": t.prompt.strip()} for t in topics],
+        "topics_detail": [
+            {
+                "slug": t.slug,
+                "prompt": t.prompt.strip(),
+                "backfill_floor_date": t.limits.backfill_floor_date,
+            }
+            for t in topics
+        ],
         "schedule": schedule,
         "total_feed_items": max(total_feed_items, len(recent_items)),
         "recent_items": recent_items,
@@ -617,7 +632,60 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
 
     app = FastAPI(title="ŽYREN Harvester v1.0 — Mission Control", lifespan=lifespan)
     app.state.csrf_token = csrf_token
+    wake_event = asyncio.Event()
     static_dir = Path(__file__).parent / "static"
+
+    def _normalize_floor_date(raw: str) -> str:
+        s = (raw or "").strip()
+        if re.fullmatch(r"\d{4}", s):
+            s = f"{s}-01-01"
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+            raise HTTPException(status_code=400, detail="Use a 4-digit year (e.g. 2010) or YYYY-MM-DD date.")
+        try:
+            dt = datetime.strptime(s, "%Y-%m-%d").date()
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid calendar date: {s}") from exc
+        today_d = datetime.now(timezone.utc).date()
+        if dt.year < 1970 or dt > today_d:
+            raise HTTPException(status_code=400, detail=f"Target date must be between 1970-01-01 and {today_d.isoformat()}.")
+        return dt.isoformat()
+
+    def _resume_chrono_cursors_for_older_floor(rw: HarvesterStore, slug: str, old_floor: str, new_floor: str) -> int:
+        """When extending floor_date earlier (e.g. 2018 -> 2010), resume exhausted chronological cursors without re-digging 2018..Today."""
+        if new_floor >= old_floor:
+            return 0
+        resumed = 0
+        chrono = ("arxiv", "github", "hacker_news", "openalex", "crossref")
+        with rw.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT source, query_key, cursor_type, cursor_json
+                FROM crawl_cursors
+                WHERE topic_slug = ? AND direction = 'backward' AND status = 'EXHAUSTED'
+                  AND source IN ('arxiv', 'github', 'hacker_news', 'openalex', 'crossref')
+                """,
+                (slug,),
+            ).fetchall()
+            for r in rows:
+                src = r["source"]
+                qk = r["query_key"]
+                cjson_raw = r["cursor_json"] or "{}"
+                if src == "openalex":
+                    # Start new keyset sweep anchored at the old floor so 2018..Today is NOT re-scanned
+                    cjson_raw = json.dumps({"cursor": "*", "anchor_date": old_floor})
+                conn.execute(
+                    """
+                    UPDATE crawl_cursors
+                    SET status = 'ACTIVE',
+                        cursor_json = ?,
+                        consecutive_empty_pages = 0,
+                        cooldown_until = 0
+                    WHERE topic_slug = ? AND source = ? AND query_key = ? AND direction = 'backward'
+                    """,
+                    (cjson_raw, slug, src, qk),
+                )
+                resumed += 1
+        return resumed
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
     def _verify_csrf(x_zrc_csrf: str | None) -> None:
@@ -813,7 +881,11 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                         break
                     continuous_state["phase"] = "waiting_next_cycle"
                     continuous_state["next_cycle_epoch"] = time.time() + sleep_s
-                    await asyncio.sleep(sleep_s)
+                    wake_event.clear()
+                    try:
+                        await asyncio.wait_for(wake_event.wait(), timeout=sleep_s)
+                    except asyncio.TimeoutError:
+                        pass
             except asyncio.CancelledError:
                 pass
             finally:
@@ -868,6 +940,45 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             "run_once", ["run", "--once", "--auto-promote", "--topic", active, "--zrc-root", str(resolved_zrc)]
         )
 
+    @app.post("/api/topics/floor-date")
+    async def update_floor_date(
+        body: FloorDateUpdateRequest, x_zrc_csrf: str | None = Header(default=None)
+    ) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        new_floor = _normalize_floor_date(body.floor_date)
+        rw = HarvesterStore(resolved_paths.db_path)
+        active = rw.get_watermark("active_topic") or "path-tracing-neural-rendering"
+        topic_file = (resolved_paths.topics_dir / f"{active}.yaml").resolve()
+        if not topic_file.is_file():
+            raise HTTPException(status_code=404, detail=f"Topic file not found for '{active}'")
+
+        data = yaml.safe_load(topic_file.read_text(encoding="utf-8")) or {}
+        limits = data.setdefault("limits", {})
+        old_floor = str(limits.get("backfill_floor_date") or "2018-01-01")[:10]
+        limits["backfill_floor_date"] = new_floor
+        topic_file.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+        resumed = _resume_chrono_cursors_for_older_floor(rw, active, old_floor, new_floor)
+        if resumed > 0:
+            wake_event.set()
+            msg = (
+                f"Historical dig target updated: {old_floor} → {new_floor}. "
+                f"Resumed {resumed} chronological cursors from {old_floor} without re-digging newer years."
+            )
+        else:
+            msg = f"Historical dig target updated for '{active}': {old_floor} → {new_floor}."
+        rw.log_event("INFO", "floor_date_updated", "ui", msg)
+        return JSONResponse(
+            {
+                "status": "OK",
+                "topic": active,
+                "old_floor_date": old_floor,
+                "floor_date": new_floor,
+                "resumed_cursors": resumed,
+                "output": msg,
+            }
+        )
+
     @app.post("/api/topics/save")
     async def save_topic(body: TopicUpdateRequest, x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
         _verify_csrf(x_zrc_csrf)
@@ -889,6 +1000,11 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
 
         data["slug"] = clean_slug
         data["prompt"] = body.prompt.strip()
+        old_floor = str((data.get("limits") or {}).get("backfill_floor_date") or "2018-01-01")[:10]
+        new_floor = old_floor
+        if body.backfill_floor_date and body.backfill_floor_date.strip():
+            new_floor = _normalize_floor_date(body.backfill_floor_date)
+            data.setdefault("limits", {})["backfill_floor_date"] = new_floor
         topic_file.parent.mkdir(parents=True, exist_ok=True)
         topic_file.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
@@ -898,7 +1014,15 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
 
         rw = HarvesterStore(resolved_paths.db_path)
         rw.set_watermark("active_topic", clean_slug)
-        rw.log_event("INFO", "topic_updated", "ui", f"Saved and activated research topic '{clean_slug}'")
+        resumed = _resume_chrono_cursors_for_older_floor(rw, clean_slug, old_floor, new_floor)
+        if resumed > 0:
+            wake_event.set()
+        rw.log_event(
+            "INFO",
+            "topic_updated",
+            "ui",
+            f"Saved and activated research topic '{clean_slug}' (floor={new_floor}, resumed={resumed})",
+        )
 
         uv_bin = shutil.which("uv") or "uv"
         task_cmd = (

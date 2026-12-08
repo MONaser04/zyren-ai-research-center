@@ -6,6 +6,7 @@ let feedPage = 1;
 let topicsCache = [];
 let topicFormInitialized = false;
 let limitsFormInitialized = false;
+let floorInputInitialized = false;
 
 function formatCountdown(targetEpoch) {
   if (!targetEpoch) return "—";
@@ -222,6 +223,11 @@ function renderSnapshot(snap) {
       : "No cursors yet";
     document.getElementById("hero-drill-fill").style.width = `${pct}%`;
     document.getElementById("hero-drill-reason").textContent = drillSum.wait_reason || "";
+  }
+  const floorInp = document.getElementById("inp-floor-year");
+  if (floorInp && drillSum.floor_date && !floorInputInitialized && document.activeElement !== floorInp) {
+    floorInp.value = String(drillSum.floor_date).slice(0, 4);
+    floorInputInitialized = true;
   }
 
   // 4 Simple Human Metrics
@@ -591,6 +597,8 @@ function onTopicSelect() {
   if (val === "__new__") {
     document.getElementById("topic-slug").value = "";
     document.getElementById("topic-prompt").value = "";
+    const tf = document.getElementById("topic-floor-date");
+    if (tf) tf.value = "2018-01-01";
     document.getElementById("topic-slug").focus();
     return;
   }
@@ -598,22 +606,52 @@ function onTopicSelect() {
   if (found) {
     document.getElementById("topic-slug").value = found.slug;
     document.getElementById("topic-prompt").value = found.prompt;
+    const tf = document.getElementById("topic-floor-date");
+    if (tf) tf.value = found.backfill_floor_date || "2018-01-01";
+  }
+}
+
+async function applyFloorYear() {
+  const raw = String(document.getElementById("inp-floor-year")?.value || "").trim();
+  if (!raw) return;
+  showToast("Updating Target Year...", `Setting chronological drill target to ${raw}...`);
+  try {
+    const resp = await fetch("/api/topics/floor-date", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ZRC-CSRF": CSRF },
+      body: JSON.stringify({ floor_date: raw }),
+    });
+    const data = await resp.json();
+    showToast(
+      resp.ok ? `Target Year Updated: ${data.floor_date}` : `Error (${resp.status})`,
+      data.output || data.detail || ""
+    );
+    if (resp.ok) {
+      floorInputInitialized = false;
+      topicFormInitialized = false;
+    }
+  } catch (err) {
+    showToast("Update Failed", String(err));
   }
 }
 
 async function saveTopic() {
   const slug = document.getElementById("topic-slug").value.trim();
   const prompt = document.getElementById("topic-prompt").value.trim();
+  const backfill_floor_date = (document.getElementById("topic-floor-date")?.value || "").trim() || null;
   showToast("Saving Topic...", "Updating topic config and 24/7 Windows schedule...");
   try {
     const resp = await fetch("/api/topics/save", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-ZRC-CSRF": CSRF },
-      body: JSON.stringify({ slug, prompt }),
+      body: JSON.stringify({ slug, prompt, backfill_floor_date }),
     });
     const data = await resp.json();
     showToast(resp.ok ? `Activated Topic: ${data.slug}` : `Error (${resp.status})`, data.output || data.detail || "");
-    if (resp.ok) topicFormInitialized = false;
+    if (resp.ok) {
+      topicFormInitialized = false;
+      floorInputInitialized = false;
+    }
   } catch (err) {
     showToast("Save Failed", String(err));
   }

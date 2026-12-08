@@ -99,6 +99,24 @@
                 <option value="0">Unlimited (Until Stopped)</option>
               </select>
             </label>
+            <label class="ctrl-mini">Dig Back To Year
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input id="inp-floor-year" class="input input-sm" type="number" min="1970" max="2026" step="1" value="2018" list="floor-year-presets" style="width:92px;" title="Choose the exact year you want chronological excavation to reach" />
+                <datalist id="floor-year-presets">
+                  <option value="2024"></option>
+                  <option value="2022"></option>
+                  <option value="2020"></option>
+                  <option value="2018"></option>
+                  <option value="2015"></option>
+                  <option value="2010"></option>
+                  <option value="2005"></option>
+                  <option value="2000"></option>
+                  <option value="1995"></option>
+                  <option value="1990"></option>
+                </datalist>
+                <button class="btn btn-ghost btn-sm" type="button" onclick="applyFloorYear()">Apply</button>
+              </div>
+            </label>
           </div>
           <div class="hero-controls">
             <button class="btn btn-primary" id="btn-start-cont" onclick="startContinuous()">
@@ -308,6 +326,9 @@
             </label>
             <label class="field-label">Topic Short Name (Slug)
               <input id="topic-slug" class="input" type="text" placeholder="e.g. path-tracing-neural-rendering" />
+            </label>
+            <label class="field-label">Historical Dig Target Date (Year or YYYY-MM-DD — e.g. 2010 or 2010-01-01)
+              <input id="topic-floor-date" class="input" type="text" placeholder="2018-01-01" />
             </label>
             <label class="field-label">Research Prompt (Describe the field, algorithms, tools, and papers you want)
               <textarea id="topic-prompt" class="input textarea" rows="5"></textarea>

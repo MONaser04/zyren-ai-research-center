@@ -306,3 +306,68 @@ def test_drill_summary_uses_chronological_cursor_date_not_relevance_oldest_date(
     assert by_src["arxiv"]["traversal_mode"] == "chronological"
     assert by_src["openreview"]["traversal_mode"] == "relevance"
     assert by_src["openreview"]["oldest_date"] is None
+
+
+def test_floor_date_api_updates_yaml_and_resumes_only_chronological_cursors(tmp_path: Path) -> None:
+    """Changing Dig Back To Year (e.g. 2018 -> 2010) updates topic YAML and resumes ONLY chronological cursors."""
+    import yaml
+    from fastapi.testclient import TestClient
+    from zrc_harvester.config import HarvesterPaths
+    from zrc_harvester.ui.server import create_app
+
+    paths = HarvesterPaths(tmp_path)
+    paths.state_dir.mkdir(parents=True, exist_ok=True)
+    paths.topics_dir.mkdir(parents=True, exist_ok=True)
+    paths.models_yaml.parent.mkdir(parents=True, exist_ok=True)
+    real_models = Path(__file__).resolve().parents[1] / "models.yaml"
+    paths.models_yaml.write_text(real_models.read_text(encoding="utf-8"), encoding="utf-8")
+
+    topic_file = paths.topics_dir / "t1.yaml"
+    topic_file.write_text(
+        yaml.safe_dump({"slug": "t1", "prompt": "Path tracing test topic prompt", "limits": {"backfill_floor_date": "2018-01-01"}}),
+        encoding="utf-8",
+    )
+
+    store = HarvesterStore(paths.db_path)
+    store.set_watermark("active_topic", "t1")
+    with store.connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO crawl_cursors (
+                topic_slug, source, query_key, query_raw, direction, cursor_type,
+                cursor_json, oldest_seen_date, items_yielded_total, status, updated_at
+            ) VALUES (?, ?, ?, ?, 'backward', 'date_window', ?, ?, 50, 'EXHAUSTED', '2026-12-08T05:00:00Z')
+            """,
+            ("t1", "arxiv", "q1", "restir", '{"window_end": "2017-12-31", "window_days": 180, "start": 0}', "2018-01-01"),
+        )
+        conn.execute(
+            """
+            INSERT INTO crawl_cursors (
+                topic_slug, source, query_key, query_raw, direction, cursor_type,
+                cursor_json, oldest_seen_date, items_yielded_total, status, updated_at
+            ) VALUES (?, ?, ?, ?, 'backward', 'offset', ?, ?, 30, 'EXHAUSTED', '2026-12-08T05:00:00Z')
+            """,
+            ("t1", "openreview", "q1", "restir", '{"offset": 160}', "2000-01-01"),
+        )
+
+    app = create_app(paths=paths, zrc_root=tmp_path)
+    csrf = app.state.csrf_token
+    with TestClient(app) as client:
+        # Reject invalid year
+        bad = client.post("/api/topics/floor-date", json={"floor_date": "1800"}, headers={"X-ZRC-CSRF": csrf})
+        assert bad.status_code == 400
+
+        # Extend 2018 -> 2010
+        ok = client.post("/api/topics/floor-date", json={"floor_date": "2010"}, headers={"X-ZRC-CSRF": csrf})
+        assert ok.status_code == 200
+        body = ok.json()
+        assert body["floor_date"] == "2010-01-01"
+        assert body["resumed_cursors"] == 1  # arXiv resumed, openreview untouched
+
+    updated_yaml = yaml.safe_load(topic_file.read_text(encoding="utf-8"))
+    assert updated_yaml["limits"]["backfill_floor_date"] == "2010-01-01"
+
+    cursors = {c["source"]: c for c in store.list_cursors("t1", direction="backward")}
+    assert cursors["arxiv"]["status"] == "ACTIVE"
+    assert cursors["arxiv"]["cursor"].get("window_end") == "2017-12-31"  # Resumes from 2018, not 2026!
+    assert cursors["openreview"]["status"] == "EXHAUSTED"
