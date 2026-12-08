@@ -517,7 +517,7 @@ class HarvesterOrchestrator:
                     stats["forward_found"] += len(blog_items)
                     self.store.set_watermark(blog_wm_key, str(now))
 
-            # --- PHASE B: Backward Drill (Modality-Balanced Round-Robin across Video, Paper, Code, Web!) ---
+            # --- PHASE B: Backward Drill (Fair Least-Recently-Polled Modality Round-Robin!) ---
             if mode in ("dual", "backward") and drill_pages > 0:
                 bwd_cursors = [
                     c for c in self.store.list_cursors(self.topic.slug, direction="backward")
@@ -525,8 +525,18 @@ class HarvesterOrchestrator:
                 ]
                 bwd_cursors.sort(key=lambda c: float(c["last_polled_at"]))
                 selected: list[dict[str, Any]] = []
-                # Pass 1: pick 1 cursor from each modality (video, paper, code, web) first!
-                for target_mod in ("video", "paper", "code", "web"):
+                # Order modalities dynamically by their LEAST-recently-polled active cursor
+                # so web (hacker_news, stackexchange) and code (github) are NEVER starved
+                # when drill_pages < 4!
+                mod_oldest_poll: dict[str, float] = {}
+                for c in bwd_cursors:
+                    m = _SOURCE_MODALITY.get(c["source"], "web")
+                    lp = float(c["last_polled_at"])
+                    if m not in mod_oldest_poll or lp < mod_oldest_poll[m]:
+                        mod_oldest_poll[m] = lp
+                ordered_mods = sorted(mod_oldest_poll.keys(), key=lambda m: mod_oldest_poll[m])
+                # Pass 1: pick 1 least-recently-polled cursor from each modality in fairness order
+                for target_mod in ordered_mods:
                     if len(selected) >= drill_pages:
                         break
                     for c in bwd_cursors:

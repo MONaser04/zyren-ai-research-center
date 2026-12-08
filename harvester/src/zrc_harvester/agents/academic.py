@@ -643,7 +643,7 @@ class AcademicAgent:
         if time.time() < float(cur["cooldown_until"]):
             return []
         since = (datetime.now(timezone.utc) - timedelta(days=90)).strftime("%Y-%m-%d")
-        items, _, err_code = await self._execute_crossref(
+        items, _, err_code, _ = await self._execute_crossref(
             client, _clean_plain_query(query), rows=rows, cursor=None, extra_filter=f"from-pub-date:{since}", direction="forward"
         )
         if err_code == 429:
@@ -665,17 +665,20 @@ class AcademicAgent:
         if cur["status"] != "ACTIVE" or now < float(cur["cooldown_until"]):
             return []
         token = (cur["cursor"] or init_state).get("cursor") or "*"
-        items, next_cursor, err_code = await self._execute_crossref(
+        items, next_cursor, err_code, page_oldest = await self._execute_crossref(
             client, _clean_plain_query(query), rows=rows, cursor=token, extra_filter=f"from-pub-date:{floor_str}", direction="backward"
         )
         if err_code is not None:
             self.store.update_cursor(self.topic.slug, "crossref", qk, "backward", cooldown_until=now + 300.0)
             return []
         empty = len(items) == 0
-        oldest = min((i["published_date"] for i in items if i.get("published_date")), default=None)
+        oldest = min(
+            [d for d in ([i.get("published_date") for i in items] + [page_oldest]) if d],
+            default=None,
+        )
         empty_cnt = int(cur["consecutive_empty_pages"]) + 1 if empty else 0
         # Never mark EXHAUSTED just because 1 page was lexically filtered out while next_cursor is still valid!
-        exhausted = (not next_cursor) or (empty_cnt >= self.topic.limits.dry_well_empty_pages)
+        exhausted = (not next_cursor) or (bool(oldest) and oldest <= floor_str) or (empty_cnt >= self.topic.limits.dry_well_empty_pages)
         self.store.update_cursor(
             self.topic.slug, "crossref", qk, "backward",
             cursor={"cursor": next_cursor}, oldest_seen_date=oldest, items_delta=len(items), empty_page=empty,
@@ -692,30 +695,41 @@ class AcademicAgent:
         cursor: str | None,
         extra_filter: str,
         direction: str,
-    ) -> tuple[list[dict[str, Any]], str | None, int | None]:
+    ) -> tuple[list[dict[str, Any]], str | None, int | None, str | None]:
         await self.pacer.wait("crossref")
         params: dict[str, Any] = {
             "query.bibliographic": query,
             "rows": rows,
             "filter": extra_filter,
+            "sort": "published",
+            "order": "desc",
             "mailto": "research@zyren.local",
         }
         if cursor:
             params["cursor"] = cursor
-        else:
-            params["sort"] = "published"
-            params["order"] = "desc"
         try:
             resp = await client.get("https://api.crossref.org/works", params=params)
             if resp.status_code == 429:
                 self.store.record_source_activity("crossref", calls_delta=1, status="rate_limited", error="HTTP 429")
-                return [], None, 429
+                return [], None, 429, None
             resp.raise_for_status()
             self.store.record_source_activity("crossref", calls_delta=1, status="ok")
             msg = resp.json().get("message") or {}
             next_cursor = msg.get("next-cursor")
             items: list[dict[str, Any]] = []
+            page_oldest: str | None = None
+            cur_yr = datetime.now(timezone.utc).year
             for w in msg.get("items") or []:
+                dp = ((w.get("published") or w.get("created") or {}).get("date-parts") or [[]])[0]
+                pub = None
+                if dp and len(dp) >= 1:
+                    yr = int(dp[0])
+                    if 1970 <= yr <= cur_yr + 1:
+                        mo = int(dp[1]) if len(dp) >= 2 else 1
+                        dy = int(dp[2]) if len(dp) >= 3 else 1
+                        pub = f"{yr:04d}-{mo:02d}-{dy:02d}"
+                        if page_oldest is None or pub < page_oldest:
+                            page_oldest = pub
                 titles = w.get("title") or []
                 title = (titles[0] if titles else "").strip()
                 doi = (w.get("DOI") or "").strip()
@@ -731,16 +745,6 @@ class AcademicAgent:
                 blob_low = f"{title} {raw_abs} {venue}".lower()
                 if q_terms and sum(1 for t in set(q_terms) if t in blob_low) < min(2, len(set(q_terms))):
                     continue
-                dp = ((w.get("published") or w.get("created") or {}).get("date-parts") or [[]])[0]
-                pub = None
-                cur_yr = datetime.now(timezone.utc).year
-                if dp and len(dp) >= 1:
-                    yr = int(dp[0])
-                    if 1970 <= yr <= cur_yr + 1:
-                        mo = int(dp[1]) if len(dp) >= 2 else 1
-                        dy = int(dp[2]) if len(dp) >= 3 else 1
-                        pub = f"{yr:04d}-{mo:02d}-{dy:02d}"
-                    pub = f"{yr:04d}-{mo:02d}-{dy:02d}"
                 canon_id, base_id, ver = extract_canonical_identity(url, doi=doi)
                 abstract = f"[{venue}] {raw_abs}" if venue else raw_abs
                 items.append(
@@ -763,10 +767,10 @@ class AcademicAgent:
                         "extracted_links": self._extract_links_from_text(abstract),
                     }
                 )
-            return items, next_cursor, None
+            return items, next_cursor, None, page_oldest
         except Exception as exc:
             self.store.record_source_activity("crossref", calls_delta=1, status="error", error=str(exc))
-            return [], None, 500
+            return [], None, 500, None
 
     # Legacy alias kept for direct probe calls
     async def _fetch_openalex(

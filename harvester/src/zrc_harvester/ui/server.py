@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -245,19 +245,21 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
     active_topic_obj = next((t for t in topics if t.slug == active_topic), None)
     floor_date = getattr(getattr(active_topic_obj, "limits", None), "backfill_floor_date", None) or "2018-01-01"
 
+    def _cursor_json_dict(c: dict[str, Any]) -> dict[str, Any]:
+        if isinstance(c.get("cursor"), dict):
+            return c["cursor"]
+        try:
+            return json.loads(c.get("cursor_json") or "{}")
+        except json.JSONDecodeError:
+            return {}
+
     def _cursor_chrono_date(c: dict[str, Any]) -> str | None:
         """Extract the true chronological drill frontier date directly from cursor state."""
         src = str(c.get("source") or "")
         if src not in CHRONO_SOURCES:
             return None
         ctype = str(c.get("cursor_type") or "")
-        if isinstance(c.get("cursor"), dict):
-            cjson = c["cursor"]
-        else:
-            try:
-                cjson = json.loads(c.get("cursor_json") or "{}")
-            except json.JSONDecodeError:
-                cjson = {}
+        cjson = _cursor_json_dict(c)
         if ctype == "date_window" and cjson.get("window_end"):
             we = str(cjson["window_end"])[:10]
             return floor_date if we < floor_date else we
@@ -288,7 +290,46 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         except Exception:
             return 0
 
+    def _pct_to_date(pct: float, floor_str: str) -> str:
+        """Map a 0..100 chronological progress percentage back to its corresponding YYYY-MM-DD date."""
+        try:
+            today_d = datetime.now(timezone.utc).date()
+            floor_d = datetime.strptime(floor_str[:10], "%Y-%m-%d").date()
+            span = max(1, (today_d - floor_d).days)
+            days_back = int(round((max(0.0, min(100.0, pct)) / 100.0) * span))
+            return (today_d - timedelta(days=days_back)).strftime("%Y-%m-%d")
+        except Exception:
+            return floor_str
+
+    def _cursor_query_pct(c: dict[str, Any], is_chrono: bool, cd: str | None) -> int:
+        """Compute true 0..100 progress for one individual query cursor."""
+        if c.get("status") == "EXHAUSTED":
+            return 100
+        if is_chrono:
+            return _date_progress_pct(cd, floor_date)
+        src = str(c.get("source") or "")
+        cjson = _cursor_json_dict(c)
+        if src == "openreview":
+            off = max(0, int(cjson.get("offset") or 0))
+            return min(99, int(round((off / 150.0) * 100)))
+        if src == "youtube_search":
+            pidx = max(0, int(cjson.get("pass_idx") or 0))
+            return min(99, int(round((pidx / 3.0) * 100)))
+        if src == "stackexchange":
+            pg = max(0, int(cjson.get("page") or 0))
+            return min(99, int(round((max(0, pg - 1) / 5.0) * 100)))
+        return 50 if float(c.get("last_polled_at") or 0.0) > 0 else 0
+
+    def _short_query_label(raw_q: str | None) -> str:
+        txt = (raw_q or "").strip()
+        if "|" in txt:
+            txt = txt.split("|", 1)[1].strip()
+        txt = re.sub(r"\s+OR\s+.*", "", txt, flags=re.IGNORECASE).strip()
+        return txt[:32] + ("…" if len(txt) > 32 else "")
+
     drill_progress: list[dict[str, Any]] = []
+    live_chrono_pick: tuple[float, str, str, str] | None = None  # (last_polled_at, source, date, query)
+    all_chrono_q_pcts: list[int] = []
     if ro_store is not None:
         raw_bwd = ro_store.list_cursors(active_topic, direction="backward")
         by_src: dict[str, dict[str, Any]] = {}
@@ -305,6 +346,10 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
                     "traversal_mode": "chronological" if is_chrono else "relevance",
                     "oldest_date": None,
                     "active_cursor_date": None,
+                    "last_polled_date": None,
+                    "last_polled_query": None,
+                    "last_polled_at": 0.0,
+                    "avg_date": None,
                     "floor_date": floor_date,
                     "items_scanned": 0,
                     "active_queries": 0,
@@ -312,13 +357,28 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
                     "total_queries": 0,
                     "percent": 0,
                     "status": "ACTIVE",
+                    "_q_pcts": [],
                 },
             )
             entry["items_scanned"] += int(c.get("items_yielded_total") or 0)
             entry["total_queries"] += 1
             cd = _cursor_chrono_date(c) if is_chrono else None
+            q_pct = _cursor_query_pct(c, is_chrono, cd)
+            entry["_q_pcts"].append(q_pct)
+            if is_chrono:
+                all_chrono_q_pcts.append(q_pct)
             if cd:
                 entry["oldest_date"] = min(entry["oldest_date"], cd) if entry["oldest_date"] else cd
+            lp = float(c.get("last_polled_at") or 0.0)
+            q_lbl = _short_query_label(c.get("query_raw"))
+            if lp > 0 and lp >= float(entry["last_polled_at"]):
+                entry["last_polled_at"] = lp
+                entry["last_polled_query"] = q_lbl
+                if cd:
+                    entry["last_polled_date"] = cd
+            if is_chrono and lp > 0 and cd and c.get("status") == "ACTIVE":
+                if live_chrono_pick is None or lp > live_chrono_pick[0]:
+                    live_chrono_pick = (lp, src, cd, q_lbl)
             if c["status"] == "ACTIVE":
                 entry["active_queries"] += 1
                 if cd:
@@ -331,17 +391,17 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
             elif c["status"] == "EXHAUSTED":
                 entry["exhausted_queries"] += 1
         for src, entry in sorted(by_src.items()):
+            q_pcts = entry.pop("_q_pcts", [])
             if entry["active_queries"] == 0 and entry["exhausted_queries"] > 0:
                 entry["status"] = "EXHAUSTED"
                 entry["percent"] = 100
-            elif entry["traversal_mode"] == "chronological":
-                # Progress reflects true chronological cursor depth (never inflated by relevance hits)
-                d_pct = _date_progress_pct(entry["active_cursor_date"] or entry["oldest_date"], floor_date)
-                q_pct = int(round((entry["exhausted_queries"] / max(1, entry["total_queries"])) * 100))
-                entry["percent"] = d_pct if entry["active_cursor_date"] else max(q_pct, d_pct)
+                if entry["traversal_mode"] == "chronological":
+                    entry["avg_date"] = floor_date
             else:
-                # Relevance/votes sources track query completion ratio only
-                entry["percent"] = int(round((entry["exhausted_queries"] / max(1, entry["total_queries"])) * 100))
+                avg_pct = (sum(q_pcts) / len(q_pcts)) if q_pcts else 0.0
+                entry["percent"] = int(round(avg_pct))
+                if entry["traversal_mode"] == "chronological" and (entry["oldest_date"] or entry["last_polled_date"]):
+                    entry["avg_date"] = _pct_to_date(avg_pct, floor_date)
             drill_progress.append(entry)
 
     total_sources_d = len(drill_progress)
@@ -353,15 +413,15 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
     done_queries_d = sum(int(d["exhausted_queries"]) for d in drill_progress)
     total_scanned_d = sum(int(d["items_scanned"]) for d in drill_progress)
     all_exhausted = total_sources_d > 0 and exhausted_sources_d == total_sources_d
-    # Chronological frontier ONLY from chronological sources (never polluted by OpenReview/SE relevance dates)
-    active_chrono_dates = [
-        d["active_cursor_date"] or d["oldest_date"]
-        for d in chrono_drills
-        if d["status"] != "EXHAUSTED" and (d["active_cursor_date"] or d["oldest_date"])
-    ]
+    # Live chronological date: prefer the cursor MOST RECENTLY drilled so the user sees live movement every cycle!
     oldest_chrono_dates = [d["oldest_date"] for d in chrono_drills if d["oldest_date"]]
-    current_digging_date = max(active_chrono_dates) if active_chrono_dates else None
     oldest_reached_date = min(oldest_chrono_dates) if oldest_chrono_dates else None
+    avg_chrono_pct = (sum(all_chrono_q_pcts) / len(all_chrono_q_pcts)) if all_chrono_q_pcts else 0.0
+    avg_chrono_date = _pct_to_date(avg_chrono_pct, floor_date) if all_chrono_q_pcts else None
+    live_source = live_chrono_pick[1] if live_chrono_pick else None
+    live_date = live_chrono_pick[2] if live_chrono_pick else None
+    live_query = live_chrono_pick[3] if live_chrono_pick else None
+    current_digging_date = live_date or oldest_reached_date or avg_chrono_date
     overall_drill_pct = (
         100
         if all_exhausted
@@ -377,15 +437,19 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
             f"({total_scanned_d:,} scanned). Pausing 15m between quiet checks for brand-new releases to avoid API rate limits."
         )
     elif active_sources_d == 0 and cooldown_sources_d > 0:
-        drill_status_label = f"Digging History (Frontier: {current_digging_date or 'In Progress'} → {floor_date} · {overall_drill_pct}%)"
+        drill_status_label = f"Digging History (Avg: {avg_chrono_date or 'In Progress'} · Deepest: {oldest_reached_date or 'Today'} → {floor_date} · {overall_drill_pct}%)"
         wait_reason = (
             f"{cooldown_sources_d}/{total_sources_d} historical sources are in polite API cooldown — "
             "digging will resume automatically as soon as cooldown expires."
         )
     else:
-        drill_status_label = f"Digging History (Frontier: {current_digging_date or 'Today'} → {floor_date} · {overall_drill_pct}%)"
+        live_tag = f"{live_source.upper()} @ {live_date}" if (live_source and live_date) else (current_digging_date or "Today")
+        deep_tag = f" · Deepest: {oldest_reached_date}" if oldest_reached_date else ""
+        avg_tag = f" · Avg: {avg_chrono_date}" if avg_chrono_date else ""
+        drill_status_label = f"Live: {live_tag}{deep_tag}{avg_tag} ({overall_drill_pct}%)"
+        q_hint = f' ("{live_query}")' if live_query else ""
         wait_reason = (
-            f"Chronological drill frontier at {current_digging_date or 'Today'} → {floor_date} "
+            f"Last drilled {live_source or 'history'}{q_hint} at {current_digging_date or 'Today'} → Target {floor_date} "
             f"({active_sources_d} active, {exhausted_sources_d}/{total_sources_d} finished · {total_scanned_d:,} scanned)."
         )
 
@@ -400,6 +464,9 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         "done_queries": done_queries_d,
         "total_scanned": total_scanned_d,
         "current_digging_date": current_digging_date,
+        "live_source": live_source,
+        "live_query": live_query,
+        "avg_chrono_date": avg_chrono_date,
         "oldest_reached_date": oldest_reached_date,
         "percent_complete": overall_drill_pct,
         "all_exhausted": all_exhausted,

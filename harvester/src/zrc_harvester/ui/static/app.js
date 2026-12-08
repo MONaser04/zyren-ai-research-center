@@ -166,12 +166,12 @@ function renderSnapshot(snap) {
     : sched.enabled
       ? sched.next_run || "Every Hour"
       : "Manual Only";
-  const lastRun = (snap.runs || [])[0];
+  const lastRun = (snap.runs || []).find((r) => r.status !== "RUNNING") || (snap.runs || [])[0];
   const paceTxt = cont.interval_minutes === 0 ? "Continuous Stream" : `Every ${cont.interval_minutes}m`;
   document.getElementById("hero-last-run").textContent = contActive && cont.ends_at_epoch > 0
     ? `Auto-stops in ${formatCountdown(cont.ends_at_epoch)} · ${paceTxt}`
     : lastRun
-      ? `Last run: ${relativeTime(lastRun.started_at)} (${lastRun.accepted_count} saved)`
+      ? `Last completed: ${relativeTime(lastRun.finished_at || lastRun.started_at)} (${lastRun.accepted_count} saved)`
       : "No completed runs yet";
 
   const drillSum = snap.drill_summary || {};
@@ -180,10 +180,11 @@ function renderSnapshot(snap) {
     progressWrap.classList.remove("hidden");
     if (busy) {
       const elapsed = Math.max(1, Math.floor(Date.now() / 1000 - (snap.action_state.started_epoch || Date.now() / 1000)));
+      const liveSrc = drillSum.live_source ? `${String(drillSum.live_source).toUpperCase()} @ ` : "";
       const digHint = drillSum.all_exhausted
         ? `Checking for new releases (Archive done to ${drillSum.floor_date || "2018-01-01"})`
         : drillSum.current_digging_date
-          ? `Digging ${drillSum.current_digging_date} → ${drillSum.floor_date || "2018-01-01"}`
+          ? `Digging ${liveSrc}${drillSum.current_digging_date} → ${drillSum.floor_date || "2018-01-01"}`
           : "Harvesting Research Live Right Now...";
       document.getElementById("hero-title").textContent = contActive
         ? `Cycle #${cont.cycle_count} Active — ${digHint}`
@@ -317,24 +318,39 @@ function renderSnapshot(snap) {
         const isDone = d.status === "EXHAUSTED";
         const isChrono = d.traversal_mode === "chronological";
         const stCls = isDone ? "ok" : d.status === "ACTIVE" ? "busy" : "warn";
-        const stLabel = isDone ? "✓ DONE" : d.status === "ACTIVE" ? "⛏ DIGGING" : "COOLDOWN";
         const pct = Number(d.percent || (isDone ? 100 : 0));
+        const stLabel = isDone ? "✓ DONE" : d.status === "ACTIVE" ? `⛏ DIGGING ${pct}%` : "COOLDOWN";
         const modeTag = isChrono ? "DATE DRILL" : "RELEVANCE";
         let dateHeadline = "";
+        let subLine = "";
         if (!isChrono) {
           dateHeadline = isDone
             ? `Relevance Sweep Done`
-            : `Query ${d.exhausted_queries || 0}/${d.total_queries || 0} (Relevance)`;
+            : `${pct}% · ${d.exhausted_queries || 0}/${d.total_queries || 0} Queries Done`;
+          subLine = isDone
+            ? `All ${d.total_queries || 0} queries completed`
+            : d.last_polled_query
+              ? `Now: "${d.last_polled_query}"`
+              : "Queued for next cycle";
         } else {
           dateHeadline = isDone
             ? d.oldest_date
               ? `Reached ${d.oldest_date}`
               : `Reached ${d.floor_date || "2018-01-01"}`
-            : d.active_cursor_date
-              ? `At ${d.active_cursor_date} → ${d.floor_date || "2018-01-01"}`
-              : d.oldest_date
-                ? `At ${d.oldest_date} → ${d.floor_date || "2018-01-01"}`
-                : "Starting at Today";
+            : d.oldest_date
+              ? `Reached ${d.oldest_date} → ${d.floor_date || "2018-01-01"}`
+              : d.last_polled_date
+                ? `At ${d.last_polled_date} → ${d.floor_date || "2018-01-01"}`
+                : "Queued (Waiting Turn)";
+          if (isDone) {
+            subLine = `All ${d.total_queries || 0} queries reached ${d.floor_date || "2018-01-01"}`;
+          } else if (d.last_polled_date && d.last_polled_query) {
+            subLine = `Now: "${d.last_polled_query}" @ ${d.last_polled_date}`;
+          } else if (d.avg_date) {
+            subLine = `Avg across ${d.total_queries || 0} queries: ${d.avg_date}`;
+          } else {
+            subLine = "Will start on next drill turn";
+          }
         }
         return `<article class="frame-card agent-card">
           <div class="agent-top">
@@ -343,6 +359,9 @@ function renderSnapshot(snap) {
           </div>
           <div style="font-family:var(--font-display); font-size:1.05rem; font-weight:700; color:var(--ice);">
             ${esc(dateHeadline)}
+          </div>
+          <div style="font-family:var(--font-mono); font-size:0.74rem; color:#94A3B8; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${esc(subLine)}">
+            ${esc(subLine)}
           </div>
           <div class="drill-mini-rail"><div class="drill-mini-fill ${isDone ? "done" : ""}" style="width:${pct}%"></div></div>
           <div class="agent-foot">${esc(modeTag)} · ${esc(d.exhausted_queries || 0)}/${esc(d.total_queries || 0)} queries · ${esc((d.items_scanned || 0).toLocaleString())} scanned</div>

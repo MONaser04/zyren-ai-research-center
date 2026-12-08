@@ -248,3 +248,100 @@ def test_promote_since_watermark_never_abandons_earlier_failed_slot(tmp_path: Pa
     res = promote_since_watermark(paths, store, tmp_path)
     assert res["slots_processed"] == 2
     assert res["new_watermark"] is None  # Must NOT jump past failed slot A!
+
+
+def test_drill_snapshot_moves_live_and_never_freezes_at_today(tmp_path: Path):
+    """If 1 of 8 queries is still at Today while others dug to 2021-2022, UI must show real % and live cursor date."""
+    from zrc_harvester.config import HarvesterPaths
+    from zrc_harvester.state.store import HarvesterStore
+    from zrc_harvester.ui.server import _collect_snapshot
+
+    paths = HarvesterPaths(tmp_path)
+    paths.state_dir.mkdir(parents=True, exist_ok=True)
+    paths.topics_dir.mkdir(parents=True, exist_ok=True)
+    paths.models_yaml.parent.mkdir(parents=True, exist_ok=True)
+    real_models = Path(__file__).resolve().parents[1] / "models.yaml"
+    paths.models_yaml.write_text(real_models.read_text(encoding="utf-8"), encoding="utf-8")
+    (paths.topics_dir / "t.yaml").write_text(
+        "slug: t\nprompt: test rendering topic\nlimits:\n  backfill_floor_date: '2018-01-01'\n",
+        encoding="utf-8",
+    )
+    store = HarvesterStore(paths.db_path)
+    store.set_watermark("active_topic", "t")
+    # Query 1: still at today
+    store.get_or_create_cursor("t", "github", "q1", "gaussian splatting", "backward", "date_window", {"window_end": "2026-12-08"})
+    store.update_cursor("t", "github", "q1", "backward", cursor={"window_end": "2026-12-08"}, oldest_seen_date="2026-12-01", items_delta=50)
+    # Query 2: dug down to 2021-12-08 and polled MORE recently
+    store.get_or_create_cursor("t", "github", "q2", "multiple importance sampling", "backward", "date_window", {"window_end": "2026-12-08"})
+    store.update_cursor("t", "github", "q2", "backward", cursor={"window_end": "2021-12-08"}, oldest_seen_date="2021-12-10", items_delta=30)
+    # Force q2 to have a strictly newer last_polled_at than q1
+    with store.connect() as conn:
+        conn.execute("UPDATE crawl_cursors SET last_polled_at = 1000.0 WHERE query_key = 'q1'")
+        conn.execute("UPDATE crawl_cursors SET last_polled_at = 2000.0 WHERE query_key = 'q2'")
+    # OpenReview relevance cursor with partial offset=75/150 (50%)
+    store.get_or_create_cursor("t", "openreview", "q3", "neural rendering", "backward", "offset", {"offset": 0})
+    store.update_cursor("t", "openreview", "q3", "backward", cursor={"offset": 75}, items_delta=20)
+
+    snap = _collect_snapshot(paths, tmp_path)
+    gh = next(d for d in snap["drill_progress"] if d["source"] == "github")
+    orv = next(d for d in snap["drill_progress"] if d["source"] == "openreview")
+    assert gh["oldest_date"] == "2021-12-08"
+    assert gh["last_polled_date"] == "2021-12-08"
+    assert gh["last_polled_query"] == "multiple importance sampling"
+    assert gh["percent"] >= 25  # Average of 0% (q1) and ~56% (q2) -> ~28%, NOT frozen at 0%!
+    assert orv["percent"] == 50  # 75/150 -> 50%, NOT frozen at 0%!
+    assert snap["drill_summary"]["live_source"] == "github"
+    assert snap["drill_summary"]["current_digging_date"] == "2021-12-08"
+    assert snap["drill_summary"]["oldest_reached_date"] == "2021-12-08"
+
+
+def test_crossref_handles_invalid_year_without_unbound_error():
+    """Crossref date parser must not raise UnboundLocalError on out-of-range years and must sort by published desc."""
+    import asyncio
+    from zrc_harvester.agents.academic import AcademicAgent
+    from zrc_harvester.config import TopicConfig
+    from zrc_harvester.gateway.pacer import DomainPacerRegistry
+    from zrc_harvester.state.store import HarvesterStore
+
+    class _FakeResp:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self):
+            return {
+                "message": {
+                    "next-cursor": "abc",
+                    "items": [
+                        {
+                            "title": ["Neural Rendering Future Test"],
+                            "DOI": "10.1000/test1",
+                            "URL": "https://doi.org/10.1000/test1",
+                            "container-title": ["SIGGRAPH"],
+                            "abstract": "Neural rendering variance reduction test.",
+                            "published": {"date-parts": [[2099, 1, 1]]},
+                        }
+                    ],
+                }
+            }
+
+    seen_params = {}
+    class _FakeClient:
+        async def get(self, url, params=None):
+            seen_params.update(params or {})
+            return _FakeResp()
+
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        store = HarvesterStore(Path(td) / "s.db")
+        topic = TopicConfig(slug="t", prompt="neural rendering")
+        agent = AcademicAgent(store, topic, DomainPacerRegistry())
+        items, nxt, err, oldest = asyncio.run(
+            agent._execute_crossref(_FakeClient(), "neural rendering", rows=10, cursor="*", extra_filter="from-pub-date:2018-01-01", direction="backward")
+        )
+        assert err is None
+        assert nxt == "abc"
+        assert len(items) == 1
+        assert items[0]["published_date"] is None
+        assert oldest is None
+        assert seen_params["sort"] == "published"
+        assert seen_params["order"] == "desc"
+        assert seen_params["cursor"] == "*"
