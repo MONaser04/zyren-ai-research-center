@@ -260,3 +260,49 @@ def test_ui_recent_items_not_capped_at_1000(tmp_path: Path) -> None:
     ro = HarvesterStore(tmp_path / "state.db", read_only=True)
     loaded = _load_recent_items(paths, ro, watermark="2026-12-07/20-00-00Z_AAAAAA")
     assert len(loaded) == 1050
+
+
+def test_drill_summary_uses_chronological_cursor_date_not_relevance_oldest_date(tmp_path: Path) -> None:
+    """Relevance sources (e.g. OpenReview returning a 1999 hit) must never spoof chronological drill dates."""
+    from zrc_harvester.config import HarvesterPaths
+    from zrc_harvester.ui.server import _collect_snapshot
+
+    paths = HarvesterPaths(tmp_path)
+    paths.state_dir.mkdir(parents=True, exist_ok=True)
+    paths.topics_dir.mkdir(parents=True, exist_ok=True)
+    paths.models_yaml.parent.mkdir(parents=True, exist_ok=True)
+    real_models = Path(__file__).resolve().parents[1] / "models.yaml"
+    paths.models_yaml.write_text(real_models.read_text(encoding="utf-8"), encoding="utf-8")
+    store = HarvesterStore(paths.db_path)
+    store.set_watermark("active_topic", "t1")
+    with store.connect() as conn:
+        # Chronological arXiv cursor currently digging at 2024-06-01 (NOT done yet!)
+        conn.execute(
+            """
+            INSERT INTO crawl_cursors (
+                topic_slug, source, query_key, query_raw, direction, cursor_type,
+                cursor_json, oldest_seen_date, items_yielded_total, status, updated_at
+            ) VALUES (?, ?, ?, ?, 'backward', 'date_window', ?, ?, 120, 'ACTIVE', '2026-12-08T05:00:00Z')
+            """,
+            ("t1", "arxiv", "q1", "restir", '{"window_end": "2024-06-01", "window_days": 180, "start": 0}', "2024-06-01"),
+        )
+        # Relevance OpenReview cursor that happened to see a 1999 paper on page 1
+        conn.execute(
+            """
+            INSERT INTO crawl_cursors (
+                topic_slug, source, query_key, query_raw, direction, cursor_type,
+                cursor_json, oldest_seen_date, items_yielded_total, status, updated_at
+            ) VALUES (?, ?, ?, ?, 'backward', 'offset', ?, ?, 40, 'ACTIVE', '2026-12-08T05:00:00Z')
+            """,
+            ("t1", "openreview", "q1", "restir", '{"offset": 40}', "1999-12-31"),
+        )
+
+    snap = _collect_snapshot(paths, tmp_path)
+    ds = snap["drill_summary"]
+    assert ds["current_digging_date"] == "2024-06-01"
+    assert ds["oldest_reached_date"] == "2024-06-01"  # Must NOT be 1999-12-31!
+    assert ds["all_exhausted"] is False
+    by_src = {d["source"]: d for d in snap["drill_progress"]}
+    assert by_src["arxiv"]["traversal_mode"] == "chronological"
+    assert by_src["openreview"]["traversal_mode"] == "relevance"
+    assert by_src["openreview"]["oldest_date"] is None

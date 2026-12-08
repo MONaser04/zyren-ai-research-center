@@ -173,25 +173,55 @@ function renderSnapshot(snap) {
       ? `Last run: ${relativeTime(lastRun.started_at)} (${lastRun.accepted_count} saved)`
       : "No completed runs yet";
 
+  const drillSum = snap.drill_summary || {};
   const progressWrap = document.getElementById("live-progress-wrap");
   if (busy || contActive) {
     progressWrap.classList.remove("hidden");
     if (busy) {
       const elapsed = Math.max(1, Math.floor(Date.now() / 1000 - (snap.action_state.started_epoch || Date.now() / 1000)));
+      const digHint = drillSum.all_exhausted
+        ? `Checking for new releases (Archive done to ${drillSum.floor_date || "2018-01-01"})`
+        : drillSum.current_digging_date
+          ? `Digging ${drillSum.current_digging_date} → ${drillSum.floor_date || "2018-01-01"}`
+          : "Harvesting Research Live Right Now...";
       document.getElementById("hero-title").textContent = contActive
-        ? `Continuous Mode Active — Running Cycle #${cont.cycle_count}...`
-        : "Harvesting Research Live Right Now...";
+        ? `Cycle #${cont.cycle_count} Active — ${digHint}`
+        : digHint;
       document.getElementById("live-elapsed").textContent = `Active task: ${snap.action_state.last_action} · ${elapsed}s elapsed · Auto-syncing to ZRC`;
     } else {
-      document.getElementById("hero-title").textContent = `Continuous Mode Active — Waiting for Cycle #${(cont.cycle_count || 0) + 1}`;
       const stopTxt = cont.ends_at_epoch > 0 ? `Auto-stops in ${formatCountdown(cont.ends_at_epoch)}` : "Running until you click Stop";
-      document.getElementById("live-elapsed").textContent = `Next cycle in ${formatCountdown(cont.next_cycle_epoch)} · ${stopTxt}`;
+      if (drillSum.all_exhausted) {
+        document.getElementById("hero-title").textContent = `Archive Complete (to ${drillSum.floor_date || "2018-01-01"}) — Watching for New Releases`;
+        document.getElementById("live-elapsed").textContent = `Next fresh-release check in ${formatCountdown(cont.next_cycle_epoch)} · Historical dig 100% done (15m quiet-hour pause avoids API rate limits) · ${stopTxt}`;
+      } else {
+        document.getElementById("hero-title").textContent = `Continuous Mode Active — Waiting for Cycle #${(cont.cycle_count || 0) + 1}`;
+        document.getElementById("live-elapsed").textContent = `Next cycle in ${formatCountdown(cont.next_cycle_epoch)} · ${drillSum.wait_reason || stopTxt}`;
+      }
     }
   } else {
     progressWrap.classList.add("hidden");
-    document.getElementById("hero-title").textContent = sched.enabled
-      ? "Ready — Click Start Continuous Now or Wait for Auto-Schedule"
-      : "Ready — Click Start Continuous Now to Begin Harvesting";
+    document.getElementById("hero-title").textContent = drillSum.all_exhausted
+      ? `Archive Complete to ${drillSum.floor_date || "2018-01-01"} — Watching New Releases`
+      : sched.enabled
+        ? "Ready — Click Start Continuous Now or Wait for Auto-Schedule"
+        : "Ready — Click Start Continuous Now to Begin Harvesting";
+  }
+
+  // Hero Historical Drill Status Strip (always visible!)
+  const drillBar = document.getElementById("hero-drill-strip");
+  if (drillBar) {
+    const pct = Number(drillSum.percent_complete || 0);
+    const doneAll = Boolean(drillSum.all_exhausted);
+    drillBar.classList.toggle("complete", doneAll);
+    const badge = document.getElementById("hero-drill-badge");
+    badge.className = `mini-pill ${doneAll ? "ok" : drillSum.active_sources > 0 ? "busy" : "info"}`;
+    badge.textContent = doneAll ? "✓ ARCHIVE 100%" : drillSum.total_sources > 0 ? `⛏ DIGGING ${pct}%` : "READY TO DIG";
+    document.getElementById("hero-drill-title").textContent = drillSum.status_label || "Historical Backfill Ready";
+    document.getElementById("hero-drill-stats").textContent = drillSum.total_sources > 0
+      ? `${drillSum.exhausted_sources}/${drillSum.total_sources} sources done · ${drillSum.done_queries}/${drillSum.total_queries} queries · ${(drillSum.total_scanned || 0).toLocaleString()} scanned`
+      : "No cursors yet";
+    document.getElementById("hero-drill-fill").style.width = `${pct}%`;
+    document.getElementById("hero-drill-reason").textContent = drillSum.wait_reason || "";
   }
 
   // 4 Simple Human Metrics
@@ -265,6 +295,12 @@ function renderSnapshot(snap) {
   );
 
   // Dual-Direction Backward Drill Progress Strip
+  const drillSecTitle = document.getElementById("drill-section-title");
+  if (drillSecTitle && drillSum.floor_date) {
+    drillSecTitle.textContent = drillSum.all_exhausted
+      ? `Historical Backfill Depth (Today → ${drillSum.floor_date} · 100% Complete)`
+      : `Historical Backfill Depth (Today → ${drillSum.floor_date} · ${drillSum.percent_complete || 0}%)`;
+  }
   const drillEl = document.getElementById("drill-grid");
   const drills = snap.drill_progress || [];
   if (drills.length === 0) {
@@ -272,16 +308,38 @@ function renderSnapshot(snap) {
   } else {
     drillEl.innerHTML = drills
       .map((d) => {
-        const stCls = d.status === "ACTIVE" ? "ok" : d.status === "EXHAUSTED" ? "info" : "warn";
+        const isDone = d.status === "EXHAUSTED";
+        const isChrono = d.traversal_mode === "chronological";
+        const stCls = isDone ? "ok" : d.status === "ACTIVE" ? "busy" : "warn";
+        const stLabel = isDone ? "✓ DONE" : d.status === "ACTIVE" ? "⛏ DIGGING" : "COOLDOWN";
+        const pct = Number(d.percent || (isDone ? 100 : 0));
+        const modeTag = isChrono ? "DATE DRILL" : "RELEVANCE";
+        let dateHeadline = "";
+        if (!isChrono) {
+          dateHeadline = isDone
+            ? `Relevance Sweep Done`
+            : `Query ${d.exhausted_queries || 0}/${d.total_queries || 0} (Relevance)`;
+        } else {
+          dateHeadline = isDone
+            ? d.oldest_date
+              ? `Reached ${d.oldest_date}`
+              : `Reached ${d.floor_date || "2018-01-01"}`
+            : d.active_cursor_date
+              ? `At ${d.active_cursor_date} → ${d.floor_date || "2018-01-01"}`
+              : d.oldest_date
+                ? `At ${d.oldest_date} → ${d.floor_date || "2018-01-01"}`
+                : "Starting at Today";
+        }
         return `<article class="frame-card agent-card">
           <div class="agent-top">
             <strong style="text-transform:uppercase; font-family:var(--font-mono); font-size:0.78rem; color:#A5B4FC;">${esc(d.source)}</strong>
-            <span class="mini-pill ${stCls}">${esc(d.status)}</span>
+            <span class="mini-pill ${stCls}">${esc(stLabel)}</span>
           </div>
-          <div style="font-family:var(--font-display); font-size:1.15rem; font-weight:700; color:var(--ice);">
-            ${esc(d.oldest_date ? `Reached ${d.oldest_date}` : "Starting at Today")}
+          <div style="font-family:var(--font-display); font-size:1.05rem; font-weight:700; color:var(--ice);">
+            ${esc(dateHeadline)}
           </div>
-          <div class="agent-foot">${esc(d.items_scanned)} historical items scanned</div>
+          <div class="drill-mini-rail"><div class="drill-mini-fill ${isDone ? "done" : ""}" style="width:${pct}%"></div></div>
+          <div class="agent-foot">${esc(modeTag)} · ${esc(d.exhausted_queries || 0)}/${esc(d.total_queries || 0)} queries · ${esc((d.items_scanned || 0).toLocaleString())} scanned</div>
         </article>`;
       })
       .join("");

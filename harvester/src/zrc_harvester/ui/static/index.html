@@ -127,6 +127,19 @@
           <div class="mono-muted" id="live-elapsed">Harvest running live...</div>
         </div>
 
+        <!-- Historical Excavation Status Strip (always visible in Hero so user knows exact date & why waiting) -->
+        <div id="hero-drill-strip" class="drill-summary-bar">
+          <div class="drill-summary-top">
+            <div>
+              <span class="mini-pill info" id="hero-drill-badge">HISTORICAL DRILL</span>
+              <strong id="hero-drill-title" class="drill-summary-title">Checking historical excavation depth...</strong>
+            </div>
+            <span class="mono-muted" id="hero-drill-stats">0 / 0 sources</span>
+          </div>
+          <div class="progress-rail drill-rail"><div id="hero-drill-fill" class="drill-fill" style="width:0%"></div></div>
+          <div class="drill-summary-sub" id="hero-drill-reason">Waiting for live status snapshot...</div>
+        </div>
+
         <!-- 4 Simple Human Metrics -->
         <div class="hero-metrics" style="grid-template-columns: repeat(4, 1fr);">
           <div class="metric-tile">
@@ -206,7 +219,7 @@
       <div class="section-head">
         <div>
           <div class="eyebrow">DUAL-DIRECTION EXCAVATOR</div>
-          <h2 class="section-title">Historical Backfill Depth (Newest → 2018)</h2>
+          <h2 class="section-title" id="drill-section-title">Historical Backfill Depth (Newest → 2018)</h2>
         </div>
         <button class="btn btn-ghost btn-sm" onclick="resetCursors()">↺ Reset History Cursors</button>
       </div>
