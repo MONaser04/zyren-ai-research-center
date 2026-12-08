@@ -1,14 +1,15 @@
 <div align="center">
 
-# ŽYREN Harvester (`ZRC Harvester v1.2`)
+# ŽYREN Harvester (`ZRC Harvester v1.3`)
 
-**A Portable, 100% Free Multi-Source, Dual-Direction Autonomous Scientific Research Harvester & Local Mission Control Web UI**
+**A Portable, 100% Free Multi-Source, Fully Multi-Topic Isolated, Dual-Direction Autonomous Scientific Research Harvester & Local Mission Control Web UI**
 
-[![Release](https://img.shields.io/badge/Release-v1.2.1-6366F1?style=for-the-badge)]()
+[![Release](https://img.shields.io/badge/Release-v1.3.0-6366F1?style=for-the-badge)]()
+[![Isolation](https://img.shields.io/badge/Isolation-Schema%20v2%20%7C%20ZRC%20v1.1%20--project-8B5CF6?style=for-the-badge)]()
 [![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-3776AB?style=for-the-badge)]()
 [![Free Sources](https://img.shields.io/badge/Free%20APIs-12%2B%20Multi--Modal%20Sources-10B981?style=for-the-badge)]()
 [![Models](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20(High%20Reasoning)-76B900?style=for-the-badge)]()
-[![Tests](https://img.shields.io/badge/Tests-38%2F38%20Passing-10B981?style=for-the-badge)]()
+[![Tests](https://img.shields.io/badge/Tests-45%2F45%20Passing-10B981?style=for-the-badge)]()
 [![License](https://img.shields.io/badge/License-MIT-0B101E?style=for-the-badge)]()
 
 </div>
@@ -17,15 +18,17 @@
 
 ## Overview
 
-**ŽYREN Harvester (`zrc-harvester`)** is a standalone, cross-platform Python async research engine designed to run **24/7** on any developer workstation with **zero paid APIs and zero local GPU requirements**. It continuously discovers, deduplicates, scores, clusters, downloads, and syncs high-signal scientific papers, LaTeX source bundles, open-source repositories, Hugging Face models/Spaces, conference talks, timestamped video transcripts, and engineering discussions directly into **Zyren Research Center (`ZRC v1.0`)** — or operates cleanly as an independent research archive.
+**ŽYREN Harvester (`zrc-harvester`)** is a standalone, cross-platform Python async research engine designed to run **24/7** on any developer workstation with **zero paid APIs and zero local GPU requirements**. It continuously discovers, deduplicates, scores, clusters, downloads, and syncs high-signal scientific papers, LaTeX source bundles, open-source repositories, Hugging Face models/Spaces, conference talks, timestamped video transcripts, and engineering discussions directly into physically isolated **Zyren Research Center (`ZRC v1.1`)** projects (`--project <topic_slug>`) — or operates cleanly as an independent multi-topic research archive.
 
-Unlike fragile single-page scrapers or paywalled aggregators, **ŽYREN Harvester v1.2** is engineered around five core principles:
+Unlike fragile single-page scrapers or paywalled aggregators, **ŽYREN Harvester v1.3** is engineered around six core principles:
+
+- **Full Multi-Topic & Multi-Project Isolation (`Schema v2` + `ZRC v1.1`):** Compound SQLite primary keys `(topic_slug, item_id)` & `(topic_slug, item_id, model_id, dim)` with automatic zero-loss v1 → v2 migration, topic-scoped `DedupEngine` & `harvest/<topic_slug>/<YYYY-MM-DD>/<slot>/` folders, independent per-topic promotion watermarks (`last_promoted_slot:<topic_slug>`), and automatic `ZRC v1.1` project provisioning (`zrc project create <slug> --exist-ok`) + `--project <topic_slug>` routing — zero cross-topic contamination even when two research fields share interdisciplinary papers.
 
 - **100% Free Multi-Modal Discovery (`12+` Active Sources):** Covers Academic Papers, Technical Videos/Talks (universal **3-Pass YouTube Search** + gaming/mod noise filter + Cross-Modal `oEmbed`), Open-Source Code/Models (GitHub official `/readme` API + HF Hub), and Engineering Communities (full-body+answers Stack Exchange v2.3, strict-acronym HN, Lobste.rs, Blogs RSS) concurrently with zero paid tiers or channel hardcoding.
 - **Dual-Direction Discovery (*Forward Watch + User-Configurable Backward Historical Drill*):** Simultaneously monitors brand-new publications as they drop (*Forward*) while methodically excavating archives backwards to your chosen **`Dig Back To Year`** (`1970–2026`, default `2018-01-01`) using persistent SQLite `crawl_cursors` and **Fair Least-Recently-Polled Modality Round-Robin** scheduling (so papers and code never starve web/Q&A sources).
 - **Relevance-First Hybrid Intelligence (`NVIDIA Nemotron 3.5`):** Uses **Per-Pillar Max-Score Cross-Encoder Reranking** (`<= 8` topic pillars, `HTTP 422` bisection, `>= 0.72` smart-skip), **Fail-Closed `triage_llm`** (re-queuing omitted/errored items safely), source-aware `seen_candidates` (stubs never poison rich primary sources), and recency-neutral historical scoring (`65%` relevance + `35%` impact) so landmark older papers and talks are never penalized for age.
 - **Modality-Stratified Durable SQLite WAL Queue (Zero Dropped Items):** Persists `100%` of relevant discoveries (`#1`, `#11`, `#50`, `#100`...) in `SQLite WAL` with backpressure, per-item atomic crash recovery, `v1`-safe arXiv dedup, promotion watermark safety (never advancing past failed slots), and modality quotas so papers never starve videos, code, or articles.
-- **Local ŽYREN FRAME Mission Control UI (`127.0.0.1:8787`):** Offline, zero-CDN `FastAPI` + `SSE` dashboard with real-time moving per-query drill dates & progress bars (strictly separating true chronological sources from relevance sweeps), interactive **`Dig Back To Year`** control, uncapped full-library Research Feed (`total_feed_items` + `10–90`/page pagination), category counts, `Pending Sync` inspection, 7-mode sorting, topic editing, and CSRF-protected controls.
+- **Local ŽYREN FRAME Mission Control UI (`127.0.0.1:8787`):** Offline, zero-CDN `FastAPI` + `SSE` dashboard with a **Navbar Project Switcher** (`POST /api/topics/switch`, cleanly pausing any active cycle before switching), topic-isolated Live Status / Research Feed / Pending Sync counts by default plus an opt-in **`Scope: All Topics`** view, real-time moving per-query drill dates & progress bars, interactive **`Dig Back To Year`** control, uncapped full-library Research Feed (`total_feed_items` + `10–90`/page pagination), 7-mode sorting, topic editing, and CSRF-protected controls.
 
 ---
 
@@ -51,8 +54,8 @@ flowchart TB
     A1 & A2 & A3 --> DEDUP["4-Tier Deduplication (10.48550/arXiv.* Fix)<br/>+ Direction-Aware Hybrid Ranking (Floor >= 0.55)"]
     DEDUP <--> GW
     DEDUP -->|"100% Relevant -> Durable SQLite Queue"| Q["Modality-Stratified SQLite WAL Queue<br/>QUEUED -> RUNNING -> COMMITTED -> PROMOTED<br/>Zero Silent Drops · Crash Reaper · Cross-Modal Video Promotion"]
-    Q -->|"Typed --auto-promote Bridge"| ZRC["Zyren Research Center (ZRC v1.0)<br/>SQLite FTS5 Vault · Zero Manifest Pollution"]
-    Q -.->|"Read-Only WAL + SSE (127.0.0.1:8787)"| UI["ŽYREN HARVESTER Mission Control UI<br/>Live Status | Research Feed (+ Pending Sync) | Topic & Schedule | System"]
+    Q -->|"Typed --auto-promote (--project <topic_slug>)"| ZRC["Zyren Research Center (ZRC v1.1)<br/>Isolated DB-per-Project + Shared CAS Blobs · Zero Pollution"]
+    Q -.->|"Topic-Scoped Read-Only WAL + SSE (127.0.0.1:8787)"| UI["ŽYREN HARVESTER Mission Control UI<br/>Project Switcher | Live Status | Research Feed (+ Scope Toggle) | Topic & Schedule | System"]
 ```
 
 ---
@@ -105,9 +108,10 @@ Every enabled source is verified free with built-in per-domain politeness pacing
 
 Launch the local dashboard at `http://127.0.0.1:8787` (bound strictly to loopback, read-only SQLite WAL connections, per-session CSRF token):
 
+- **Navbar Project Switcher:** Instantly switch between isolated research projects from any tab (`POST /api/topics/switch`), automatically pausing any running harvest cycle safely and provisioning the matching `ZRC v1.1` project.
 - **Live Status:** One-click **Start Now** (Continuous Stream or fixed `5 / 15 / 60 min` cadence for `6h / 12h / 24h / Unlimited`), **Run 1 Cycle Only**, **Stop Now** (clean process-tree termination), **Dual / Backward / Forward** mode selector, interactive **`Dig Back To Year`** (`1970–2026`) with smart cursor resume, live agent cards, and per-source historical backfill depth cards showing real-time moving per-query progress bars and exact `Now: "<query>" @ <date>` drill indicators.
-- **Research Feed:** Full searchable library with live category badges (**All**, **Papers**, **Code**, **Videos**, **Articles**, and **⏳ Pending Sync** showing `Downloading Now`, `Awaiting ZRC Sync`, and `Queued in SQLite` items with one-click sync), per-source filter counts, **7 sort modes** (Recently Added, Highest Relevance, Publish Date Newest/Oldest, Title A–Z/Z–A, Source), and lightweight **client-side pagination** (`10 / 20 / 30 / 50 / 90` items per page) keeping the browser snappy across hundreds of references.
-- **Topic & Schedule:** Switch or create research topics on the fly (automatically refreshing the weekly AI query plan and 24/7 background schedule) and pause/resume hourly scheduling.
+- **Research Feed:** Topic-isolated searchable library by default (with an opt-in **`Scope: All Topics`** toggle that tags cards with their `topic_slug`), live category badges (**All**, **Papers**, **Code**, **Videos**, **Articles**, and **⏳ Pending Sync** showing `Downloading Now`, `Awaiting ZRC Sync`, and `Queued in SQLite` items with one-click sync), per-source filter counts, **7 sort modes**, and lightweight **client-side pagination** (`10 / 20 / 30 / 50 / 90` items per page).
+- **Topic & Schedule:** Create or edit research topics on the fly (automatically provisioning the isolated `ZRC v1.1` project, refreshing the weekly AI query plan, and updating the 24/7 background schedule) and pause/resume hourly scheduling.
 - **System:** Live NIM RPM & editable daily cap controls, API key boolean presence pills (never prints secret values), disk usage & runtime checks (`yt-dlp`, `Node`/`Deno`), and filterable event logs.
 
 ---
@@ -154,14 +158,14 @@ uv run zrc-harvest doctor
 # Launch the ŽYREN FRAME Mission Control Web UI (http://127.0.0.1:8787)
 uv run zrc-harvest ui
 
-# Run a single Dual-Direction harvest cycle (add --auto-promote --zrc-root /path/to/zrc to sync to ZRC v1.0)
-uv run zrc-harvest run --once --mode dual --drill-pages 4
+# Run a single Dual-Direction harvest cycle (auto-routes to isolated ZRC v1.1 project `--project <topic_slug>`)
+uv run zrc-harvest run --once --mode dual --topic path-tracing-neural-rendering --drill-pages 4 --auto-promote --zrc-root /path/to/zrc
 
 # Inspect or reset historical backward drill cursors
 uv run zrc-harvest cursors --topic path-tracing-neural-rendering
 
-# Manually promote pending committed batches into ZRC v1.0
-uv run zrc-harvest promote --since-watermark --zrc-root /path/to/zrc
+# Manually promote pending committed batches for a specific topic into its isolated ZRC v1.1 project
+uv run zrc-harvest promote --since-watermark --topic path-tracing-neural-rendering --zrc-root /path/to/zrc
 ```
 
 ### 4. Run Automated Tests
@@ -197,15 +201,15 @@ uv run pytest -v
 │   │   ├── pacer.py             # Unified DomainPacerRegistry & split YouTube cooldown breakers
 │   │   └── security.py          # SSRF guards, archive safety, disk guards & atomic Windows I/O
 │   ├── state/
-│   │   ├── store.py             # SQLite WAL schema, cursors, modality-stratified queue & crash reaper
-│   │   ├── dedup.py             # 4-tier dedup, 10.48550/arXiv.* normalization & URL modality routing
+│   │   ├── store.py             # SQLite WAL Schema v2 (compound topic PKs), cursors, queue & crash reaper
+│   │   ├── dedup.py             # Topic-scoped 4-tier dedup, 10.48550/arXiv.* normalization & URL modality routing
 │   │   └── ranker.py            # Direction-aware hybrid ranking & BM25 circuit-breaker fallback
 │   ├── bridge/
-│   │   └── promote.py           # Typed ZRC v1.0 CLI promotion bridge (zero index pollution)
+│   │   └── promote.py           # Typed ZRC v1.1 CLI promotion bridge (--project routing + auto-provisioning)
 │   └── ui/
-│       ├── server.py            # Localhost-only FastAPI + SSE Pub/Sub + read-only WAL snapshots
+│       ├── server.py            # Localhost-only FastAPI + SSE Pub/Sub + topic-scoped RO WAL & /api/topics/switch
 │       └── static/              # Offline ŽYREN FRAME UI (index.html, app.js, styles.css, brand assets)
-└── tests/                       # 38 automated unit & integration tests (pytest + respx)
+└── tests/                       # 45 automated unit, isolation & E2E tests (pytest + respx)
 ```
 
 ---

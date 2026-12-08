@@ -178,8 +178,8 @@ async def test_triage_is_fail_closed_when_llm_omits_item_id(tmp_path: Path) -> N
 
     c1 = {"item_id": "id:good", "canonical_id": "id:good", "source": "arxiv", "modality": "paper", "kind": "pdf", "title": "Good", "canonical_url": "https://a"}
     c2 = {"item_id": "id:omitted", "canonical_id": "id:omitted", "source": "hacker_news", "modality": "web", "kind": "web_article", "title": "Brainrot", "canonical_url": "https://b"}
-    store.upsert_item({**c1, "state": "RUNNING"})
-    store.upsert_item({**c2, "state": "RUNNING"})
+    store.upsert_item({**c1, "state": "RUNNING"}, topic_slug=topic.slug)
+    store.upsert_item({**c2, "state": "RUNNING"}, topic_slug=topic.slug)
 
     from zrc_harvester.agents.orchestrator import TriageBatchResult, TriageItemVerdict
 

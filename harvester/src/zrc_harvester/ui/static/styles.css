@@ -83,6 +83,12 @@ code, pre, .mono-label, .mono-muted { font-family: var(--font-mono); }
 .tab-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--amber); }
 
 .nav-actions { display: flex; align-items: center; gap: 10px; }
+.nav-topic-select {
+  max-width: 230px; min-width: 150px; padding: 6px 10px; font-family: var(--font-mono);
+  font-size: 0.74rem; border-radius: 999px; background: rgba(17, 24, 43, 0.9);
+  border: 1px solid rgba(99, 102, 241, 0.38); color: #C7D2FE; cursor: pointer;
+}
+.nav-topic-select:focus { border-color: var(--indigo); }
 .status-pill {
   display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
   font-size: 0.78rem; font-weight: 600; border: 1px solid var(--border); background: var(--surface);

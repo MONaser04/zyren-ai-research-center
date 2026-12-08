@@ -152,8 +152,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_cur.add_argument("--reset", action="store_true")
     p_cur.add_argument("--source", default=None)
 
-    p_prom = sub.add_parser("promote", help="Promote harvested UTC batches into main ZRC v1.0")
+    p_prom = sub.add_parser("promote", help="Promote harvested UTC batches into isolated ZRC v1.1 projects")
     p_prom.add_argument("target", nargs="?", default=None, help="Optional MANIFEST.json or slot directory")
+    p_prom.add_argument("--topic", default=None, help="Optional topic slug to promote (defaults to all topics)")
     p_prom.add_argument("--since-watermark", action="store_true")
     p_prom.add_argument("--zrc-root", type=Path, default=None)
     p_prom.add_argument("--clone-repos", action="store_true")
@@ -228,7 +229,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         if args.auto_promote and not args.dry_run and res.get("status") == "COMMITTED":
-            prom = promote_since_watermark(paths, store, zrc_root, clone_repos=args.clone_repos)
+            prom = promote_since_watermark(
+                paths, store, zrc_root, clone_repos=args.clone_repos, topic_slug=topic.slug
+            )
             res["auto_promote"] = prom
         print(json.dumps(res, indent=2))
         return 0
@@ -240,9 +243,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.target:
             tpath = Path(args.target)
             mp = tpath / "MANIFEST.json" if tpath.is_dir() else tpath
-            res = promote_manifest(paths, store, mp, zrc_root, clone_repos=args.clone_repos)
+            res = promote_manifest(paths, store, mp, zrc_root, clone_repos=args.clone_repos, topic_slug=args.topic)
         else:
-            res = promote_since_watermark(paths, store, zrc_root, clone_repos=args.clone_repos)
+            res = promote_since_watermark(paths, store, zrc_root, clone_repos=args.clone_repos, topic_slug=args.topic)
         print(json.dumps(res, indent=2))
         return 0
 

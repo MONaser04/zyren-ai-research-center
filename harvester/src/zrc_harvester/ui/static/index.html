@@ -34,6 +34,7 @@
       </nav>
 
       <div class="nav-actions">
+        <select id="nav-topic-select" class="input input-sm nav-topic-select" onchange="switchTopicFromNav(this.value)" aria-label="Active research project" title="Switch active isolated research project"></select>
         <span class="status-pill healthy" id="top-status-pill">
           <span class="pulse-dot" id="top-pulse-dot"></span>
           <span id="top-status-text">All Systems Healthy</span>
@@ -63,7 +64,7 @@
             <div class="eyebrow" id="hero-eyebrow">24/7 AUTONOMOUS HARVESTER · AUTO-SYNC TO ZRC ON</div>
             <h1 class="hero-title" id="hero-title">Standing By — Ready for Next Hourly Run</h1>
             <p class="hero-sub" id="hero-sub">
-              Tracking <strong id="hero-topic">path-tracing-neural-rendering</strong>. New papers, code, and talks are automatically ranked and synced into ZRC v1.0.
+              Tracking isolated project <strong id="hero-topic">path-tracing-neural-rendering</strong>. New papers, code, and talks are automatically ranked and synced into ZRC v1.1.
             </p>
           </div>
           <div class="hero-schedule-box">
@@ -139,7 +140,7 @@
           <div class="progress-steps">
             <span class="step active">1. Discovering Sources</span>
             <span class="step active">2. AI Ranking &amp; Dedup</span>
-            <span class="step active">3. Syncing to ZRC v1.0</span>
+            <span class="step active">3. Syncing to ZRC v1.1</span>
           </div>
           <div class="progress-rail"><div class="progress-indeterminate"></div></div>
           <div class="mono-muted" id="live-elapsed">Harvest running live...</div>
@@ -302,6 +303,9 @@
           <button class="chip" data-mod="web" onclick="setModalityFilter('web', this)">Articles <span class="chip-cnt" id="cnt-web">0</span></button>
           <button class="chip" data-mod="pending" onclick="setModalityFilter('pending', this)">⏳ Pending Sync <span class="chip-cnt" id="cnt-pending">0</span></button>
         </div>
+        <button class="chip" id="btn-feed-scope" onclick="toggleFeedScope()" title="Toggle between active isolated topic and all topics">
+          Scope: Active Topic Only
+        </button>
       </div>
 
       <div id="pending-sync-banner" class="alert-banner hidden" style="margin-bottom: 16px;"></div>
@@ -347,7 +351,7 @@
           <div class="schedule-summary">
             <div class="kv-row"><span>Schedule State</span><strong id="sched-state-val">—</strong></div>
             <div class="kv-row"><span>Next Automatic Run</span><strong id="sched-next-val">—</strong></div>
-            <div class="kv-row"><span>Auto-Sync to ZRC v1.0</span><strong class="text-emerald">Enabled (Automatic)</strong></div>
+            <div class="kv-row"><span>Auto-Sync to ZRC v1.1</span><strong class="text-emerald">Enabled (Isolated Project)</strong></div>
             <div class="kv-row"><span>Last Synced Batch</span><code id="sched-watermark">—</code></div>
           </div>
 
@@ -426,6 +430,6 @@
     </section>
   </main>
 
-  <script src="/static/app.js?v=1.2.1"></script>
+  <script src="/static/app.js?v=1.3.0"></script>
 </body>
 </html>

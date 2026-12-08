@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from zrc_harvester.agents.video import detect_js_runtime
+from zrc_harvester.bridge.promote import ensure_zrc_project
 from zrc_harvester.config import HarvesterPaths, has_secret, list_topics, load_env_safely, load_models_config
 from zrc_harvester.gateway.security import get_disk_usage_gb
 from zrc_harvester.state.store import HarvesterStore
@@ -32,6 +33,10 @@ class TopicUpdateRequest(BaseModel):
     slug: str = Field(min_length=2, max_length=64)
     prompt: str = Field(min_length=10, max_length=4000)
     backfill_floor_date: str | None = Field(default=None, max_length=16)
+
+
+class TopicSwitchRequest(BaseModel):
+    slug: str = Field(min_length=2, max_length=64)
 
 
 class FloorDateUpdateRequest(BaseModel):
@@ -116,23 +121,43 @@ def _query_windows_schedule(force: bool = False) -> dict[str, Any]:
     return dict(data)
 
 
-def _load_recent_items(paths: HarvesterPaths, ro_store: HarvesterStore | None, watermark: str | None) -> list[dict[str, Any]]:
-    """Return harvested items with clean human metadata, summaries, and ZRC sync status (no 1000-item truncation)."""
+def _load_recent_items(
+    paths: HarvesterPaths,
+    ro_store: HarvesterStore | None,
+    watermark: str | None,
+    *,
+    topic_slug: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return harvested items with clean human metadata, summaries, and ZRC sync status (topic-isolated by default)."""
     items_out: list[dict[str, Any]] = []
     if ro_store is not None:
         try:
             with ro_store.connect() as conn:
-                rows = conn.execute(
-                    """
-                    SELECT item_id, kind, modality, source, state, title, canonical_url,
-                           published_date, work_cluster_id, slot_utc, rerank_prob, final_score,
-                           meta_json, updated_at
-                    FROM items
-                    WHERE state IN ('COMMITTED', 'PROMOTED')
-                    ORDER BY updated_at DESC, final_score DESC
-                    LIMIT 50000
-                    """
-                ).fetchall()
+                if topic_slug:
+                    rows = conn.execute(
+                        """
+                        SELECT topic_slug, item_id, kind, modality, source, state, title, canonical_url,
+                               published_date, work_cluster_id, slot_utc, rerank_prob, final_score,
+                               meta_json, updated_at
+                        FROM items
+                        WHERE topic_slug = ? AND state IN ('COMMITTED', 'PROMOTED')
+                        ORDER BY updated_at DESC, final_score DESC
+                        LIMIT 50000
+                        """,
+                        (topic_slug,),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        """
+                        SELECT topic_slug, item_id, kind, modality, source, state, title, canonical_url,
+                               published_date, work_cluster_id, slot_utc, rerank_prob, final_score,
+                               meta_json, updated_at
+                        FROM items
+                        WHERE state IN ('COMMITTED', 'PROMOTED')
+                        ORDER BY updated_at DESC, final_score DESC
+                        LIMIT 50000
+                        """
+                    ).fetchall()
             for r in rows:
                 d = dict(r)
                 try:
@@ -152,27 +177,49 @@ def _load_recent_items(paths: HarvesterPaths, ro_store: HarvesterStore | None, w
     return items_out
 
 
-def _load_pending_items(ro_store: HarvesterStore | None, watermark: str | None) -> list[dict[str, Any]]:
-    """Return all items not yet synced into ZRC v1.0 (RUNNING, unpromoted COMMITTED, and QUEUED)."""
+def _load_pending_items(
+    ro_store: HarvesterStore | None,
+    watermark: str | None,
+    *,
+    topic_slug: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return all items not yet synced into ZRC (RUNNING, unpromoted COMMITTED, and QUEUED), scoped by topic."""
     pending_out: list[dict[str, Any]] = []
     if ro_store is None:
         return pending_out
     try:
         with ro_store.connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT item_id, kind, modality, source, state, title, canonical_url,
-                       published_date, work_cluster_id, slot_utc, rerank_prob, final_score,
-                       meta_json, updated_at
-                FROM items
-                WHERE state IN ('RUNNING', 'QUEUED', 'COMMITTED')
-                ORDER BY
-                    CASE state WHEN 'RUNNING' THEN 0 WHEN 'COMMITTED' THEN 1 ELSE 2 END,
-                    final_score DESC,
-                    updated_at DESC
-                LIMIT 5000
-                """
-            ).fetchall()
+            if topic_slug:
+                rows = conn.execute(
+                    """
+                    SELECT topic_slug, item_id, kind, modality, source, state, title, canonical_url,
+                           published_date, work_cluster_id, slot_utc, rerank_prob, final_score,
+                           meta_json, updated_at
+                    FROM items
+                    WHERE topic_slug = ? AND state IN ('RUNNING', 'QUEUED', 'COMMITTED')
+                    ORDER BY
+                        CASE state WHEN 'RUNNING' THEN 0 WHEN 'COMMITTED' THEN 1 ELSE 2 END,
+                        final_score DESC,
+                        updated_at DESC
+                    LIMIT 5000
+                    """,
+                    (topic_slug,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT topic_slug, item_id, kind, modality, source, state, title, canonical_url,
+                           published_date, work_cluster_id, slot_utc, rerank_prob, final_score,
+                           meta_json, updated_at
+                    FROM items
+                    WHERE state IN ('RUNNING', 'QUEUED', 'COMMITTED')
+                    ORDER BY
+                        CASE state WHEN 'RUNNING' THEN 0 WHEN 'COMMITTED' THEN 1 ELSE 2 END,
+                        final_score DESC,
+                        updated_at DESC
+                    LIMIT 5000
+                    """
+                ).fetchall()
         for r in rows:
             d = dict(r)
             in_zrc = d["state"] == "PROMOTED"
@@ -195,8 +242,8 @@ def _load_pending_items(ro_store: HarvesterStore | None, watermark: str | None) 
     return pending_out
 
 
-def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
-    """Read-only snapshot of live SQLite WAL state, alerts, batches, items, and schedule."""
+def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path, *, scope: str = "topic") -> dict[str, Any]:
+    """Read-only snapshot of live SQLite WAL state, alerts, batches, items, and schedule (topic-isolated by default)."""
     load_env_safely(paths)
     models_cfg = load_models_config(paths)
     topics = list_topics(paths)
@@ -209,13 +256,14 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
     ro_store: HarvesterStore | None = None
     if paths.db_path.is_file():
         ro_store = HarvesterStore(paths.db_path, read_only=True)
+        active_topic = ro_store.get_watermark("active_topic") or (topics[0].slug if topics else "path-tracing-neural-rendering")
+        scope_slug = None if scope == "all" else active_topic
         nim = ro_store.get_nim_telemetry()
         sources = ro_store.get_all_source_health()
-        counts = ro_store.get_item_counts()
-        runs = ro_store.get_recent_runs(limit=20)
+        counts = ro_store.get_item_counts(topic_slug=scope_slug)
+        runs = ro_store.get_recent_runs(limit=20, topic_slug=scope_slug)
         events = ro_store.get_recent_events(limit=60)
-        watermark = ro_store.get_watermark("last_promoted_slot")
-        active_topic = ro_store.get_watermark("active_topic") or (topics[0].slug if topics else "path-tracing-neural-rendering")
+        watermark = ro_store.get_promoted_watermark(active_topic)
     else:
         nim = {
             "rpm_last_60s": 0,
@@ -232,9 +280,23 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         events = []
         watermark = None
         active_topic = topics[0].slug if topics else "path-tracing-neural-rendering"
+        scope_slug = None if scope == "all" else active_topic
 
-    recent_items = _load_recent_items(paths, ro_store, watermark)
-    pending_items = _load_pending_items(ro_store, watermark)
+    recent_items = _load_recent_items(paths, ro_store, watermark, topic_slug=scope_slug)
+    pending_items = _load_pending_items(ro_store, watermark, topic_slug=scope_slug)
+
+    topics_summary: list[dict[str, Any]] = []
+    for t in topics:
+        t_counts = ro_store.get_item_counts(topic_slug=t.slug) if ro_store is not None else {}
+        topics_summary.append(
+            {
+                "slug": t.slug,
+                "promoted": int(t_counts.get("PROMOTED", 0)) + int(t_counts.get("COMMITTED", 0)),
+                "queued": int(t_counts.get("QUEUED", 0)) + int(t_counts.get("RUNNING", 0)),
+                "floor_date": t.limits.backfill_floor_date,
+                "active": t.slug == active_topic,
+            }
+        )
 
     # Summarize Dual-Direction Backward Drill depth per source for the UI
     # STRICT SEPARATION: Only true chronological sources (`date_window`, `epoch_lt`,
@@ -565,24 +627,43 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
 
     batches: list[dict[str, Any]] = []
     if paths.harvest_dir.exists():
-        for mp in sorted(paths.harvest_dir.glob("*/*/MANIFEST.json"), reverse=True)[:30]:
+        cand_manifests: list[Path] = []
+        if scope == "all":
+            cand_manifests.extend(paths.harvest_dir.glob("*/*/*/MANIFEST.json"))
+            cand_manifests.extend(paths.harvest_dir.glob("*/*/MANIFEST.json"))
+        else:
+            topic_dir = paths.harvest_dir / active_topic
+            if topic_dir.exists():
+                cand_manifests.extend(topic_dir.glob("*/*/MANIFEST.json"))
+            cand_manifests.extend(paths.harvest_dir.glob("*/*/MANIFEST.json"))
+        seen_mp: set[Path] = set()
+        for mp in sorted(cand_manifests, key=lambda p: p.stat().st_mtime, reverse=True):
+            if mp in seen_mp:
+                continue
+            seen_mp.add(mp)
             try:
                 m = json.loads(mp.read_text(encoding="utf-8"))
+                m_topic = str(m.get("topic_slug") or "")
+                if scope != "all" and m_topic and m_topic != active_topic:
+                    continue
                 slot = m.get("slot_utc", f"{mp.parent.parent.name}/{mp.parent.name}")
+                t_wm = ro_store.get_promoted_watermark(m_topic or active_topic) if ro_store is not None else watermark
                 batches.append(
                     {
                         "slot_utc": slot,
-                        "topic_slug": m.get("topic_slug", ""),
+                        "topic_slug": m_topic or active_topic,
                         "generated_at": m.get("generated_at", ""),
                         "nim_calls_used": m.get("nim_calls_used", 0),
                         "degraded_mode": m.get("degraded_mode", False),
                         "rerank_model": m.get("rerank_model", ""),
                         "embed_model": m.get("embed_model", ""),
                         "stats": m.get("stats", {}),
-                        "promoted": bool(watermark and slot <= watermark),
+                        "promoted": bool(t_wm and slot <= t_wm),
                         "item_count": len(m.get("items", [])),
                     }
                 )
+                if len(batches) >= 30:
+                    break
             except Exception:
                 continue
 
@@ -591,7 +672,9 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
         "ts_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "overall_status": overall,
         "alerts": alerts,
+        "scope": scope,
         "active_topic": active_topic,
+        "topics_summary": topics_summary,
         "topics_detail": [
             {
                 "slug": t.slug,
@@ -695,7 +778,7 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             except asyncio.CancelledError:
                 pass
 
-    app = FastAPI(title="ŽYREN Harvester v1.0 — Mission Control", lifespan=lifespan)
+    app = FastAPI(title="ŽYREN Harvester v1.3 — Mission Control", lifespan=lifespan)
     app.state.csrf_token = csrf_token
     wake_event = asyncio.Event()
     static_dir = Path(__file__).parent / "static"
@@ -764,22 +847,35 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
         return HTMLResponse(html)
 
     @app.get("/api/snapshot")
-    async def api_snapshot() -> JSONResponse:
-        snap = await asyncio.to_thread(_collect_snapshot, resolved_paths, resolved_zrc)
+    async def api_snapshot(scope: str = "topic") -> JSONResponse:
+        norm_scope = "all" if scope == "all" else "topic"
+        snap = await asyncio.to_thread(_collect_snapshot, resolved_paths, resolved_zrc, scope=norm_scope)
         snap["action_state"] = dict(action_state)
         snap["continuous_state"] = dict(continuous_state)
         return JSONResponse(snap)
 
     @app.get("/api/batch/{day}/{hour}")
-    async def api_batch_detail(day: str, hour: str) -> JSONResponse:
-        if any(c in day + hour for c in ("..", "/", "\\")):
+    async def api_batch_detail(day: str, hour: str, topic: str | None = None) -> JSONResponse:
+        if any(c in (day + hour + (topic or "")) for c in ("..", "/", "\\")):
             raise HTTPException(status_code=400, detail="Invalid slot path")
-        slot_dir = (resolved_paths.harvest_dir / day / hour).resolve()
-        if not str(slot_dir).startswith(str(resolved_paths.harvest_dir.resolve())):
-            raise HTTPException(status_code=400, detail="Invalid slot path")
-        mp = slot_dir / "MANIFEST.json"
-        if not mp.is_file():
+        candidates: list[Path] = []
+        if topic:
+            candidates.append((resolved_paths.harvest_dir / topic / day / hour).resolve())
+        elif resolved_paths.db_path.is_file():
+            active = HarvesterStore(resolved_paths.db_path, read_only=True).get_watermark("active_topic")
+            if active:
+                candidates.append((resolved_paths.harvest_dir / active / day / hour).resolve())
+        candidates.append((resolved_paths.harvest_dir / day / hour).resolve())
+        slot_dir: Path | None = None
+        for cand in candidates:
+            if not str(cand).startswith(str(resolved_paths.harvest_dir.resolve())):
+                raise HTTPException(status_code=400, detail="Invalid slot path")
+            if (cand / "MANIFEST.json").is_file():
+                slot_dir = cand
+                break
+        if slot_dir is None:
             raise HTTPException(status_code=404, detail="Batch manifest not found")
+        mp = slot_dir / "MANIFEST.json"
         manifest = json.loads(mp.read_text(encoding="utf-8"))
         report_path = slot_dir / "HOUR_REPORT.md"
         report = report_path.read_text(encoding="utf-8") if report_path.is_file() else ""
@@ -1132,6 +1228,14 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             f"Saved and activated research topic '{clean_slug}' (floor={new_floor}, resumed={resumed})",
         )
 
+        # Auto-provision matching isolated ZRC v1.1 project DB & vault immediately
+        zrc_ok, _ = await asyncio.to_thread(
+            ensure_zrc_project,
+            resolved_zrc,
+            clean_slug,
+            title=clean_slug.replace("-", " ").title(),
+        )
+
         uv_bin = shutil.which("uv") or "uv"
         task_cmd = (
             f'"{uv_bin}" run --directory "{resolved_paths.harvester_dir}" '
@@ -1146,20 +1250,70 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
             check=False,
         )
         await asyncio.to_thread(_query_windows_schedule, True)
+        zrc_msg = " Isolated ZRC project provisioned." if zrc_ok else ""
         return JSONResponse(
             {
                 "status": "OK",
                 "slug": clean_slug,
                 "topic_file": str(topic_file),
                 "schedule_updated": sched.returncode == 0,
-                "output": f"Topic '{clean_slug}' saved & activated. 24/7 hourly schedule updated.",
+                "zrc_project_ready": zrc_ok,
+                "output": f"Topic '{clean_slug}' saved & activated.{zrc_msg} 24/7 hourly schedule updated.",
+            }
+        )
+
+    @app.post("/api/topics/switch")
+    async def switch_topic(body: TopicSwitchRequest, x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
+        _verify_csrf(x_zrc_csrf)
+        clean_slug = re.sub(r"[^a-z0-9-]+", "-", body.slug.strip().lower()).strip("-")
+        topic_file = (resolved_paths.topics_dir / f"{clean_slug}.yaml").resolve()
+        if not str(topic_file).startswith(str(resolved_paths.topics_dir.resolve())) or not topic_file.is_file():
+            raise HTTPException(status_code=404, detail=f"Topic '{clean_slug}' not found")
+
+        stopped_active = False
+        if loop_task_ref["task"] and not loop_task_ref["task"].done():
+            loop_task_ref["task"].cancel()
+            loop_task_ref["task"] = None
+            stopped_active = True
+        continuous_state["active"] = False
+        continuous_state["phase"] = "idle"
+        continuous_state["next_cycle_epoch"] = 0.0
+        continuous_state["ends_at_epoch"] = 0.0
+        proc = active_proc_ref.get("proc")
+        if proc is not None and proc.returncode is None:
+            active_proc_ref["proc"] = None
+            await _terminate_proc(proc)
+            stopped_active = True
+
+        rw = HarvesterStore(resolved_paths.db_path)
+        rw.set_watermark("active_topic", clean_slug)
+        zrc_ok, _ = await asyncio.to_thread(
+            ensure_zrc_project,
+            resolved_zrc,
+            clean_slug,
+            title=clean_slug.replace("-", " ").title(),
+        )
+        rw.log_event("INFO", "topic_switched", "ui", f"Switched active isolated topic to '{clean_slug}'")
+        extra = " (paused previous active cycle safely)" if stopped_active else ""
+        return JSONResponse(
+            {
+                "status": "OK",
+                "slug": clean_slug,
+                "stopped_active": stopped_active,
+                "zrc_project_ready": zrc_ok,
+                "output": f"Switched Mission Control to isolated topic '{clean_slug}'{extra}.",
             }
         )
 
     @app.post("/api/actions/promote")
     async def action_promote(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:
         _verify_csrf(x_zrc_csrf)
-        return await _dispatch_cli("promote", ["promote", "--since-watermark", "--zrc-root", str(resolved_zrc)])
+        rw = HarvesterStore(resolved_paths.db_path)
+        active = rw.get_watermark("active_topic") or "path-tracing-neural-rendering"
+        return await _dispatch_cli(
+            "promote",
+            ["promote", "--since-watermark", "--topic", active, "--zrc-root", str(resolved_zrc)],
+        )
 
     @app.post("/api/actions/doctor")
     async def action_doctor(x_zrc_csrf: str | None = Header(default=None)) -> JSONResponse:

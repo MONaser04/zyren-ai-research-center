@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-title ZYREN Harvester v1.2 - Mission Control
+title ZYREN Harvester v1.3 - Mission Control
 set "UV_LINK_MODE=copy"
 
 set "ROOT_DIR=%~dp0"
@@ -18,7 +18,7 @@ if exist "%CANDIDATE_ZRC%\AGENTS.md" (
 
 echo.
 echo ================================================================
-echo   ZYREN HARVESTER v1.2 - Mission Control Launcher
+echo   ZYREN HARVESTER v1.3 - Mission Control Launcher
 echo ================================================================
 echo   Workspace : %ROOT_DIR%
 echo   Dashboard : %URL%

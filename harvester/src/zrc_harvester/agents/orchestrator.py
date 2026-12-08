@@ -160,8 +160,12 @@ class HarvesterOrchestrator:
         self.zrc_root = zrc_root
         self.arxiv_pacer = ArxivPacer(3.5)
         self.pacer = DomainPacerRegistry()
-        zrc_db = (zrc_root / ".zrc" / "zrc_index.db") if zrc_root else None
-        self.dedup = DedupEngine(store, zrc_db_path=zrc_db)
+        zrc_db: Path | None = None
+        if zrc_root:
+            proj_db = zrc_root / ".zrc" / "projects" / topic.slug / "zrc_index.db"
+            legacy_db = zrc_root / ".zrc" / "zrc_index.db"
+            zrc_db = proj_db if proj_db.is_file() else (legacy_db if legacy_db.is_file() else proj_db)
+        self.dedup = DedupEngine(store, zrc_db_path=zrc_db, topic_slug=topic.slug)
         self.academic = AcademicAgent(store, topic, arxiv_pacer=self.arxiv_pacer, pacer=self.pacer)
         self.video = VideoAgent(store, topic, pacer=self.pacer)
         self.web_social = WebSocialAgent(store, topic, pacer=self.pacer)
@@ -748,7 +752,7 @@ class HarvesterOrchestrator:
                     if dec.action != "KEEP":
                         dedup_dropped += 1
                         if not dry_run:
-                            self.store.set_item_state(c["item_id"], "DROPPED_DUP")
+                            self.store.set_item_state(c["item_id"], "DROPPED_DUP", topic_slug=self.topic.slug)
                         continue
                     # Intra-batch Tier-4 check: catch identical/near-identical items arriving in the same cycle
                     intra_dup = False
@@ -766,7 +770,7 @@ class HarvesterOrchestrator:
                     if intra_dup:
                         dedup_dropped += 1
                         if not dry_run:
-                            self.store.set_item_state(c["item_id"], "DROPPED_DUP")
+                            self.store.set_item_state(c["item_id"], "DROPPED_DUP", topic_slug=self.topic.slug)
                         continue
                     c["work_cluster_id"] = dec.work_cluster_id
                     c["_vec"] = vec
@@ -839,9 +843,9 @@ class HarvesterOrchestrator:
                     ],
                 }
 
-            # 7. Per-item crash-safe download + immediate incremental commit
+            # 7. Per-item crash-safe download + immediate incremental commit (topic-isolated slot path)
             stage_root = self.paths.staging_dir / run_ulid
-            target_slot_dir = self.paths.harvest_dir / day_str / slot_name
+            target_slot_dir = self.paths.harvest_dir / self.topic.slug / day_str / slot_name
             for sub in ("papers", "videos", "web_social"):
                 (stage_root / sub).mkdir(parents=True, exist_ok=True)
                 (target_slot_dir / sub).mkdir(parents=True, exist_ok=True)
@@ -987,7 +991,7 @@ class HarvesterOrchestrator:
                     verdict = by_id.get(c["item_id"])
                     if verdict is None:
                         # FAIL-CLOSED: omitted item is returned to QUEUED for clean retry rather than sneaking in
-                        self.store.set_item_state(c["item_id"], "QUEUED")
+                        self.store.set_item_state(c["item_id"], "QUEUED", topic_slug=self.topic.slug)
                         self.store.log_event(
                             "WARNING",
                             "triage_omitted_requeued",
@@ -999,14 +1003,14 @@ class HarvesterOrchestrator:
                         self.store.mark_seen_candidate(
                             self.topic.slug, plan_hash, c["canonical_id"], c["source"], "TRIAGE_DROP", c.get("rerank_prob")
                         )
-                        self.store.set_item_state(c["item_id"], "DROPPED_TRIAGE")
+                        self.store.set_item_state(c["item_id"], "DROPPED_TRIAGE", topic_slug=self.topic.slug)
                         continue
                     c["triage_summary"] = verdict.summary
                     kept.append(c)
             except (CircuitOpenError, Exception) as exc:
                 # FAIL-CLOSED: re-queue batch safely instead of dumping unverified items into ZRC
                 for c in batch:
-                    self.store.set_item_state(c["item_id"], "QUEUED")
+                    self.store.set_item_state(c["item_id"], "QUEUED", topic_slug=self.topic.slug)
                 self.store.log_event(
                     "WARNING",
                     "triage_requeued",
@@ -1149,6 +1153,7 @@ class HarvesterOrchestrator:
                 }
                 self.store.upsert_item(
                     {
+                        "topic_slug": self.topic.slug,
                         "item_id": c["item_id"],
                         "canonical_id": c["canonical_id"],
                         "kind": effective_kind,
@@ -1167,15 +1172,19 @@ class HarvesterOrchestrator:
                         "rerank_prob": c.get("rerank_prob"),
                         "final_score": c.get("final_score"),
                         "meta": {
+                            "topic_slug": self.topic.slug,
                             "direction": c.get("direction", "forward"),
                             "scores": c["scores"],
                             "triage_summary": c.get("triage_summary", ""),
                             "extracted_links": c.get("extracted_links", []),
                         },
-                    }
+                    },
+                    topic_slug=self.topic.slug,
                 )
                 if "_vec" in c and embed_model_used != "none":
-                    self.store.save_vector(c["item_id"], embed_model_used, c["modality"], c["_vec"])
+                    self.store.save_vector(
+                        c["item_id"], embed_model_used, c["modality"], c["_vec"], topic_slug=self.topic.slug
+                    )
                 manifest_items.append(mitem)
         return manifest_items
 

@@ -1,3 +1,3 @@
-"""ZRC Harvester v1.0 — 24/7 Portable Autonomous Multi-Source Research Harvester."""
+"""ŽYREN Harvester v1.3 — 24/7 Portable Autonomous Multi-Source Research Harvester with Full Multi-Topic Isolation."""
 
-__version__ = "1.0.0"
+__version__ = "1.3.0"

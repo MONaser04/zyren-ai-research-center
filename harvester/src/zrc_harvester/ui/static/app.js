@@ -7,6 +7,9 @@ let topicsCache = [];
 let topicFormInitialized = false;
 let limitsFormInitialized = false;
 let floorInputInitialized = false;
+let feedScope = "topic";
+let allScopeSnap = null;
+let lastActiveTopic = null;
 
 function formatCountdown(targetEpoch) {
   if (!targetEpoch) return "—";
@@ -74,14 +77,19 @@ function renderResearchCard(item) {
   const summary =
     item.summary ||
     (item.in_zrc
-      ? `Collected from ${item.source} and indexed cleanly in ZRC v1.0.`
+      ? `Collected from ${item.source} and indexed cleanly in ZRC v1.1.`
       : `Saved safely from ${item.source} — pending automatic sync into Zyren Research Center.`);
+  const topicPill =
+    feedScope === "all" && item.topic_slug
+      ? `<span class="mini-pill info">${esc(item.topic_slug)}</span>`
+      : "";
   return `
     <article class="frame-card research-card">
       <div class="research-meta-top">
         <div class="research-badges">
           <span class="mini-pill ${k.cls}">${esc(k.label)}</span>
           <span class="mini-pill ${syncCls}">${esc(syncLabel)}</span>
+          ${topicPill}
         </div>
         <span class="match-badge">${pct}% Relevance Match</span>
       </div>
@@ -158,7 +166,27 @@ function renderSnapshot(snap) {
 
   // Hero: What is happening RIGHT NOW?
   const activeTopic = snap.active_topic || "path-tracing-neural-rendering";
+  if (lastActiveTopic && lastActiveTopic !== activeTopic) {
+    topicFormInitialized = false;
+    floorInputInitialized = false;
+    feedPage = 1;
+    allScopeSnap = null;
+  }
+  lastActiveTopic = activeTopic;
   document.getElementById("hero-topic").textContent = activeTopic;
+
+  // Navbar isolated project switcher
+  const navTopicSel = document.getElementById("nav-topic-select");
+  const topicSums = snap.topics_summary || (snap.topics_detail || []).map((t) => ({ slug: t.slug, promoted: 0 }));
+  if (navTopicSel && topicSums.length > 0 && document.activeElement !== navTopicSel) {
+    navTopicSel.innerHTML = topicSums
+      .map(
+        (t) =>
+          `<option value="${esc(t.slug)}" ${t.slug === activeTopic ? "selected" : ""}>${esc(t.slug)} (${Number(t.promoted || 0)})</option>`
+      )
+      .join("");
+    navTopicSel.value = activeTopic;
+  }
   document.getElementById("hero-next-run").textContent = contActive
     ? cont.phase === "running_cycle"
       ? `Running Cycle #${cont.cycle_count}`
@@ -392,6 +420,8 @@ function renderSnapshot(snap) {
     const cur = topicsCache.find((t) => t.slug === activeTopic) || topicsCache[0];
     document.getElementById("topic-slug").value = cur.slug;
     document.getElementById("topic-prompt").value = cur.prompt;
+    const tf = document.getElementById("topic-floor-date");
+    if (tf) tf.value = cur.backfill_floor_date || "2018-01-01";
     topicFormInitialized = true;
   }
   document.getElementById("sched-state-val").textContent = sched.enabled ? `Active (${sched.status})` : `Paused (${sched.status})`;
@@ -449,8 +479,9 @@ function setModalityFilter(mod, el) {
 
 function renderFullFeed() {
   if (!latestSnap) return;
-  const allItems = latestSnap.recent_items || [];
-  const pendingItems = latestSnap.pending_items || [];
+  const srcSnap = feedScope === "all" && allScopeSnap ? allScopeSnap : latestSnap;
+  const allItems = srcSnap.recent_items || [];
+  const pendingItems = srcSnap.pending_items || [];
 
   // Update live category count badges on every filter button
   const modCounts = { all: allItems.length, paper: 0, code: 0, video: 0, web: 0, pending: pendingItems.length };
@@ -609,6 +640,58 @@ function showToast(title, body) {
 }
 function hideToast() {
   document.getElementById("toast-bar").classList.add("hidden");
+}
+
+async function switchTopicFromNav(slug) {
+  if (!slug || slug === latestSnap?.active_topic) return;
+  showToast("Switching Project...", `Loading isolated workspace for '${slug}'...`);
+  try {
+    const resp = await fetch("/api/topics/switch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ZRC-CSRF": CSRF },
+      body: JSON.stringify({ slug }),
+    });
+    const data = await resp.json();
+    showToast(resp.ok ? `Active Project: ${data.slug}` : `Error (${resp.status})`, data.output || data.detail || "");
+    if (resp.ok) {
+      topicFormInitialized = false;
+      floorInputInitialized = false;
+      feedPage = 1;
+      allScopeSnap = null;
+      const snapResp = await fetch("/api/snapshot");
+      if (snapResp.ok) {
+        renderSnapshot(await snapResp.json());
+      }
+    }
+  } catch (err) {
+    showToast("Switch Failed", String(err));
+  }
+}
+
+async function toggleFeedScope() {
+  const btn = document.getElementById("btn-feed-scope");
+  if (feedScope === "topic") {
+    feedScope = "all";
+    if (btn) {
+      btn.classList.add("active");
+      btn.textContent = "Scope: All Topics (Opt-In)";
+    }
+    try {
+      const resp = await fetch("/api/snapshot?scope=all");
+      if (resp.ok) {
+        allScopeSnap = await resp.json();
+      }
+    } catch (_) {}
+  } else {
+    feedScope = "topic";
+    allScopeSnap = null;
+    if (btn) {
+      btn.classList.remove("active");
+      btn.textContent = "Scope: Active Topic Only";
+    }
+  }
+  feedPage = 1;
+  renderFullFeed();
 }
 
 function onTopicSelect() {

@@ -186,9 +186,12 @@ class DedupDecision:
 class DedupEngine:
     """4-tier deduplication + cross-modal work_cluster_id linker backed by SQLite WAL."""
 
-    def __init__(self, store: HarvesterStore, zrc_db_path: Path | None = None) -> None:
+    def __init__(
+        self, store: HarvesterStore, zrc_db_path: Path | None = None, topic_slug: str | None = None
+    ) -> None:
         self.store = store
         self.zrc_db_path = zrc_db_path
+        self.topic_slug = topic_slug
 
     def _exists_in_zrc_vault(
         self,
@@ -242,21 +245,23 @@ class DedupEngine:
         content_sha256: str | None = None,
         embedding: np.ndarray | None = None,
         embed_model_id: str | None = None,
+        topic_slug: str | None = None,
     ) -> DedupDecision:
+        scope = topic_slug if topic_slug is not None else self.topic_slug
         default_cluster = f"wc_{hashlib.sha256(canonical_id.encode('utf-8')).hexdigest()[:8]}"
 
-        # Tier 0: Already manually ingested into ZRC v1.0 vault
+        # Tier 0: Already manually ingested into target project's ZRC vault
         zrc_hit = self._exists_in_zrc_vault(canonical_id, file_sha256=file_sha256, content_sha256=content_sha256)
         if zrc_hit and not (arxiv_base_id and arxiv_version and arxiv_version > 1):
             return DedupDecision(
                 action="DROP_TIER0_ZRC",
-                reason=f"Already present in ZRC v1.0 vault ({zrc_hit})",
+                reason=f"Already present in ZRC vault ({zrc_hit})",
                 work_cluster_id=default_cluster,
                 matched_item_id=zrc_hit,
             )
 
-        # Tier 1: Canonical ID exact match + arXiv version revision awareness
-        existing = self.store.find_committed_by_canonical(canonical_id)
+        # Tier 1: Canonical ID exact match + arXiv version revision awareness (strictly topic-scoped)
+        existing = self.store.find_committed_by_canonical(canonical_id, topic_slug=scope)
         if existing:
             return DedupDecision(
                 action="DROP_TIER1_ID",
@@ -268,7 +273,7 @@ class DedupEngine:
         supersedes_id: str | None = None
         cluster_id = default_cluster
         if arxiv_base_id and arxiv_version is not None:
-            prior_versions = self.store.find_committed_arxiv_versions(arxiv_base_id)
+            prior_versions = self.store.find_committed_arxiv_versions(arxiv_base_id, topic_slug=scope)
             for pv in prior_versions:
                 m = _ARXIV_RE.search(pv["canonical_id"])
                 prev_ver = int(m.group(3)) if (m and m.group(3)) else 1
@@ -283,9 +288,9 @@ class DedupEngine:
                 supersedes_id = pv["item_id"]
                 cluster_id = pv.get("work_cluster_id") or default_cluster
 
-        # Tier 2: Exact file byte SHA-256
+        # Tier 2: Exact file byte SHA-256 (strictly topic-scoped)
         if file_sha256:
-            sha_hit = self.store.find_committed_by_sha(file_sha256=file_sha256)
+            sha_hit = self.store.find_committed_by_sha(file_sha256=file_sha256, topic_slug=scope)
             if sha_hit:
                 return DedupDecision(
                     action="DROP_TIER2_SHA",
@@ -294,9 +299,9 @@ class DedupEngine:
                     matched_item_id=sha_hit["item_id"],
                 )
 
-        # Tier 3: Normalized full-text SHA-256
+        # Tier 3: Normalized full-text SHA-256 (strictly topic-scoped)
         if content_sha256:
-            txt_hit = self.store.find_committed_by_sha(content_sha256=content_sha256)
+            txt_hit = self.store.find_committed_by_sha(content_sha256=content_sha256, topic_slug=scope)
             if txt_hit and not titles_have_distinct_identity(
                 title, txt_hit["title"], canonical_id, txt_hit["canonical_id"]
             ):
@@ -307,13 +312,13 @@ class DedupEngine:
                     matched_item_id=txt_hit["item_id"],
                 )
 
-        # Tier 4: Modality-Partitioned Soft Clustering (NEVER hard-drops across modalities!)
+        # Tier 4: Modality-Partitioned Soft Clustering (strictly topic-scoped; NEVER drops across modalities!)
         if embedding is not None and embed_model_id and embedding.size > 0:
             vec = np.asarray(embedding, dtype=np.float32)
             norm = float(np.linalg.norm(vec))
             if norm > 0:
                 vec = vec / norm
-            existing_vecs = self.store.load_vectors(embed_model_id, int(vec.shape[0]))
+            existing_vecs = self.store.load_vectors(embed_model_id, int(vec.shape[0]), topic_slug=scope)
             best_sim = -1.0
             best_match: tuple[str, str] | None = None
             for other_id, other_mod, other_vec in existing_vecs:
@@ -327,7 +332,12 @@ class DedupEngine:
             if best_match and best_sim >= 0.78:
                 other_id, other_mod = best_match
                 with self.store.connect() as conn:
-                    other_row = conn.execute("SELECT * FROM items WHERE item_id = ?", (other_id,)).fetchone()
+                    if scope is not None:
+                        other_row = conn.execute(
+                            "SELECT * FROM items WHERE topic_slug = ? AND item_id = ?", (scope, other_id)
+                        ).fetchone()
+                    else:
+                        other_row = conn.execute("SELECT * FROM items WHERE item_id = ?", (other_id,)).fetchone()
                 if other_row:
                     other_dict = dict(other_row)
                     other_cluster = other_dict.get("work_cluster_id") or cluster_id

@@ -62,7 +62,8 @@ CREATE TABLE IF NOT EXISTS source_budget (
 );
 
 CREATE TABLE IF NOT EXISTS items (
-    item_id TEXT PRIMARY KEY,
+    topic_slug TEXT NOT NULL DEFAULT '',
+    item_id TEXT NOT NULL,
     canonical_id TEXT NOT NULL,
     kind TEXT NOT NULL,
     modality TEXT NOT NULL,
@@ -81,7 +82,8 @@ CREATE TABLE IF NOT EXISTS items (
     final_score REAL,
     meta_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (topic_slug, item_id)
 );
 CREATE INDEX IF NOT EXISTS idx_items_canonical_id ON items(canonical_id);
 CREATE INDEX IF NOT EXISTS idx_items_file_sha ON items(file_sha256);
@@ -91,13 +93,14 @@ CREATE INDEX IF NOT EXISTS idx_items_slot ON items(slot_utc);
 CREATE INDEX IF NOT EXISTS idx_items_cluster ON items(work_cluster_id);
 
 CREATE TABLE IF NOT EXISTS vectors (
+    topic_slug TEXT NOT NULL DEFAULT '',
     item_id TEXT NOT NULL,
     model_id TEXT NOT NULL,
     dim INTEGER NOT NULL,
     modality TEXT NOT NULL,
     vec_blob BLOB NOT NULL,
     created_at TEXT NOT NULL,
-    PRIMARY KEY (item_id, model_id, dim)
+    PRIMARY KEY (topic_slug, item_id, model_id, dim)
 );
 CREATE INDEX IF NOT EXISTS idx_vectors_namespace ON vectors(model_id, dim, modality);
 
@@ -203,11 +206,134 @@ class HarvesterStore:
     def _init_schema(self) -> None:
         with self.connect() as conn:
             conn.executescript(SCHEMA_SQL)
-            # Idempotent migration: add topic_slug to items for topic-isolated durable queues
-            cols = {r["name"] for r in conn.execute("PRAGMA table_info(items)").fetchall()}
-            if "topic_slug" not in cols:
+            # Zero-loss in-place Schema v1 -> v2 migration: compound PRIMARY KEY (topic_slug, item_id)
+            item_info = {r["name"]: dict(r) for r in conn.execute("PRAGMA table_info(items)").fetchall()}
+            if "topic_slug" not in item_info:
                 conn.execute("ALTER TABLE items ADD COLUMN topic_slug TEXT NOT NULL DEFAULT ''")
-                conn.execute("CREATE INDEX IF NOT EXISTS idx_items_topic_state ON items(topic_slug, state)")
+                item_info = {r["name"]: dict(r) for r in conn.execute("PRAGMA table_info(items)").fetchall()}
+
+            needs_items_v2 = int(item_info.get("topic_slug", {}).get("pk") or 0) == 0
+            vec_info = {r["name"]: dict(r) for r in conn.execute("PRAGMA table_info(vectors)").fetchall()}
+            needs_vecs_v2 = ("topic_slug" not in vec_info) or int(vec_info.get("topic_slug", {}).get("pk") or 0) == 0
+
+            if needs_items_v2 or needs_vecs_v2:
+                wm_row = conn.execute("SELECT value FROM watermarks WHERE key = 'active_topic'").fetchone()
+                default_slug = str(wm_row["value"]).strip() if (wm_row and wm_row["value"]) else "path-tracing-neural-rendering"
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    if needs_items_v2:
+                        conn.execute(
+                            """
+                            CREATE TABLE items_v2 (
+                                topic_slug TEXT NOT NULL DEFAULT '',
+                                item_id TEXT NOT NULL,
+                                canonical_id TEXT NOT NULL,
+                                kind TEXT NOT NULL,
+                                modality TEXT NOT NULL,
+                                source TEXT NOT NULL,
+                                state TEXT NOT NULL DEFAULT 'DISCOVERED',
+                                title TEXT NOT NULL,
+                                canonical_url TEXT NOT NULL,
+                                published_date TEXT,
+                                file_sha256 TEXT,
+                                content_sha256 TEXT,
+                                work_cluster_id TEXT,
+                                supersedes_item_id TEXT,
+                                slot_utc TEXT,
+                                local_path TEXT,
+                                rerank_prob REAL,
+                                final_score REAL,
+                                meta_json TEXT NOT NULL DEFAULT '{}',
+                                created_at TEXT NOT NULL,
+                                updated_at TEXT NOT NULL,
+                                PRIMARY KEY (topic_slug, item_id)
+                            )
+                            """
+                        )
+                        conn.execute(
+                            """
+                            INSERT OR REPLACE INTO items_v2 (
+                                topic_slug, item_id, canonical_id, kind, modality, source, state, title,
+                                canonical_url, published_date, file_sha256, content_sha256,
+                                work_cluster_id, supersedes_item_id, slot_utc, local_path,
+                                rerank_prob, final_score, meta_json, created_at, updated_at
+                            )
+                            SELECT
+                                CASE WHEN COALESCE(topic_slug, '') = '' THEN ? ELSE topic_slug END,
+                                item_id, canonical_id, kind, modality, source, state, title,
+                                canonical_url, published_date, file_sha256, content_sha256,
+                                work_cluster_id, supersedes_item_id, slot_utc, local_path,
+                                rerank_prob, final_score, meta_json, created_at, updated_at
+                            FROM items
+                            """,
+                            (default_slug,),
+                        )
+                        conn.execute("DROP TABLE items")
+                        conn.execute("ALTER TABLE items_v2 RENAME TO items")
+
+                    if needs_vecs_v2:
+                        conn.execute(
+                            """
+                            CREATE TABLE vectors_v2 (
+                                topic_slug TEXT NOT NULL DEFAULT '',
+                                item_id TEXT NOT NULL,
+                                model_id TEXT NOT NULL,
+                                dim INTEGER NOT NULL,
+                                modality TEXT NOT NULL,
+                                vec_blob BLOB NOT NULL,
+                                created_at TEXT NOT NULL,
+                                PRIMARY KEY (topic_slug, item_id, model_id, dim)
+                            )
+                            """
+                        )
+                        if "topic_slug" in vec_info:
+                            conn.execute(
+                                """
+                                INSERT OR REPLACE INTO vectors_v2 (topic_slug, item_id, model_id, dim, modality, vec_blob, created_at)
+                                SELECT
+                                    CASE WHEN COALESCE(v.topic_slug, '') = '' THEN COALESCE(i.topic_slug, ?) ELSE v.topic_slug END,
+                                    v.item_id, v.model_id, v.dim, v.modality, v.vec_blob, v.created_at
+                                FROM vectors v
+                                LEFT JOIN items i ON i.item_id = v.item_id
+                                """,
+                                (default_slug,),
+                            )
+                        else:
+                            conn.execute(
+                                """
+                                INSERT OR REPLACE INTO vectors_v2 (topic_slug, item_id, model_id, dim, modality, vec_blob, created_at)
+                                SELECT
+                                    COALESCE(i.topic_slug, ?),
+                                    v.item_id, v.model_id, v.dim, v.modality, v.vec_blob, v.created_at
+                                FROM vectors v
+                                LEFT JOIN items i ON i.item_id = v.item_id
+                                """,
+                                (default_slug,),
+                            )
+                        conn.execute("DROP TABLE vectors")
+                        conn.execute("ALTER TABLE vectors_v2 RENAME TO vectors")
+
+                    # Mirror legacy last_promoted_slot into topic-scoped watermark if missing
+                    legacy_wm = conn.execute("SELECT value FROM watermarks WHERE key = 'last_promoted_slot'").fetchone()
+                    if legacy_wm and legacy_wm["value"]:
+                        conn.execute(
+                            "INSERT OR IGNORE INTO watermarks (key, value, updated_at) VALUES (?, ?, ?)",
+                            (f"last_promoted_slot:{default_slug}", legacy_wm["value"], utc_now_iso()),
+                        )
+                    conn.execute("COMMIT")
+                except Exception:
+                    conn.execute("ROLLBACK")
+                    raise
+
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_items_topic_state ON items(topic_slug, state, updated_at DESC)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_items_topic_canon ON items(topic_slug, canonical_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_items_canonical_id ON items(canonical_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_items_file_sha ON items(file_sha256)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_items_content_sha ON items(content_sha256)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_items_state ON items(state)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_items_slot ON items(slot_utc)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_items_cluster ON items(work_cluster_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_vectors_topic_ns ON vectors(topic_slug, model_id, dim, modality)")
 
     def checkpoint(self) -> None:
         if self.read_only:
@@ -626,25 +752,57 @@ class HarvesterStore:
                 ),
             )
 
-    def get_recent_runs(self, limit: int = 30) -> list[dict[str, Any]]:
+    def get_recent_runs(self, limit: int = 30, topic_slug: str | None = None) -> list[dict[str, Any]]:
         with self.connect() as conn:
-            rows = conn.execute("SELECT * FROM runs ORDER BY started_at DESC LIMIT ?", (limit,)).fetchall()
+            if topic_slug:
+                rows = conn.execute(
+                    "SELECT * FROM runs WHERE topic_slug = ? ORDER BY started_at DESC LIMIT ?",
+                    (topic_slug, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM runs ORDER BY started_at DESC LIMIT ?", (limit,)).fetchall()
             return [dict(r) for r in rows]
 
-    # --- Items (2-phase state machine) ---
+    def get_promoted_watermark(self, topic_slug: str | None = None) -> str | None:
+        if topic_slug:
+            scoped = self.get_watermark(f"last_promoted_slot:{topic_slug}")
+            if scoped:
+                return scoped
+            # Legacy fallback only for the default topic before first scoped promotion
+            if topic_slug == "path-tracing-neural-rendering":
+                return self.get_watermark("last_promoted_slot")
+            return None
+        return self.get_watermark("last_promoted_slot")
 
-    def upsert_item(self, item: dict[str, Any]) -> None:
+    def set_promoted_watermark(self, slot_utc: str, topic_slug: str | None = None) -> None:
+        if topic_slug:
+            key = f"last_promoted_slot:{topic_slug}"
+            cur = self.get_watermark(key)
+            if not cur or slot_utc > cur:
+                self.set_watermark(key, slot_utc)
+        cur_global = self.get_watermark("last_promoted_slot")
+        if not cur_global or slot_utc > cur_global:
+            self.set_watermark("last_promoted_slot", slot_utc)
+
+    # --- Items (2-phase state machine, strictly topic-scoped via PK(topic_slug, item_id)) ---
+
+    def upsert_item(self, item: dict[str, Any], topic_slug: str | None = None) -> None:
         now = utc_now_iso()
+        slug = (
+            topic_slug
+            if topic_slug is not None
+            else str(item.get("topic_slug") or (item.get("meta") or {}).get("topic_slug") or "")
+        )
         with self.connect() as conn:
             conn.execute(
                 """
                 INSERT INTO items (
-                    item_id, canonical_id, kind, modality, source, state, title,
+                    topic_slug, item_id, canonical_id, kind, modality, source, state, title,
                     canonical_url, published_date, file_sha256, content_sha256,
                     work_cluster_id, supersedes_item_id, slot_utc, local_path,
                     rerank_prob, final_score, meta_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(item_id) DO UPDATE SET
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(topic_slug, item_id) DO UPDATE SET
                     kind = excluded.kind,
                     state = excluded.state,
                     published_date = COALESCE(NULLIF(excluded.published_date, ''), items.published_date),
@@ -660,6 +818,7 @@ class HarvesterStore:
                     updated_at = excluded.updated_at
                 """,
                 (
+                    slug,
                     item["item_id"],
                     item["canonical_id"],
                     item["kind"],
@@ -683,88 +842,131 @@ class HarvesterStore:
                 ),
             )
 
-    def set_item_state(self, item_id: str, state: str, slot_utc: str | None = None, local_path: str | None = None) -> None:
+    def set_item_state(
+        self,
+        item_id: str,
+        state: str,
+        slot_utc: str | None = None,
+        local_path: str | None = None,
+        topic_slug: str | None = None,
+    ) -> None:
         with self.connect() as conn:
-            conn.execute(
-                """
-                UPDATE items
-                SET state = ?,
-                    slot_utc = COALESCE(?, slot_utc),
-                    local_path = COALESCE(?, local_path),
-                    updated_at = ?
-                WHERE item_id = ?
-                """,
-                (state, slot_utc, local_path, utc_now_iso(), item_id),
-            )
+            if topic_slug is not None:
+                conn.execute(
+                    """
+                    UPDATE items
+                    SET state = ?,
+                        slot_utc = COALESCE(?, slot_utc),
+                        local_path = COALESCE(?, local_path),
+                        updated_at = ?
+                    WHERE topic_slug = ? AND item_id = ?
+                    """,
+                    (state, slot_utc, local_path, utc_now_iso(), topic_slug, item_id),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE items
+                    SET state = ?,
+                        slot_utc = COALESCE(?, slot_utc),
+                        local_path = COALESCE(?, local_path),
+                        updated_at = ?
+                    WHERE item_id = ?
+                    """,
+                    (state, slot_utc, local_path, utc_now_iso(), item_id),
+                )
 
-    def find_committed_by_canonical(self, canonical_id: str) -> dict[str, Any] | None:
+    def find_committed_by_canonical(self, canonical_id: str, topic_slug: str | None = None) -> dict[str, Any] | None:
         with self.connect() as conn:
-            row = conn.execute(
-                """
-                SELECT * FROM items
-                WHERE canonical_id = ? AND state IN ('COMMITTED', 'PROMOTED')
-                LIMIT 1
-                """,
-                (canonical_id,),
-            ).fetchone()
+            if topic_slug:
+                row = conn.execute(
+                    """
+                    SELECT * FROM items
+                    WHERE topic_slug = ? AND canonical_id = ? AND state IN ('COMMITTED', 'PROMOTED')
+                    LIMIT 1
+                    """,
+                    (topic_slug, canonical_id),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    """
+                    SELECT * FROM items
+                    WHERE canonical_id = ? AND state IN ('COMMITTED', 'PROMOTED')
+                    LIMIT 1
+                    """,
+                    (canonical_id,),
+                ).fetchone()
             return dict(row) if row else None
 
-    def find_committed_by_sha(self, file_sha256: str | None = None, content_sha256: str | None = None) -> dict[str, Any] | None:
+    def find_committed_by_sha(
+        self, file_sha256: str | None = None, content_sha256: str | None = None, topic_slug: str | None = None
+    ) -> dict[str, Any] | None:
         with self.connect() as conn:
+            t_clause = "AND topic_slug = ?" if topic_slug else ""
+            t_params = (topic_slug,) if topic_slug else ()
             if file_sha256:
                 row = conn.execute(
-                    "SELECT * FROM items WHERE file_sha256 = ? AND state IN ('COMMITTED', 'PROMOTED') LIMIT 1",
-                    (file_sha256,),
+                    f"SELECT * FROM items WHERE file_sha256 = ? {t_clause} AND state IN ('COMMITTED', 'PROMOTED') LIMIT 1",
+                    (file_sha256, *t_params),
                 ).fetchone()
                 if row:
                     return dict(row)
             if content_sha256:
                 row = conn.execute(
-                    "SELECT * FROM items WHERE content_sha256 = ? AND state IN ('COMMITTED', 'PROMOTED') LIMIT 1",
-                    (content_sha256,),
+                    f"SELECT * FROM items WHERE content_sha256 = ? {t_clause} AND state IN ('COMMITTED', 'PROMOTED') LIMIT 1",
+                    (content_sha256, *t_params),
                 ).fetchone()
                 if row:
                     return dict(row)
             return None
 
-    def find_committed_arxiv_versions(self, base_arxiv_id: str) -> list[dict[str, Any]]:
+    def find_committed_arxiv_versions(self, base_arxiv_id: str, topic_slug: str | None = None) -> list[dict[str, Any]]:
         with self.connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT * FROM items
-                WHERE canonical_id LIKE ? AND state IN ('COMMITTED', 'PROMOTED')
-                """,
-                (f"arxiv:{base_arxiv_id}%",),
-            ).fetchall()
+            if topic_slug:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM items
+                    WHERE topic_slug = ? AND canonical_id LIKE ? AND state IN ('COMMITTED', 'PROMOTED')
+                    """,
+                    (topic_slug, f"arxiv:{base_arxiv_id}%"),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM items
+                    WHERE canonical_id LIKE ? AND state IN ('COMMITTED', 'PROMOTED')
+                    """,
+                    (f"arxiv:{base_arxiv_id}%",),
+                ).fetchall()
             return [dict(r) for r in rows]
 
     # --- Durable Producer-Consumer Queue (ZERO dropped #11+ items + Crash Recovery) ---
 
     def enqueue_item(self, candidate: dict[str, Any], topic_slug: str = "") -> bool:
-        """Persist a relevant candidate into SQLite as QUEUED (never overwrites COMMITTED/PROMOTED)."""
+        """Persist a relevant candidate into SQLite as QUEUED (strictly scoped to topic_slug)."""
         if self.read_only:
             return False
         now = utc_now_iso()
         slug = topic_slug or str(candidate.get("topic_slug") or "")
-        # Store full candidate payload cleanly without numpy arrays
         payload = {k: v for k, v in candidate.items() if not k.startswith("_")}
         if slug:
             payload["topic_slug"] = slug
         with self.connect() as conn:
-            existing = conn.execute("SELECT state FROM items WHERE item_id = ?", (candidate["item_id"],)).fetchone()
+            existing = conn.execute(
+                "SELECT state FROM items WHERE topic_slug = ? AND item_id = ?", (slug, candidate["item_id"])
+            ).fetchone()
             if existing and existing["state"] in ("COMMITTED", "PROMOTED", "RUNNING"):
                 return False
             conn.execute(
                 """
                 INSERT INTO items (
-                    item_id, canonical_id, kind, modality, source, state, title,
+                    topic_slug, item_id, canonical_id, kind, modality, source, state, title,
                     canonical_url, published_date, file_sha256, content_sha256,
                     work_cluster_id, supersedes_item_id, rerank_prob, final_score,
-                    meta_json, topic_slug, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(item_id) DO UPDATE SET
+                    meta_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(topic_slug, item_id) DO UPDATE SET
                     state = 'QUEUED',
-                    topic_slug = COALESCE(NULLIF(excluded.topic_slug, ''), items.topic_slug),
                     work_cluster_id = COALESCE(excluded.work_cluster_id, items.work_cluster_id),
                     rerank_prob = COALESCE(excluded.rerank_prob, items.rerank_prob),
                     final_score = COALESCE(excluded.final_score, items.final_score),
@@ -772,6 +974,7 @@ class HarvesterStore:
                     updated_at = excluded.updated_at
                 """,
                 (
+                    slug,
                     candidate["item_id"],
                     candidate["canonical_id"],
                     candidate["kind"],
@@ -787,7 +990,6 @@ class HarvesterStore:
                     candidate.get("rerank_prob"),
                     candidate.get("final_score"),
                     json.dumps(payload),
-                    slug,
                     now,
                     now,
                 ),
@@ -855,7 +1057,7 @@ class HarvesterStore:
                             continue
                         rows_mod = conn.execute(
                             f"""
-                            SELECT item_id, meta_json, work_cluster_id, rerank_prob, final_score
+                            SELECT topic_slug, item_id, meta_json, work_cluster_id, rerank_prob, final_score
                             FROM items
                             WHERE state = 'QUEUED' AND modality = ? {topic_clause}
                             ORDER BY final_score DESC, created_at ASC
@@ -864,16 +1066,17 @@ class HarvesterStore:
                             (mod, *topic_params, q_cap),
                         ).fetchall()
                         for r in rows_mod:
-                            if r["item_id"] not in picked_ids and len(selected_rows) < limit:
+                            rk = (r["topic_slug"], r["item_id"])
+                            if rk not in picked_ids and len(selected_rows) < limit:
                                 selected_rows.append(r)
-                                picked_ids.add(r["item_id"])
+                                picked_ids.add(rk)
 
                 # Fill remaining slots strictly by highest final_score DESC across all modalities
                 rem = limit - len(selected_rows)
                 if rem > 0:
                     rows_all = conn.execute(
                         f"""
-                        SELECT item_id, meta_json, work_cluster_id, rerank_prob, final_score
+                        SELECT topic_slug, item_id, meta_json, work_cluster_id, rerank_prob, final_score
                         FROM items
                         WHERE state = 'QUEUED' {topic_clause}
                         ORDER BY final_score DESC, created_at ASC
@@ -882,21 +1085,23 @@ class HarvesterStore:
                         (*topic_params, limit + len(picked_ids)),
                     ).fetchall()
                     for r in rows_all:
-                        if r["item_id"] not in picked_ids and len(selected_rows) < limit:
+                        rk = (r["topic_slug"], r["item_id"])
+                        if rk not in picked_ids and len(selected_rows) < limit:
                             selected_rows.append(r)
-                            picked_ids.add(r["item_id"])
+                            picked_ids.add(rk)
 
                 claimed: list[dict[str, Any]] = []
                 for r in selected_rows:
                     conn.execute(
-                        "UPDATE items SET state = 'RUNNING', updated_at = ? WHERE item_id = ?",
-                        (now, r["item_id"]),
+                        "UPDATE items SET state = 'RUNNING', updated_at = ? WHERE topic_slug = ? AND item_id = ?",
+                        (now, r["topic_slug"], r["item_id"]),
                     )
                     try:
                         cand = json.loads(r["meta_json"] or "{}")
                     except json.JSONDecodeError:
                         cand = {}
                     cand["item_id"] = r["item_id"]
+                    cand["topic_slug"] = r["topic_slug"]
                     if r["work_cluster_id"]:
                         cand["work_cluster_id"] = r["work_cluster_id"]
                     if r["rerank_prob"] is not None:
@@ -910,9 +1115,11 @@ class HarvesterStore:
                 conn.execute("ROLLBACK")
                 raise
 
-    # --- Namespaced Embeddings ---
+    # --- Namespaced Embeddings (Topic-Scoped) ---
 
-    def save_vector(self, item_id: str, model_id: str, modality: str, vec: np.ndarray) -> None:
+    def save_vector(
+        self, item_id: str, model_id: str, modality: str, vec: np.ndarray, topic_slug: str = ""
+    ) -> None:
         if self.read_only:
             return
         arr = np.asarray(vec, dtype=np.float32)
@@ -922,27 +1129,42 @@ class HarvesterStore:
         with self.connect() as conn:
             conn.execute(
                 """
-                INSERT INTO vectors (item_id, model_id, dim, modality, vec_blob, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(item_id, model_id, dim) DO UPDATE SET
+                INSERT INTO vectors (topic_slug, item_id, model_id, dim, modality, vec_blob, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(topic_slug, item_id, model_id, dim) DO UPDATE SET
                     vec_blob = excluded.vec_blob, created_at = excluded.created_at
                 """,
-                (item_id, model_id, int(arr.shape[0]), modality, arr.tobytes(), utc_now_iso()),
+                (topic_slug, item_id, model_id, int(arr.shape[0]), modality, arr.tobytes(), utc_now_iso()),
             )
 
-    def load_vectors(self, model_id: str, dim: int, limit: int = 2000) -> list[tuple[str, str, np.ndarray]]:
+    def load_vectors(
+        self, model_id: str, dim: int, limit: int = 2000, topic_slug: str | None = None
+    ) -> list[tuple[str, str, np.ndarray]]:
         with self.connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT v.item_id, v.modality, v.vec_blob
-                FROM vectors v
-                JOIN items i ON i.item_id = v.item_id
-                WHERE v.model_id = ? AND v.dim = ? AND i.state IN ('COMMITTED', 'PROMOTED')
-                ORDER BY v.created_at DESC
-                LIMIT ?
-                """,
-                (model_id, dim, limit),
-            ).fetchall()
+            if topic_slug is not None:
+                rows = conn.execute(
+                    """
+                    SELECT v.item_id, v.modality, v.vec_blob
+                    FROM vectors v
+                    JOIN items i ON i.topic_slug = v.topic_slug AND i.item_id = v.item_id
+                    WHERE v.topic_slug = ? AND v.model_id = ? AND v.dim = ? AND i.state IN ('COMMITTED', 'PROMOTED')
+                    ORDER BY v.created_at DESC
+                    LIMIT ?
+                    """,
+                    (topic_slug, model_id, dim, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT v.item_id, v.modality, v.vec_blob
+                    FROM vectors v
+                    JOIN items i ON i.topic_slug = v.topic_slug AND i.item_id = v.item_id
+                    WHERE v.model_id = ? AND v.dim = ? AND i.state IN ('COMMITTED', 'PROMOTED')
+                    ORDER BY v.created_at DESC
+                    LIMIT ?
+                    """,
+                    (model_id, dim, limit),
+                ).fetchall()
         out: list[tuple[str, str, np.ndarray]] = []
         for r in rows:
             arr = np.frombuffer(r["vec_blob"], dtype=np.float32)
@@ -981,12 +1203,22 @@ class HarvesterStore:
             "circuit_last_error": str(circuit["last_error"]) if circuit else "",
         }
 
-    def get_item_counts(self) -> dict[str, int]:
+    def get_item_counts(self, topic_slug: str | None = None) -> dict[str, int]:
         with self.connect() as conn:
-            rows = conn.execute("SELECT state, COUNT(*) AS c FROM items GROUP BY state").fetchall()
+            if topic_slug:
+                rows = conn.execute(
+                    "SELECT state, COUNT(*) AS c FROM items WHERE topic_slug = ? GROUP BY state",
+                    (topic_slug,),
+                ).fetchall()
+                unpromoted_slots = conn.execute(
+                    "SELECT COUNT(DISTINCT slot_utc) AS c FROM items WHERE topic_slug = ? AND state = 'COMMITTED' AND slot_utc IS NOT NULL",
+                    (topic_slug,),
+                ).fetchone()
+            else:
+                rows = conn.execute("SELECT state, COUNT(*) AS c FROM items GROUP BY state").fetchall()
+                unpromoted_slots = conn.execute(
+                    "SELECT COUNT(DISTINCT slot_utc) AS c FROM items WHERE state = 'COMMITTED' AND slot_utc IS NOT NULL"
+                ).fetchone()
             counts = {str(r["state"]): int(r["c"]) for r in rows}
-            unpromoted_slots = conn.execute(
-                "SELECT COUNT(DISTINCT slot_utc) AS c FROM items WHERE state = 'COMMITTED' AND slot_utc IS NOT NULL"
-            ).fetchone()
             counts["unpromoted_slots"] = int(unpromoted_slots["c"]) if unpromoted_slots else 0
             return counts
