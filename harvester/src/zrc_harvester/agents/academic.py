@@ -678,7 +678,7 @@ class AcademicAgent:
         )
         empty_cnt = int(cur["consecutive_empty_pages"]) + 1 if empty else 0
         # Never mark EXHAUSTED just because 1 page was lexically filtered out while next_cursor is still valid!
-        exhausted = (not next_cursor) or (bool(oldest) and oldest <= floor_str) or (empty_cnt >= self.topic.limits.dry_well_empty_pages)
+        exhausted = (not next_cursor) or (empty_cnt >= self.topic.limits.dry_well_empty_pages)
         self.store.update_cursor(
             self.topic.slug, "crossref", qk, "backward",
             cursor={"cursor": next_cursor}, oldest_seen_date=oldest, items_delta=len(items), empty_page=empty,
@@ -701,12 +701,14 @@ class AcademicAgent:
             "query.bibliographic": query,
             "rows": rows,
             "filter": extra_filter,
-            "sort": "published",
-            "order": "desc",
             "mailto": "research@zyren.local",
         }
         if cursor:
+            # Crossref REST API forbids sort=published with cursor (returns HTTP 400 validation-failure)
             params["cursor"] = cursor
+        else:
+            params["sort"] = "published"
+            params["order"] = "desc"
         try:
             resp = await client.get("https://api.crossref.org/works", params=params)
             if resp.status_code == 429:

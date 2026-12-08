@@ -342,6 +342,5 @@ def test_crossref_handles_invalid_year_without_unbound_error():
         assert len(items) == 1
         assert items[0]["published_date"] is None
         assert oldest is None
-        assert seen_params["sort"] == "published"
-        assert seen_params["order"] == "desc"
+        assert "sort" not in seen_params  # Crossref forbids sort=published with cursor=* (HTTP 400)
         assert seen_params["cursor"] == "*"

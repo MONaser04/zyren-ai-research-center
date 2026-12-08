@@ -238,10 +238,10 @@ def _collect_snapshot(paths: HarvesterPaths, zrc_root: Path) -> dict[str, Any]:
 
     # Summarize Dual-Direction Backward Drill depth per source for the UI
     # STRICT SEPARATION: Only true chronological sources (`date_window`, `epoch_lt`,
-    # or date-desc `keyset_token`: arxiv, github, hacker_news, openalex, crossref)
-    # contribute to the chronological drill date frontier. Relevance/votes sources
-    # (openreview, youtube_search, media_ccc, stackexchange) NEVER spoof drill dates.
-    CHRONO_SOURCES = {"arxiv", "github", "hacker_news", "openalex", "crossref"}
+    # or date-desc `keyset_token`: arxiv, github, hacker_news, openalex)
+    # contribute to the chronological drill date frontier. Relevance/index sources
+    # (crossref cursor, openreview, youtube_search, media_ccc, stackexchange) NEVER spoof drill dates.
+    CHRONO_SOURCES = {"arxiv", "github", "hacker_news", "openalex"}
     active_topic_obj = next((t for t in topics if t.slug == active_topic), None)
     floor_date = getattr(getattr(active_topic_obj, "limits", None), "backfill_floor_date", None) or "2018-01-01"
 
