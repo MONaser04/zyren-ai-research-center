@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions
-title ZYREN Harvester v1.1 - Mission Control
+title ZYREN Harvester v1.2 - Mission Control
+set "UV_LINK_MODE=copy"
 
 set "ROOT_DIR=%~dp0"
 if "%ROOT_DIR:~-1%"=="\" set "ROOT_DIR=%ROOT_DIR:~0,-1%"
@@ -17,7 +18,7 @@ if exist "%CANDIDATE_ZRC%\AGENTS.md" (
 
 echo.
 echo ================================================================
-echo   ZYREN HARVESTER v1.1 - Mission Control Launcher
+echo   ZYREN HARVESTER v1.2 - Mission Control Launcher
 echo ================================================================
 echo   Workspace : %ROOT_DIR%
 echo   Dashboard : %URL%
@@ -52,7 +53,11 @@ echo [INFO] Keep this window open while using the dashboard (Ctrl+C to stop).
 echo.
 
 cd /d "%HARVESTER_DIR%"
-uv run zrc-harvest ui --port %PORT% %ZRC_ARG%
+if exist ".venv\Scripts\python.exe" (
+    .venv\Scripts\python.exe -m zrc_harvester.cli ui --port %PORT% %ZRC_ARG%
+) else (
+    uv run zrc-harvest ui --port %PORT% %ZRC_ARG%
+)
 
 if errorlevel 1 (
     echo.

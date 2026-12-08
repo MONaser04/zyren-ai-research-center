@@ -808,13 +808,32 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
 
         return EventSourceResponse(_gen())
 
-    async def _dispatch_cli(action_name: str, cli_args: list[str]) -> JSONResponse:
+    async def _terminate_proc(proc: asyncio.subprocess.Process | None) -> None:
+        if proc is None or proc.returncode is not None:
+            return
+        try:
+            pid = proc.pid
+            if sys.platform == "win32":
+                await asyncio.to_thread(
+                    subprocess.run, ["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False
+                )
+            else:
+                proc.kill()
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=5.0)
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    async def _dispatch_cli(action_name: str, cli_args: list[str], *, timeout_s: float = 1200.0) -> JSONResponse:
         if action_state["busy"]:
             raise HTTPException(status_code=409, detail="Another control action is currently running")
         action_state["busy"] = True
         action_state["last_action"] = action_name
         action_state["started_epoch"] = time.time()
         action_state["last_output"] = f"Running {action_name}..."
+        proc: asyncio.subprocess.Process | None = None
         try:
             proc = await asyncio.create_subprocess_exec(
                 sys.executable,
@@ -827,7 +846,17 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                 stderr=asyncio.subprocess.PIPE,
             )
             active_proc_ref["proc"] = proc
-            stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=900.0)
+            try:
+                stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
+            except asyncio.TimeoutError:
+                await _terminate_proc(proc)
+                msg = f"Action '{action_name}' exceeded {int(timeout_s)}s timeout and was cleanly terminated; continuing safely."
+                action_state["last_output"] = msg
+                try:
+                    HarvesterStore(resolved_paths.db_path).log_event("WARNING", "cycle_timeout", "ui", msg)
+                except Exception:
+                    pass
+                return JSONResponse({"status": "TIMEOUT", "returncode": -1, "output": msg})
             out_txt = (stdout_b or b"").decode("utf-8", errors="replace").strip()
             err_txt = (stderr_b or b"").decode("utf-8", errors="replace").strip()
             action_state["last_output"] = (out_txt or err_txt)[:4000]
@@ -838,6 +867,9 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                     "output": action_state["last_output"],
                 }
             )
+        except asyncio.CancelledError:
+            await _terminate_proc(proc)
+            raise
         finally:
             active_proc_ref["proc"] = None
             action_state["busy"] = False
@@ -908,22 +940,33 @@ def create_app(paths: HarvesterPaths | None = None, zrc_root: Path | None = None
                     continuous_state["cycle_count"] += 1
                     rw = HarvesterStore(resolved_paths.db_path)
                     active = rw.get_watermark("active_topic") or "path-tracing-neural-rendering"
-                    await _dispatch_cli(
-                        f"{body.mode}_cycle_{continuous_state['cycle_count']}",
-                        [
-                            "run",
-                            "--once",
-                            "--mode",
-                            body.mode,
-                            "--drill-pages",
-                            str(body.drill_pages),
-                            "--auto-promote",
-                            "--topic",
-                            active,
-                            "--zrc-root",
-                            str(resolved_zrc),
-                        ],
-                    )
+                    try:
+                        await _dispatch_cli(
+                            f"{body.mode}_cycle_{continuous_state['cycle_count']}",
+                            [
+                                "run",
+                                "--once",
+                                "--mode",
+                                body.mode,
+                                "--drill-pages",
+                                str(body.drill_pages),
+                                "--auto-promote",
+                                "--topic",
+                                active,
+                                "--zrc-root",
+                                str(resolved_zrc),
+                            ],
+                        )
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as exc:
+                        err_msg = f"Continuous cycle #{continuous_state['cycle_count']} encountered {type(exc).__name__}: {exc}"
+                        action_state["last_output"] = err_msg
+                        try:
+                            rw.log_event("ERROR", "continuous_cycle_error", "ui", err_msg)
+                        except Exception:
+                            pass
+                        await asyncio.sleep(15.0)
                     if not continuous_state["active"]:
                         break
                     if ends_at > 0 and time.time() >= ends_at:

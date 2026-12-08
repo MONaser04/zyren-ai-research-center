@@ -27,8 +27,16 @@ def find_pending_manifests(paths: HarvesterPaths, since_watermark: str | None = 
 
 
 def _run_zrc_cli(zrc_root: Path, args: list[str]) -> tuple[int, str, str]:
-    cmd = ["uv", "run", "zrc", *args]
+    venv_py_win = zrc_root / ".venv" / "Scripts" / "python.exe"
+    venv_py_posix = zrc_root / ".venv" / "bin" / "python"
+    if venv_py_win.is_file():
+        cmd = [str(venv_py_win), "-m", "zrc.cli", *args]
+    elif venv_py_posix.is_file():
+        cmd = [str(venv_py_posix), "-m", "zrc.cli", *args]
+    else:
+        cmd = ["uv", "run", "zrc", *args]
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    env.setdefault("UV_LINK_MODE", "copy")
     proc = subprocess.run(
         cmd,
         cwd=str(zrc_root),
@@ -66,7 +74,24 @@ def promote_manifest(
     failed = 0
     details: list[dict[str, Any]] = []
 
+    # Fast O(1) lookup of items already promoted/dropped so re-scanning a stalled watermark
+    # never wastes minutes re-invoking ZRC CLI on hundreds of already-promoted items.
+    existing_states: dict[str, str] = {}
+    item_ids = [it["item_id"] for it in items if it.get("item_id")]
+    if item_ids:
+        placeholders = ",".join("?" for _ in item_ids)
+        with store.connect() as conn:
+            for row in conn.execute(
+                f"SELECT item_id, state FROM items WHERE item_id IN ({placeholders})", item_ids
+            ).fetchall():
+                existing_states[str(row["item_id"])] = str(row["state"])
+
     for it in items:
+        if existing_states.get(it["item_id"]) in ("PROMOTED", "DROPPED_INVALID_PDF"):
+            skipped += 1
+            details.append({"item_id": it["item_id"], "kind": it.get("kind", ""), "status": "ALREADY_PROMOTED"})
+            continue
+
         kind = it.get("kind", "")
         local_rel = it.get("local_path", "")
         artifact_path = (slot_dir / local_rel).resolve()
