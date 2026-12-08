@@ -1,13 +1,39 @@
-"""Project root discovery, configuration, and budget.yaml models for ZRC v1.0."""
+"""Project root discovery, multi-project workspace resolution, and budget.yaml models for ZRC v1.1."""
 
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Optional
 
 import yaml
 from pydantic import BaseModel, Field
+
+
+_PROJECT_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
+
+
+class ProjectNotFoundError(FileNotFoundError):
+    """Raised when an unknown project slug is requested (reject-by-default isolation)."""
+
+
+def validate_project_slug(slug: str) -> str:
+    clean = str(slug or "").strip().lower()
+    if not _PROJECT_SLUG_RE.fullmatch(clean):
+        raise ValueError(
+            f"Invalid project slug {slug!r}: must be 2-63 lowercase chars [a-z0-9-] starting with alphanumeric."
+        )
+    return clean
+
+
+class ProjectConfig(BaseModel):
+    slug: str
+    title: str
+    description: str = ""
+    domain_pack: Optional[str] = None
+    harvester_topic: Optional[str] = None
+    created_at: str = ""
 
 
 class RunnerBudget(BaseModel):
@@ -39,15 +65,65 @@ class BudgetConfig(BaseModel):
     storage: StorageConfig = Field(default_factory=StorageConfig)
 
 
-class ZRCPaths:
-    """Resolved canonical paths for a ZRC v1.0 workspace."""
+def is_multi_project_workspace(root: Path) -> bool:
+    r = root.resolve()
+    return (r / ".zrc" / "projects").is_dir() or (r / "vault" / "projects").is_dir()
 
-    def __init__(self, root: Path):
+
+def get_active_project(root: Path) -> Optional[str]:
+    ptr = root.resolve() / ".zrc" / "active_project"
+    if ptr.is_file():
+        val = ptr.read_text(encoding="utf-8").strip()
+        if val:
+            return val
+    return None
+
+
+def set_active_project(root: Path, slug: str) -> str:
+    clean = validate_project_slug(slug)
+    r = root.resolve()
+    proj_vault = r / "vault" / "projects" / clean
+    proj_zrc = r / ".zrc" / "projects" / clean
+    if not (proj_vault.is_dir() or proj_zrc.is_dir()):
+        raise ProjectNotFoundError(
+            f"Project '{clean}' does not exist under {r}. Create it first with `zrc project create {clean}`."
+        )
+    ptr = r / ".zrc" / "active_project"
+    ptr.parent.mkdir(parents=True, exist_ok=True)
+    ptr.write_text(clean + "\n", encoding="utf-8")
+    return clean
+
+
+def list_project_slugs(root: Path) -> list[str]:
+    r = root.resolve()
+    slugs: set[str] = set()
+    for base in (r / "vault" / "projects", r / ".zrc" / "projects"):
+        if base.is_dir():
+            for child in base.iterdir():
+                if child.is_dir() and _PROJECT_SLUG_RE.fullmatch(child.name):
+                    slugs.add(child.name)
+    return sorted(slugs)
+
+
+class ZRCPaths:
+    """
+    Resolved canonical paths for a ZRC v1.1 workspace.
+
+    - Shared immutable CAS blobs live at `<root>/.zrc/blobs/` across all projects.
+    - In multi-project mode (when `.zrc/projects/` or `vault/projects/` exists, or `--project` / `ZRC_PROJECT` is set),
+      each project has its own isolated SQLite FTS5 DB (`<root>/.zrc/projects/<slug>/zrc_index.db`)
+      and isolated Git MemFS vault (`<root>/vault/projects/<slug>/`).
+    - Unknown project slugs are hard-rejected (`ProjectNotFoundError`) unless `allow_create=True`.
+    - Legacy single-project workspaces without `projects/` remain 100% backward-compatible.
+    """
+
+    def __init__(self, root: Path, project: Optional[str] = None, *, allow_create: bool = False):
         self.root = root.resolve()
-        self.vault = self.root / "vault"
+        self.vault_root = self.root / "vault"
         self.domains = self.root / "domains"
         self.adapters = self.root / "adapters"
         self.zrc_dir = self.root / ".zrc"
+        # Shared Content-Addressable Storage (CAS) & runtime across all projects
         self.blobs = self.zrc_dir / "blobs"
         self.runtime = self.zrc_dir / "runtime"
         self.zoom_cache = self.blobs / "zoom_cache"
@@ -55,7 +131,46 @@ class ZRCPaths:
         self.runs_blobs = self.blobs / "runs"
         self.keys_dir = self.zrc_dir / "keys"
         self.quarantine = self.zrc_dir / "quarantine"
-        self.db_path = self.zrc_dir / "zrc_index.db"
+        self.projects_zrc_dir = self.zrc_dir / "projects"
+        self.projects_vault_dir = self.vault_root / "projects"
+        self.active_project_file = self.zrc_dir / "active_project"
+        self.budget_file = self.root / "budget.yaml"
+
+        env_project = (os.environ.get("ZRC_PROJECT") or "").strip() or None
+        explicit_project = (project or "").strip() or env_project
+        multi_mode = is_multi_project_workspace(self.root) or bool(explicit_project)
+
+        if multi_mode:
+            resolved_slug = explicit_project or get_active_project(self.root)
+            if not resolved_slug:
+                existing = list_project_slugs(self.root)
+                if len(existing) == 1:
+                    resolved_slug = existing[0]
+                else:
+                    raise ProjectNotFoundError(
+                        "No active project selected. Pass `--project <slug>` or run `zrc project use <slug>`."
+                    )
+            clean_slug = validate_project_slug(resolved_slug)
+            proj_vault = self.projects_vault_dir / clean_slug
+            proj_zrc = self.projects_zrc_dir / clean_slug
+            if not allow_create and not (proj_vault.is_dir() or proj_zrc.is_dir()):
+                raise ProjectNotFoundError(
+                    f"Unknown ZRC project '{clean_slug}'. Available: {list_project_slugs(self.root)}. "
+                    f"Run `zrc project create {clean_slug}` first (reject-by-default isolation)."
+                )
+            self.project_slug: Optional[str] = clean_slug
+            self.vault = proj_vault
+            self.project_zrc_dir = proj_zrc
+            self.db_path = proj_zrc / "zrc_index.db"
+            self.project_yaml = proj_vault / "project.yaml"
+        else:
+            # Legacy single-project layout (backward-compatible for existing tests/workspaces)
+            self.project_slug = None
+            self.vault = self.vault_root
+            self.project_zrc_dir = self.zrc_dir
+            self.db_path = self.zrc_dir / "zrc_index.db"
+            self.project_yaml = self.vault_root / "project.yaml"
+
         self.sources_lock = self.vault / "sources.lock.json"
         self.drafts = self.vault / "drafts"
         self.ledger_runs = self.vault / "ledger" / "runs"
@@ -64,13 +179,13 @@ class ZRCPaths:
         self.dead_ends = self.vault / "DEAD_ENDS.md"
         self.lessons = self.vault / "LESSONS.md"
         self.hypotheses_md = self.vault / "HYPOTHESES.md"
-        self.budget_file = self.root / "budget.yaml"
 
     def ensure_dirs(self) -> None:
         for d in (
             self.vault,
             self.domains,
             self.zrc_dir,
+            self.project_zrc_dir,
             self.blobs,
             self.runtime,
             self.zoom_cache,

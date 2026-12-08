@@ -617,10 +617,14 @@ def sanitize_vault(
         }
 
     purged: list[dict[str, Any]] = []
+    from zrc.storage.projects import count_blob_references
+
     for item in before["polluted_sources"]:
         sid = item["source_id"]
         src = db.get_source(sid)
-        bp = (paths.root / src["blob_path"]).resolve() if (src and src.get("blob_path")) else None
+        rel_blob = str(src.get("blob_path") or "") if src else ""
+        shared_refs = count_blob_references(paths.root, rel_blob, exclude_project=paths.project_slug) if rel_blob else 0
+        bp = (paths.root / rel_blob).resolve() if (rel_blob and shared_refs == 0) else None
         q_dir = quarantine_artifact(
             paths,
             source_id=sid,
@@ -634,6 +638,7 @@ def sanitize_vault(
             {
                 "source_id": sid,
                 "reasons": item.get("reasons", []),
+                "blob_preserved_shared": shared_refs > 0,
                 "quarantine_dir": str(q_dir.relative_to(paths.root)).replace("\\", "/"),
             }
         )

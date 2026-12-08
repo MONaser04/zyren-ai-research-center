@@ -10,6 +10,8 @@ build/
 
 # ZRC local blobs, indices, caches, and runtime locks (strict Git vs. Blob split)
 .zrc/blobs/
+.zrc/projects/
+.zrc/active_project
 .zrc/runtime/
 .zrc/quarantine/
 .zrc/*.db
@@ -19,6 +21,7 @@ build/
 .zrc/*.lock
 .zrc/keys/
 vault/drafts/
+vault/projects/*/drafts/
 
 # ZRC Harvester runtime artifacts & state (strictly untracked)
 harvest/

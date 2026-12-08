@@ -21,23 +21,23 @@
     },
     {
       "action": "edit",
-      "resource": "*vault/ledger/runs/*",
+      "resource": "*ledger/runs/*",
       "effect": "deny"
     },
     {
       "action": "edit",
-      "resource": "*vault\\ledger\\runs\\*",
+      "resource": "*ledger\\runs\\*",
       "effect": "deny"
     },
     {
       "action": "edit",
-      "resource": "*vault/sources.lock.json",
+      "resource": "*sources.lock.json",
       "effect": "deny"
     },
     {
-      "action": "edit",
-      "resource": "*vault\\sources.lock.json",
-      "effect": "deny"
+      "action": "shell",
+      "resource": "uv run zrc project*",
+      "effect": "allow"
     },
     {
       "action": "shell",

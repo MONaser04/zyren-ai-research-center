@@ -18,8 +18,8 @@ os.environ.setdefault("PYTHONUTF8", "1")
 PROTECTED_SEGMENTS = (
     "/verifiers/",
     "/eval.py",
-    "/vault/ledger/runs/",
-    "/vault/sources.lock.json",
+    "/ledger/runs/",
+    "/sources.lock.json",
     "/sealed_suite/",
     "/sealed/",
 )

@@ -28,8 +28,9 @@ def _setup_isolated_workspace(tmp_path: Path) -> ZRCPaths:
     shutil.copy2(REPO_ROOT / "AGENTS.md", tmp_path / "AGENTS.md")
     paths = ZRCPaths(tmp_path)
     paths.ensure_dirs()
-    shutil.copy2(REPO_ROOT / "vault" / "ANCHOR_SPEC.md", paths.anchor_spec)
-    shutil.copy2(REPO_ROOT / "vault" / "DEAD_ENDS.md", paths.dead_ends)
+    repo_paths = ZRCPaths(REPO_ROOT)
+    shutil.copy2(repo_paths.anchor_spec, paths.anchor_spec)
+    shutil.copy2(repo_paths.dead_ends, paths.dead_ends)
     return paths
 
 

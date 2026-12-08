@@ -1,13 +1,13 @@
 <div align="center">
 
-# ŽYREN Harvester (`ZRC Harvester v1.2`) — 24/7 Dual-Direction Multi-Modal Research Engine
+# ŽYREN Harvester (`ZRC Harvester v1.3`) — 24/7 Multi-Topic Isolated Dual-Direction Research Engine
 
-**A Portable, 100% Free Multi-Source, Rate-Limit-Safe, Dual-Direction (*Forward Watch + Backward Historical Drill*) Research Harvester with a Modality-Stratified SQLite WAL Queue & ŽYREN FRAME Mission Control UI**
+**A Portable, 100% Free Multi-Source, Fully Multi-Topic Isolated, Rate-Limit-Safe, Dual-Direction (*Forward Watch + Backward Historical Drill*) Research Harvester with a Modality-Stratified SQLite WAL Queue & ŽYREN FRAME Mission Control UI**
 
-[![Status](https://img.shields.io/badge/Status-v1.2.1%20Live%20%7C%2038%2F38%20Tests-10B981?style=for-the-badge)]()
-[![Sources](https://img.shields.io/badge/Free%20Sources-12%2B%20Multi--Modal%20APIs-6366F1?style=for-the-badge)]()
+[![Status](https://img.shields.io/badge/Status-v1.3.0%20Live%20%7C%2045%2F45%20Tests-10B981?style=for-the-badge)]()
+[![Isolation](https://img.shields.io/badge/Isolation-Schema%20v2%20%7C%20ZRC%20v1.1%20--project-6366F1?style=for-the-badge)]()
+[![Sources](https://img.shields.io/badge/Free%20Sources-12%2B%20Multi--Modal%20APIs-0EA5E9?style=for-the-badge)]()
 [![Models](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20(High%20Reasoning)-76B900?style=for-the-badge)]()
-[![Rate Limit](https://img.shields.io/badge/Safety-30%20RPM%20%7C%20DomainPacer%20%7C%20YT%20Breaker-8B5CF6?style=for-the-badge)]()
 [![UI](https://img.shields.io/badge/Mission%20Control-%C5%BDYREN%20FRAME%20Web%20UI-0B101E?style=for-the-badge)]()
 
 </div>
@@ -16,9 +16,14 @@
 
 ## Executive Overview
 
-**ŽYREN Harvester (`v1.2.1`)** is a standalone, 100% portable Python 3.12 async subsystem living on Git branch **`harvester`** inside an isolated `git worktree` (`d:\PROJECTS\zrc-harvester-wt`). It continuously discovers, scores, deduplicates, clusters, downloads, and automatically promotes high-signal scientific papers, LaTeX sources, PDFs, open-source repositories, conference talks, and technical articles directly into **Zyren Research Center (`ZRC v1.0`)** without consuming your interactive Antigravity / Gemini quota.
+**ŽYREN Harvester (`v1.3.0`)** is a standalone, 100% portable Python 3.12 async subsystem living on Git branch **`harvester`** inside an isolated `git worktree` (`d:\PROJECTS\zrc-harvester-wt`). It continuously discovers, scores, deduplicates, clusters, downloads, and automatically promotes high-signal scientific papers, LaTeX sources, PDFs, open-source repositories, conference talks, and technical articles directly into each topic's physically isolated **Zyren Research Center (`ZRC v1.1`)** project (`--project <topic_slug>`) without consuming your interactive Antigravity / Gemini quota.
 
 ### Core Production Capabilities (Verified Live)
+- **Full End-to-End Multi-Topic & Multi-Project Isolation (`v1.3.0` + `ZRC v1.1`):**
+  - **SQLite Schema v2 Compound Keys:** `items` (`PRIMARY KEY (topic_slug, item_id)`) and `vectors` (`PRIMARY KEY (topic_slug, item_id, model_id, dim)`) with automatic zero-loss in-place migration (verified live across `3,421` items & `2,218` vectors with `0` lost rows) — allowing interdisciplinary bridge papers to exist independently in multiple research projects without cross-topic collisions.
+  - **Topic-Scoped Dedup, Slots & Independent Watermarks:** `DedupEngine` checks Tier 0–4 strictly against the active topic and its target `.zrc/projects/<topic_slug>/zrc_index.db`, writes slots to `harvest/<topic_slug>/<YYYY-MM-DD>/<slot>/`, and tracks independent `last_promoted_slot:<topic_slug>` watermarks so advancing Topic A never skips Topic B.
+  - **Auto-Provisioning `ZRC v1.1` Promotion Bridge:** Creating/saving or switching a topic automatically provisions `.zrc/projects/<slug>/zrc_index.db` + `vault/projects/<slug>/` (`zrc project create <slug> --exist-ok`), routes every promoted item with `--project <topic_slug>`, and skips already-`PROMOTED` rows in O(1).
+  - **Topic-Scoped Mission Control UI:** Compact **Navbar Project Switcher** (`POST /api/topics/switch`, cleanly pausing any active cycle before switching), topic-isolated Live Status / Research Feed / Pending Sync counts by default, plus an opt-in **`Scope: All Topics`** toggle in the Research Feed.
 - **100% Free Universal Multi-Modal Source Coverage (`12+` APIs, Zero Paid Tiers, Zero Channel Hardcoding, Concurrent `asyncio.gather`):**
   - **Academic Papers (`5` sources):** `arXiv` (reverse `submittedDate` windows, `3.5s` pacer, full LaTeX `.tar.gz`, version-safe `v1` dedup), `OpenAlex` (`cursor=*`, `$0.90/day` budget guard), `Hugging Face Papers` (community upvotes solving `0`-citation cold-start + auto-spawned official GitHub repos), `OpenReview API v2` (ICLR/NeurIPS/ICML/TMLR + floor-date guard), and `Crossref REST Polite Pool` (ACM SIGGRAPH/IEEE/Eurographics/Nature DOIs with `cursor=*` and zero-key fallback).
   - **Videos & Conference Talks (`5` layers — Universal for ANY Topic):** Topic-driven `YouTube Search` (`yt-dlp --flat-playlist` newest-first Forward Watch + universal **3-Pass Backward Drill** [`ytsearch50`, `lecture OR talk`, `conference OR tutorial`], consumer gaming/FPS/mod noise filter, `180s–10800s` filter, split caption vs. search anti-ban circuit breakers), **Cross-Modal Video Promotion** (automatically routes YouTube URLs found on HN/Lobste.rs/Blogs to `video_transcript` AND resolves YouTube demo links embedded inside paper abstracts & GitHub READMEs via free `YouTube oEmbed`), `media.ccc.de` public JSON API, federated `PeerTube` (`SepiaSearch`), and optional seed `YouTube RSS` + Data API v3 fallback.
@@ -62,8 +67,8 @@ flowchart TB
     A1 & A2 & A3 --> DEDUP["4-Tier Dedup + seen_candidates Cache<br/>& Direction-Aware Ranking (Recency-Neutral Backfill)"]
     DEDUP <--> GW
     DEDUP -->|"100% Relevant -> Durable SQLite Queue"| Q["Durable SQLite WAL Queue (QUEUED -> RUNNING -> COMMITTED)<br/>Zero Dropped #11+ Items · Per-Item Atomic Commit · Crash Reaper"]
-    Q -->|"Typed --auto-promote via main zrc CLI"| ZRC["Zyren Research Center (ZRC v1.0)<br/>SQLite FTS5 Index · Zero Manifest Pollution"]
-    Q -.->|"Read-Only WAL + SSE (127.0.0.1:8787)"| UI["ŽYREN HARVESTER Mission Control UI<br/>Live Status | Research Feed | Topic & Schedule | System"]
+    Q -->|"Typed --auto-promote (--project <topic_slug>)"| ZRC["Zyren Research Center (ZRC v1.1)<br/>Isolated DB-per-Project + Shared CAS Blobs · Zero Pollution"]
+    Q -.->|"Topic-Scoped Read-Only WAL + SSE (127.0.0.1:8787)"| UI["ŽYREN HARVESTER Mission Control UI<br/>Navbar Project Switcher | Live Status | Research Feed | Topic & Schedule | System"]
 ```
 
 ---
@@ -79,13 +84,16 @@ uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest doctor
 # 2. Launch the ŽYREN FRAME Mission Control Web UI (or double-click Desktop shortcut)
 uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest ui --zrc-root d:\PROJECTS\zyren-research-center
 
-# 3. Run one Dual-Direction cycle manually with automatic promotion into ZRC v1.0
-uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest run --once --mode dual --auto-promote --zrc-root d:\PROJECTS\zyren-research-center
+# 3. Run one Dual-Direction cycle manually with automatic promotion into an isolated ZRC v1.1 project
+uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest run --once --mode dual --topic path-tracing-neural-rendering --auto-promote --zrc-root d:\PROJECTS\zyren-research-center
 
-# 4. Inspect or reset historical backward drill cursors
+# 4. Promote pending batches for a specific isolated topic
+uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest promote --since-watermark --topic agentic-ai-systems --zrc-root d:\PROJECTS\zyren-research-center
+
+# 5. Inspect or reset historical backward drill cursors
 uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest cursors --topic path-tracing-neural-rendering
 
-# 5. Run the automated test suite (38/38 passing)
+# 6. Run the automated test suite (45/45 passing)
 uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester pytest -v
 ```
 
@@ -108,4 +116,5 @@ uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester pytest -v
 | [02 — Red-Team Audit & Hardening Record](02-red-team-audit.md) | Transparent record of all production-killing failure modes caught across internal and external adversarial reviews and their root-cause fixes. |
 | [03 — Final Architecture Specification (`ZRC Harvester v1.0`)](03-final-architecture.md) | Complete engineering blueprint covering the 4-agent topology, SQLite NIM gateway, 4-tier modality-partitioned dedup, normalized hybrid ranking, typed promotion bridge, and Mission Control UI. |
 | [04 — Master Execution Plan (`Phases H1 → H5`)](04-execution-plan.md) | Implementation roadmap, repository layout, `models.yaml` / `topic.yaml` / `MANIFEST.json` contracts, Mission Control UI, and verification exit gates. |
+| [05 — Multi-Project & Multi-Topic Isolation Plan (`v1.3`)](05-multi-project-isolation-plan.md) | End-to-end isolation architecture covering SQLite Schema v2 compound PKs, topic-scoped dedup & harvest slots, per-topic watermarks, `ZRC v1.1` `--project` routing, and Mission Control Project Switcher. |
 | [Verified References (December 2026)](references.md) | Categorized primary sources covering NVIDIA NIM, OpenAlex, arXiv, GitHub, YouTube/yt-dlp, SQLite WAL queues, and legal boundaries. |

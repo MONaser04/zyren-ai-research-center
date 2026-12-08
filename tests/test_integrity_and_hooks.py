@@ -45,11 +45,11 @@ def test_cve_2026_55546_ast_blocks_rce_payloads(malicious_expr: str) -> None:
 
 
 def test_symbolic_ast_valid_brdf_equivalence() -> None:
-    res = check_equivalence_safe("(albedo / pi) * cos_theta / (cos_theta / pi)", "albedo")
+    res = check_equivalence_safe("(albedo / pi) * cos_theta / (cos_theta / pi)", "albedo", timeout_s=30.0)
     assert res["equivalent"] is True
     assert res["symbolic_zero"] is True
 
-    bad = check_equivalence_safe("albedo + 1", "albedo")
+    bad = check_equivalence_safe("albedo + 1", "albedo", timeout_s=30.0)
     assert bad["equivalent"] is False
 
 

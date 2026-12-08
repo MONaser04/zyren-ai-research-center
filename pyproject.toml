@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zrc"
-version = "1.0.0"
+version = "1.1.0"
 description = "Zyren Research Center (ZRC v1.0) — Model-Agnostic, Host-Portable, Domain-Pluggable Scientific Research Harness"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
