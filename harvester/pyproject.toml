@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zrc-harvester"
-version = "1.2.0"
+version = "1.2.1"
 description = "ŽYREN Harvester v1.1 — 24/7 Portable 100% Free Multi-Source Dual-Direction Research Harvester & Mission Control UI"
 readme = "README.md"
 license = { text = "MIT" }
