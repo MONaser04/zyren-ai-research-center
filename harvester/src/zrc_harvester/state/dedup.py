@@ -151,14 +151,19 @@ def extract_title_ordinals(title: str) -> tuple[str, ...]:
     return tuple(hits)
 
 
+def _arxiv_base_prefix(canonical_id: str) -> str:
+    """Strip trailing arXiv version suffix (`v1`, `v2`, ...) WITHOUT splitting on the 'v' inside 'arxiv:'."""
+    return re.sub(r"v\d+$", "", canonical_id)
+
+
 def titles_have_distinct_identity(title_a: str, title_b: str, canon_a: str, canon_b: str) -> bool:
     """Identity-Distinctness Veto: return True when two items MUST NOT be dropped as duplicates."""
     # Distinct canonical DOIs or arXiv base IDs are ALWAYS distinct works
     if canon_a.startswith("doi:") and canon_b.startswith("doi:") and canon_a != canon_b:
         return True
     if canon_a.startswith("arxiv:") and canon_b.startswith("arxiv:"):
-        base_a = canon_a.split("v")[0]
-        base_b = canon_b.split("v")[0]
+        base_a = _arxiv_base_prefix(canon_a)
+        base_b = _arxiv_base_prefix(canon_b)
         if base_a != base_b:
             return True
     # Distinct Part/Lecture/Chapter/vN ordinals are NEVER duplicates
@@ -211,9 +216,10 @@ class DedupEngine:
                     if r:
                         return str(r["source_id"])
                 if canonical_id.startswith("arxiv:"):
-                    base = canonical_id.split("v")[0]
+                    base = _arxiv_base_prefix(canonical_id)
                     r = conn.execute(
-                        "SELECT source_id FROM sources WHERE source_id LIKE ? LIMIT 1", (f"{base}%",)
+                        "SELECT source_id FROM sources WHERE source_id = ? OR source_id LIKE ? LIMIT 1",
+                        (base, f"{base}v%"),
                     ).fetchone()
                     if r:
                         return str(r["source_id"])

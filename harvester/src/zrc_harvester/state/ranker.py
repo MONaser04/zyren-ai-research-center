@@ -32,9 +32,27 @@ def _parse_age_days(published_date: str | None) -> float:
     return 30.0
 
 
+_BM25_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "the", "and", "for", "with", "from", "into", "onto", "that", "this", "these", "those",
+        "are", "was", "were", "have", "has", "had", "not", "but", "all", "any", "can", "will",
+        "through", "about", "over", "under", "between", "using", "used", "use", "via", "per",
+        "open", "source", "sources", "paper", "papers", "article", "articles", "blog", "blogs",
+        "video", "videos", "talk", "talks", "lecture", "lectures", "course", "courses", "slide",
+        "slides", "tutorial", "tutorials", "code", "repo", "repos", "github", "implementation",
+        "implementations", "algorithm", "algorithms", "method", "methods", "approach", "system",
+        "systems", "model", "models", "technical", "research", "study", "analysis", "review",
+        "new", "real", "time", "fast", "high", "low", "based", "data", "how", "why", "what",
+    }
+)
+
+
 def compute_bm25_probs(query: str, texts: list[str]) -> list[float]:
-    """Deterministic local BM25-inspired [0, 1] relevance score used when NIM circuit breaker is open."""
-    q_terms = {t for t in re.findall(r"[a-z0-9]{2,}", query.lower()) if len(t) > 2}
+    """Deterministic stopword-filtered local BM25 [0, 1] relevance score used when NIM circuit breaker is open."""
+    raw_terms = [t for t in re.findall(r"[a-z0-9]{2,}", query.lower()) if len(t) > 2]
+    q_terms = {t for t in raw_terms if t not in _BM25_STOPWORDS}
+    if not q_terms:
+        q_terms = set(raw_terms)
     if not q_terms or not texts:
         return [0.0 for _ in texts]
     docs_tokens = [re.findall(r"[a-z0-9]{2,}", (t or "").lower()) for t in texts]
@@ -101,9 +119,10 @@ def score_and_rank_candidates(
         recency = math.exp(-lam * age_days)
 
         mod = c.get("modality", "web")
+        src = str(c.get("source") or "")
         raw_imp = max(0.0, float(c.get("raw_impact", 0.0) or 0.0))
-        if age_days < 7.0 and raw_imp == 0.0:
-            # Cold-start prior for brand-new papers/repos so breaking work isn't penalized
+        if raw_imp == 0.0 and (age_days < 7.0 or src in {"arxiv", "openreview", "crossref", "media_ccc", "peertube"}):
+            # Fair prior for brand-new items & citation-free APIs (e.g. arXiv full LaTeX) so they aren't starved behind OpenAlex stubs
             importance = 0.45
         else:
             p95 = p95_by_mod.get(mod, 10.0)

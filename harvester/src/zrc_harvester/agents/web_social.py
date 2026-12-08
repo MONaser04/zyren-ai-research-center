@@ -84,13 +84,16 @@ class WebSocialAgent:
         items, _, cooldown_s = await self._execute_github_search(
             client, q=query, sort="updated", per_page=limit, page=1, direction="forward"
         )
-        if cooldown_s:
+        if cooldown_s and not items:
             self.store.update_cursor(self.topic.slug, "github", qk, "forward", cooldown_until=time.time() + cooldown_s)
             return []
         newest = max((i["published_date"] for i in items if i.get("published_date")), default=None)
         self.store.update_cursor(
             self.topic.slug, "github", qk, "forward",
-            head_watermark_ts=newest, items_delta=len(items), empty_page=(len(items) == 0),
+            head_watermark_ts=newest,
+            items_delta=len(items),
+            empty_page=(len(items) == 0),
+            cooldown_until=(time.time() + cooldown_s) if cooldown_s else None,
         )
         return items
 
@@ -118,13 +121,13 @@ class WebSocialAgent:
         items, total_count, cooldown_s = await self._execute_github_search(
             client, q=sliced_q, sort="stars", per_page=per_page, page=page, direction="backward"
         )
-        if cooldown_s:
+        if cooldown_s and not items:
             self.store.update_cursor(self.topic.slug, "github", qk, "backward", cooldown_until=now + cooldown_s)
             return []
 
         if total_count > 900 and w_days > 14:
             new_state = {"window_end": w_end.isoformat(), "window_days": max(14, w_days // 2), "page": 1}
-        elif len(items) == 0 or (page * per_page) >= min(total_count, 900) or page >= 3:
+        elif len(items) == 0 or (page * per_page) >= min(total_count, 900) or page >= 5:
             next_end = w_start - timedelta(days=1)
             next_days = min(365, w_days * 2) if total_count < 20 else w_days
             new_state = {"window_end": next_end.isoformat(), "window_days": next_days, "page": 1}
@@ -138,7 +141,8 @@ class WebSocialAgent:
         new_status = "EXHAUSTED" if (next_end_d < floor_d or empty_cnt >= self.topic.limits.dry_well_empty_pages) else "ACTIVE"
         self.store.update_cursor(
             self.topic.slug, "github", qk, "backward",
-            cursor=new_state, oldest_seen_date=oldest_dt, items_delta=len(items), empty_page=empty, status=new_status,
+            cursor=new_state, oldest_seen_date=oldest_dt, items_delta=len(items), empty_page=empty,
+            status=new_status, cooldown_until=(now + cooldown_s) if cooldown_s else None,
         )
         return items
 
@@ -294,7 +298,7 @@ class WebSocialAgent:
         cur = self.store.get_or_create_cursor(self.topic.slug, "hacker_news", qk, query, "forward", "none")
         if time.time() < float(cur["cooldown_until"]):
             return []
-        items, _ = await self._execute_hn(client, query, numeric_filters=None, limit=limit, direction="forward")
+        items, _, _ = await self._execute_hn(client, query, numeric_filters=None, limit=limit, direction="forward")
         newest = max((i["published_date"] for i in items if i.get("published_date")), default=None)
         self.store.update_cursor(
             self.topic.slug, "hacker_news", qk, "forward",
@@ -318,28 +322,38 @@ class WebSocialAgent:
             self.store.update_cursor(self.topic.slug, "hacker_news", qk, "backward", status="EXHAUSTED")
             return []
 
-        items, min_epoch = await self._execute_hn(
+        items, min_epoch, had_error = await self._execute_hn(
             client, query, numeric_filters=f"created_at_i<{max_epoch},created_at_i>={floor_epoch}", limit=limit, direction="backward"
         )
-        empty = len(items) == 0 or min_epoch is None
+        if had_error:
+            self.store.update_cursor(self.topic.slug, "hacker_news", qk, "backward", cooldown_until=now + 300.0)
+            return []
+        empty = len(items) == 0 and min_epoch is None
         next_epoch = (min_epoch - 1) if min_epoch else floor_epoch
         oldest_dt = datetime.fromtimestamp(next_epoch, tz=timezone.utc).strftime("%Y-%m-%d") if min_epoch else None
-        empty_cnt = int(cur["consecutive_empty_pages"]) + 1 if empty else 0
+        empty_cnt = int(cur["consecutive_empty_pages"]) + 1 if len(items) == 0 else 0
         new_status = "EXHAUSTED" if (empty or next_epoch <= floor_epoch or empty_cnt >= self.topic.limits.dry_well_empty_pages) else "ACTIVE"
         self.store.update_cursor(
             self.topic.slug, "hacker_news", qk, "backward",
             cursor={"max_epoch": next_epoch},
-            oldest_seen_date=oldest_dt, items_delta=len(items), empty_page=empty, status=new_status,
+            oldest_seen_date=oldest_dt, items_delta=len(items), empty_page=(len(items) == 0), status=new_status,
         )
         return items
 
     async def _execute_hn(
         self, client: httpx.AsyncClient, query: str, *, numeric_filters: str | None, limit: int, direction: str
-    ) -> tuple[list[dict[str, Any]], int | None]:
+    ) -> tuple[list[dict[str, Any]], int | None, bool]:
         await self.pacer.wait("hacker_news")
-        params: dict[str, Any] = {"query": query, "tags": "story", "hitsPerPage": limit}
+        # Disable Algolia fuzzy typo matching (stops 'ReSTIR' matching 'restricting'/'restraining')
+        params: dict[str, Any] = {
+            "query": query,
+            "tags": "story",
+            "hitsPerPage": limit,
+            "typoTolerance": "false",
+        }
         if numeric_filters:
             params["numericFilters"] = numeric_filters
+        q_words = [w.lower() for w in re.findall(r"[a-zA-Z0-9]{2,}", query)]
         try:
             resp = await client.get("https://hn.algolia.com/api/v1/search_by_date", params=params)
             resp.raise_for_status()
@@ -349,11 +363,16 @@ class WebSocialAgent:
             for hit in resp.json().get("hits", []):
                 title = (hit.get("title") or "").strip()
                 url = (hit.get("url") or "").strip() or f"https://news.ycombinator.com/item?id={hit.get('objectID')}"
-                if not title:
-                    continue
                 ep = hit.get("created_at_i")
                 if isinstance(ep, int):
                     min_epoch = ep if min_epoch is None else min(min_epoch, ep)
+                if not title:
+                    continue
+                # Guard against Algolia fuzzy noise on short single-token acronyms (e.g. 'ReSTIR')
+                if len(q_words) == 1:
+                    hay = f"{title} {url}".lower()
+                    if not re.search(rf"\b{re.escape(q_words[0])}\b", hay):
+                        continue
                 canon_id, base_id, ver = extract_canonical_identity(url)
                 kind, modality, extra = classify_url_modality(url, canon_id)
                 points = float(hit.get("points") or 0)
@@ -376,11 +395,11 @@ class WebSocialAgent:
                 }
                 item.update(extra)
                 items.append(item)
-            return items, min_epoch
+            return items, min_epoch, False
         except Exception as exc:
             self.store.record_source_activity("hacker_news", calls_delta=1, status="error", error=str(exc))
             self.store.log_event("WARNING", "source_error", "hacker_news", f"HN query failed: {exc}")
-            return [], None
+            return [], None, True
 
     # --- 4. Stack Exchange API v2.3 (100% Free, 300/day keyless or 10k/day free key, Honors Backoff) ---
 
@@ -453,6 +472,7 @@ class WebSocialAgent:
             "sort": sort,
             "order": "desc",
             "answers": 1,
+            "filter": "withbody",
             "page": page,
             "pagesize": pagesize,
         }
@@ -483,6 +503,9 @@ class WebSocialAgent:
                 score = int(row.get("score") or 0)
                 ans_cnt = int(row.get("answer_count") or 0)
                 tags = ", ".join(row.get("tags") or [])
+                qid = row.get("question_id")
+                raw_body = re.sub(r"<[^>]+>", " ", (row.get("body") or "")).strip()
+                raw_body = " ".join(raw_body.split())
                 cd = row.get("creation_date")
                 pub = datetime.fromtimestamp(cd, tz=timezone.utc).strftime("%Y-%m-%d") if isinstance(cd, int) else None
                 canon_id, _, _ = extract_canonical_identity(link)
@@ -496,12 +519,15 @@ class WebSocialAgent:
                         "modality": "web",
                         "source": "stackexchange",
                         "direction": direction,
+                        "se_site": site,
+                        "se_question_id": int(qid) if qid else None,
+                        "se_question_body": (row.get("body") or "")[:12000],
                         "title": f"[{site}.SE] {title}",
-                        "abstract": f"Stack Exchange ({site}) Q&A | Score: {score}, Answers: {ans_cnt} | Tags: {tags}",
+                        "abstract": f"Stack Exchange ({site}) Q&A | Score: {score}, Answers: {ans_cnt} | Tags: {tags}\n{raw_body[:1200]}".strip(),
                         "canonical_url": canonicalize_url(link),
                         "published_date": pub,
                         "raw_impact": float(max(0, score) * 3 + ans_cnt * 2),
-                        "extracted_links": [link],
+                        "extracted_links": [link] + _extract_embedded_links(raw_body),
                     }
                 )
             return items, backoff, quota_low
@@ -630,7 +656,7 @@ class WebSocialAgent:
 
     # --- 7. Seed Blog & Technical RSS Feeds ---
 
-    async def poll_blog_feeds(self, client: httpx.AsyncClient, limit: int = 10) -> list[dict[str, Any]]:
+    async def poll_blog_feeds(self, client: httpx.AsyncClient, limit: int = 60) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
         for feed_url in self.topic.seed_blog_feeds:
             try:
@@ -645,6 +671,12 @@ class WebSocialAgent:
                     summary = re.sub(r"<[^>]+>", " ", (getattr(entry, "summary", "") or "")).strip()
                     if not title or not link:
                         continue
+                    pub_struct = getattr(entry, "published_parsed", None) or getattr(entry, "updated_parsed", None)
+                    if pub_struct:
+                        pub_date = f"{pub_struct.tm_year:04d}-{pub_struct.tm_mon:02d}-{pub_struct.tm_mday:02d}"
+                    else:
+                        raw_pub = (getattr(entry, "published", "") or "").strip()
+                        pub_date = raw_pub[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", raw_pub) else None
                     canon_id, base_id, ver = extract_canonical_identity(link)
                     kind, modality, extra = classify_url_modality(link, canon_id)
                     item: dict[str, Any] = {
@@ -659,7 +691,7 @@ class WebSocialAgent:
                         "title": title,
                         "abstract": summary[:1500],
                         "canonical_url": canonicalize_url(link),
-                        "published_date": (getattr(entry, "published", "") or "")[:10],
+                        "published_date": pub_date,
                         "raw_impact": 5.0,
                         "extracted_links": [link] + _extract_embedded_links(summary),
                     }
@@ -686,16 +718,33 @@ class WebSocialAgent:
             own = client is None
             c = client or httpx.AsyncClient(headers={"User-Agent": _USER_AGENT}, timeout=20.0)
             try:
-                for fname in ("README.md", "readme.md", "README.rst"):
-                    url = f"https://raw.githubusercontent.com/{full_name}/{branch}/{fname}"
-                    try:
-                        validate_outbound_url(url, resolve_dns=True)
-                        resp = await c.get(url)
-                        if resp.status_code == 200 and resp.text.strip():
-                            readme_body = resp.text[:25000]
+                # 1. Official GitHub README API resolves default branch & exact filename case automatically
+                api_url = f"https://api.github.com/repos/{full_name}/readme"
+                try:
+                    validate_outbound_url(api_url, resolve_dns=True)
+                    gh_headers = self._github_headers()
+                    gh_headers["Accept"] = "application/vnd.github.raw+json"
+                    resp = await c.get(api_url, headers=gh_headers)
+                    if resp.status_code == 200 and resp.text.strip():
+                        readme_body = resp.text[:25000]
+                except Exception:
+                    pass
+                # 2. Raw fallback across both configured branch + main/master & common README casings
+                if not readme_body:
+                    branches = list(dict.fromkeys([branch, "main", "master"]))
+                    for br in branches:
+                        for fname in ("README.md", "Readme.md", "readme.md", "README.rst", "README"):
+                            url = f"https://raw.githubusercontent.com/{full_name}/{br}/{fname}"
+                            try:
+                                validate_outbound_url(url, resolve_dns=True)
+                                resp = await c.get(url)
+                                if resp.status_code == 200 and resp.text.strip():
+                                    readme_body = resp.text[:25000]
+                                    break
+                            except Exception:
+                                continue
+                        if readme_body:
                             break
-                    except Exception:
-                        continue
             finally:
                 if own:
                     await c.aclose()
@@ -753,19 +802,49 @@ class WebSocialAgent:
     async def fetch_article_markdown(self, candidate: dict[str, Any], client: httpx.AsyncClient | None = None) -> str:
         url = candidate["canonical_url"]
         extracted = ""
-        try:
-            validate_outbound_url(url, resolve_dns=True)
+        # Native Stack Exchange API body + top answers extraction (bypasses Cloudflare 100% cleanly!)
+        if candidate.get("source") == "stackexchange" and candidate.get("se_question_id"):
+            site = candidate.get("se_site") or "computergraphics"
+            qid = int(candidate["se_question_id"])
+            q_html = candidate.get("se_question_body") or ""
+            q_md = trafilatura.extract(f"<html><body>{q_html}</body></html>", output_format="markdown") or re.sub(r"<[^>]+>", " ", q_html).strip()
+            parts: list[str] = [f"## Question\n\n{q_md.strip()}"] if q_md.strip() else []
             own = client is None
-            c = client or httpx.AsyncClient(headers={"User-Agent": _USER_AGENT}, timeout=20.0, follow_redirects=True)
+            c = client or httpx.AsyncClient(headers={"User-Agent": _USER_AGENT}, timeout=20.0)
             try:
-                resp = await c.get(url)
-                if resp.status_code == 200 and "text/html" in (resp.headers.get("content-type") or "").lower():
-                    extracted = trafilatura.extract(resp.text, include_links=True, output_format="markdown") or ""
+                await self.pacer.wait("stackexchange")
+                ans_params: dict[str, Any] = {"order": "desc", "sort": "votes", "site": site, "filter": "withbody", "pagesize": 3}
+                se_key = get_secret("STACKEXCHANGE_KEY")
+                if se_key:
+                    ans_params["key"] = se_key
+                resp = await c.get(f"https://api.stackexchange.com/2.3/questions/{qid}/answers", params=ans_params)
+                if resp.status_code == 200:
+                    for idx_a, ans in enumerate((resp.json().get("items") or [])[:2], 1):
+                        a_html = ans.get("body") or ""
+                        a_md = trafilatura.extract(f"<html><body>{a_html}</body></html>", output_format="markdown") or re.sub(r"<[^>]+>", " ", a_html).strip()
+                        tag = "Accepted Answer" if ans.get("is_accepted") else f"Top Answer #{idx_a}"
+                        parts.append(f"## {tag} (Score: {ans.get('score', 0)})\n\n{a_md.strip()}")
+            except Exception:
+                pass
             finally:
                 if own:
                     await c.aclose()
-        except Exception:
-            pass
+            extracted = "\n\n".join(parts)
+
+        if not extracted:
+            try:
+                validate_outbound_url(url, resolve_dns=True)
+                own = client is None
+                c = client or httpx.AsyncClient(headers={"User-Agent": _USER_AGENT}, timeout=20.0, follow_redirects=True)
+                try:
+                    resp = await c.get(url)
+                    if resp.status_code == 200 and "text/html" in (resp.headers.get("content-type") or "").lower():
+                        extracted = trafilatura.extract(resp.text, include_links=True, output_format="markdown") or ""
+                finally:
+                    if own:
+                        await c.aclose()
+            except Exception:
+                pass
         return (
             f"---\n"
             f"item_id: \"{candidate['item_id']}\"\n"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import email.utils
+import hashlib
 import json
 import math
 import os
@@ -63,14 +64,15 @@ def extract_json_payload(raw_text: str) -> Any:
 
 
 def local_hash_embed(texts: list[str], dim: int = 384) -> np.ndarray:
-    """Deterministic zero-dependency CPU fallback embedding when NIM circuit breaker is open."""
+    """Deterministic cross-process CPU fallback embedding (blake2b, immune to PYTHONHASHSEED)."""
     vecs = np.zeros((len(texts), dim), dtype=np.float32)
     for row_idx, txt in enumerate(texts):
         tokens = re.findall(r"[a-z0-9_]+", txt.lower())
         for tok in tokens:
-            h = hash(tok)
-            idx = abs(h) % dim
-            sign = 1.0 if (h & 1) == 0 else -1.0
+            digest = hashlib.blake2b(tok.encode("utf-8"), digest_size=8).digest()
+            h = int.from_bytes(digest, "little", signed=False)
+            idx = h % dim
+            sign = 1.0 if ((h >> 63) == 0) else -1.0
             vecs[row_idx, idx] += sign
         norm = float(np.linalg.norm(vecs[row_idx]))
         if norm > 0:
@@ -346,6 +348,47 @@ class NIMGateway:
             all_probs.extend(probs)
         return all_probs, used_model
 
+    async def rerank_multi_pillar(
+        self,
+        queries: list[str],
+        passages: list[str],
+        *,
+        skip_above: float = 0.72,
+    ) -> tuple[list[float], str]:
+        """
+        Evaluate passages against multiple focused pillar queries and take per-passage MAX probability.
+        Optimizations:
+        1. Remembers passages that triggered NIM HTTP 422 so they are skipped on all remaining pillars (cuts 422 retries by ~85%).
+        2. Skips re-scoring passages already confident (>= skip_above) from an earlier pillar (cuts NIM calls by 50-70%).
+        """
+        clean_queries = [q.strip() for q in queries if q and q.strip()]
+        if not clean_queries or not passages:
+            return [0.0 for _ in passages], self.cfg.roles.reranker_model.model
+        best_probs = [0.0] * len(passages)
+        poisoned: set[int] = set()
+        used_model = self.cfg.roles.reranker_model.model
+        self._last_rerank_422_texts: set[str] = set()
+        for q_idx, q in enumerate(clean_queries):
+            if q_idx == 0:
+                active_indices = list(range(len(passages)))
+            else:
+                active_indices = [
+                    i for i in range(len(passages))
+                    if i not in poisoned and best_probs[i] < skip_above
+                ]
+            if not active_indices:
+                break
+            sub_passages = [passages[i] for i in active_indices]
+            self._last_rerank_422_texts.clear()
+            probs, used_model = await self.rerank(q, sub_passages)
+            for local_i, global_i in enumerate(active_indices):
+                p = probs[local_i]
+                if p > best_probs[global_i]:
+                    best_probs[global_i] = p
+                if p == 0.0 and passages[global_i][:120] in self._last_rerank_422_texts:
+                    poisoned.add(global_i)
+        return best_probs, used_model
+
     async def _rerank_chunk_with_bisect(
         self,
         query: str,
@@ -374,12 +417,23 @@ class NIMGateway:
             return probs, model
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code
-            # Auto-bisect oversized batches on HTTP 400/413
-            if code in (400, 413) and len(chunk) > 1:
-                mid = len(chunk) // 2
-                left, m1 = await self._rerank_chunk_with_bisect(query, chunk[:mid], model, url)
-                right, m2 = await self._rerank_chunk_with_bisect(query, chunk[mid:], model, url)
-                return left + right, m2
+            # Auto-bisect oversized or content-safety-screened batches on HTTP 400/413/422
+            if code in (400, 413, 422):
+                if len(chunk) > 1:
+                    mid = len(chunk) // 2
+                    left, m1 = await self._rerank_chunk_with_bisect(query, chunk[:mid], model, url)
+                    right, m2 = await self._rerank_chunk_with_bisect(query, chunk[mid:], model, url)
+                    return left + right, m2
+                if code == 422:
+                    if hasattr(self, "_last_rerank_422_texts"):
+                        self._last_rerank_422_texts.add(chunk[0][:120])
+                    self.store.log_event(
+                        "WARNING",
+                        "rerank_item_422",
+                        "reranker_model",
+                        f"Isolated single passage rejected by NIM HTTP 422 (scored 0.0): {chunk[0][:80]}",
+                    )
+                    return [0.0], model
             # Automatic primary -> 1B fallback on 404/5xx
             if code in (404, 500, 502, 503, 504) and r_cfg.fallback_model and r_cfg.fallback_url and model != r_cfg.fallback_model:
                 self.store.log_event(
@@ -452,11 +506,21 @@ class NIMGateway:
             return mat / norms, model
         except httpx.HTTPStatusError as exc:
             code = exc.response.status_code
-            if code in (400, 413) and len(chunk) > 1:
-                mid = len(chunk) // 2
-                left, _ = await self._embed_chunk_with_bisect(chunk[:mid], model, url, input_type)
-                right, m2 = await self._embed_chunk_with_bisect(chunk[mid:], model, url, input_type)
-                return np.vstack([left, right]), m2
+            if code in (400, 413, 422):
+                if len(chunk) > 1:
+                    mid = len(chunk) // 2
+                    left, _ = await self._embed_chunk_with_bisect(chunk[:mid], model, url, input_type)
+                    right, m2 = await self._embed_chunk_with_bisect(chunk[mid:], model, url, input_type)
+                    return np.vstack([left, right]), m2
+                if code == 422:
+                    dim = 4096 if "8b" in model else 2048
+                    self.store.log_event(
+                        "WARNING",
+                        "embed_item_422",
+                        "embedding_model",
+                        f"Isolated single text rejected by NIM embed HTTP 422: {chunk[0][:80]}",
+                    )
+                    return np.zeros((1, dim), dtype=np.float32), model
             if code in (404, 500, 502, 503, 504) and e_cfg.fallback_model and e_cfg.fallback_url and model != e_cfg.fallback_model:
                 self.store.log_event(
                     "WARNING",

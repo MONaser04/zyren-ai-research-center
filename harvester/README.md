@@ -4,11 +4,11 @@
 
 **A Portable, 100% Free Multi-Source, Dual-Direction Autonomous Scientific Research Harvester & Local Mission Control Web UI**
 
-[![Release](https://img.shields.io/badge/Release-v1.1.0-6366F1?style=for-the-badge)]()
+[![Release](https://img.shields.io/badge/Release-v1.2.0-6366F1?style=for-the-badge)]()
 [![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-3776AB?style=for-the-badge)]()
 [![Free Sources](https://img.shields.io/badge/Free%20APIs-12%2B%20Multi--Modal%20Sources-10B981?style=for-the-badge)]()
 [![Models](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20(High%20Reasoning)-76B900?style=for-the-badge)]()
-[![Tests](https://img.shields.io/badge/Tests-25%2F25%20Passing-10B981?style=for-the-badge)]()
+[![Tests](https://img.shields.io/badge/Tests-36%2F36%20Passing-10B981?style=for-the-badge)]()
 [![License](https://img.shields.io/badge/License-MIT-0B101E?style=for-the-badge)]()
 
 </div>

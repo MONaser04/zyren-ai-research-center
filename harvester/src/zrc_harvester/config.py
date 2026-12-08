@@ -107,9 +107,9 @@ class LimitsConfig(BaseModel):
     openalex_daily_budget_usd: float = 0.90
     max_binary_downloads_per_hour: int = 10
     max_arxiv_eprint_per_hour: int = 6
-    max_yt_caption_fetches_per_hour: int = 3
-    max_yt_caption_fetches_per_day: int = 15
-    max_yt_search_calls_per_day: int = 24
+    max_yt_caption_fetches_per_hour: int = 8
+    max_yt_caption_fetches_per_day: int = 40
+    max_yt_search_calls_per_day: int = 60
     yt_sub_langs: str = "en"
     yt_sleep_subtitles_s: int = 5
     max_pdf_mb: int = 50

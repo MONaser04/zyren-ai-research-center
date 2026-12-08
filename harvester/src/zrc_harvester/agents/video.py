@@ -183,36 +183,57 @@ class VideoAgent:
         return items
 
     async def drill_youtube_search_backward(
-        self, client: httpx.AsyncClient, query: str, limit: int = 18
+        self, client: httpx.AsyncClient, query: str, limit: int = 50
     ) -> list[dict[str, Any]]:
         """
-        Backward Drill: ONE-SHOT relevance-ranked YouTube search (catches seminal conference talks & lectures).
-        Marks EXHAUSTED after 1 execution so it never re-fetches identical top-N lists or burns IP reputation.
+        Universal Multi-Pass YouTube Discovery across the ENTIRE platform (zero channel hardcoding):
+        - Pass 0: `ytsearch50:<query>` (top platform-wide relevance — captures flagship industry & research talks)
+        - Pass 1: `ytsearch40:<query> lecture OR course OR talk` (academic lectures & university courses)
+        - Pass 2: `ytsearch40:<query> tutorial OR conference OR deep dive` (developer talks & conference sessions)
+        Advances one pass per drill cycle until all 3 passes complete.
         """
         qk = _qkey(query)
-        cur = self.store.get_or_create_cursor(self.topic.slug, "youtube_search", qk, query, "backward", "one_shot")
+        init_state = {"pass_idx": 0}
+        cur = self.store.get_or_create_cursor(
+            self.topic.slug, "youtube_search", qk, query, "backward", "multi_pass", init_state
+        )
         now = time.time()
         if cur["status"] != "ACTIVE" or now < float(cur["cooldown_until"]) or is_yt_search_cooldown_active(self.store):
             return []
         if self.store.get_source_calls_today("youtube_search") >= self.topic.limits.max_yt_search_calls_per_day:
             return []
 
-        items = await self._search_youtube_api_or_ytdlp(client, query, limit=limit, sort_by_date=False, direction="backward")
-        # Mark EXHAUSTED after 1 run (re-runs automatically if QueryPlan changes!) unless tripped into cooldown
+        state = dict(cur["cursor"] or init_state)
+        pass_idx = int(state.get("pass_idx", 0))
+        passes = [
+            (query, max(45, limit)),
+            (f"{query} lecture OR talk", 35),
+            (f"{query} conference OR tutorial", 35),
+        ]
+        if pass_idx >= len(passes):
+            self.store.update_cursor(self.topic.slug, "youtube_search", qk, "backward", status="EXHAUSTED")
+            return []
+
+        pass_q, pass_limit = passes[pass_idx]
+        items = await self._search_youtube_api_or_ytdlp(
+            client, pass_q, limit=pass_limit, sort_by_date=False, direction="backward"
+        )
         if is_yt_search_cooldown_active(self.store):
             self.store.update_cursor(
                 self.topic.slug, "youtube_search", qk, "backward", cooldown_until=now + 7200.0
             )
             return []
+        next_pass = pass_idx + 1
+        new_status = "EXHAUSTED" if next_pass >= len(passes) else "ACTIVE"
         self.store.update_cursor(
             self.topic.slug,
             "youtube_search",
             qk,
             "backward",
-            cursor={"completed": True},
+            cursor={"pass_idx": next_pass, "completed": new_status == "EXHAUSTED"},
             items_delta=len(items),
             empty_page=(len(items) == 0),
-            status="EXHAUSTED",
+            status=new_status,
         )
         return items
 
@@ -252,8 +273,7 @@ class VideoAgent:
                     "type": "video",
                     "q": query,
                     "order": "date" if sort_by_date else "relevance",
-                    "videoDuration": "medium",
-                    "maxResults": min(25, limit),
+                    "maxResults": min(50, limit),
                     "key": api_key,
                 },
             )
@@ -363,6 +383,13 @@ class VideoAgent:
                 dur = e.get("duration")
                 if isinstance(dur, (int, float)) and (dur < 180 or dur > 10800):
                     # Filter Shorts/clips (<3m) and raw multi-hour livestreams (>3h)
+                    continue
+                if re.search(
+                    r"\b(?:gameplay|playthrough|walkthrough|let'?s play|fps test|ultra settings|"
+                    r"can rtx\s*\d+|benchmark.*fps|mod showcase|official trailer|game trailer)\b",
+                    title,
+                    re.IGNORECASE,
+                ):
                     continue
                 ch = (e.get("channel") or e.get("uploader") or "YouTube").strip()
                 views = float(e.get("view_count") or 0.0)
@@ -625,7 +652,7 @@ class VideoAgent:
 
     # --- Layer 4: Seed YouTube RSS Channels + Data API v3 playlistItems Fallback ---
 
-    async def discover(self, max_per_channel: int = 8) -> list[dict[str, Any]]:
+    async def discover(self, max_per_channel: int = 15) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
         if not self.topic.seed_youtube_channels:
             return items

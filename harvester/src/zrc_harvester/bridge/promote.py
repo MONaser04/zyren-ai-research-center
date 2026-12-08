@@ -48,6 +48,7 @@ def promote_manifest(
     zrc_root: Path,
     *,
     clone_repos: bool = False,
+    advance_watermark: bool = True,
 ) -> dict[str, Any]:
     """
     Promote a single atomic harvest slot into ZRC v1.0 strictly by item.kind.
@@ -106,7 +107,8 @@ def promote_manifest(
             details.append({"item_id": it["item_id"], "kind": kind, "status": st})
         else:
             failed += 1
-            err_msg = (stderr or stdout or f"exit {rc}")[:300]
+            raw_err = (stderr or stdout or f"exit {rc}").strip()
+            err_msg = raw_err[-400:] if len(raw_err) > 400 else raw_err
             details.append({"item_id": it["item_id"], "kind": kind, "status": "ERROR", "error": err_msg})
             store.log_event(
                 "ERROR",
@@ -115,7 +117,7 @@ def promote_manifest(
                 f"Failed to promote {it['item_id']} into ZRC v1.0: {err_msg}",
             )
 
-    if failed == 0:
+    if failed == 0 and advance_watermark:
         cur_wm = store.get_watermark("last_promoted_slot")
         if not cur_wm or slot_utc > cur_wm:
             store.set_watermark("last_promoted_slot", slot_utc)
@@ -147,8 +149,19 @@ def promote_since_watermark(
     wm = store.get_watermark("last_promoted_slot")
     manifests = find_pending_manifests(paths, since_watermark=wm)
     results = []
+    prior_slot_failed = False
     for mp in manifests:
-        results.append(promote_manifest(paths, store, mp, zrc_root, clone_repos=clone_repos))
+        res = promote_manifest(
+            paths,
+            store,
+            mp,
+            zrc_root,
+            clone_repos=clone_repos,
+            advance_watermark=not prior_slot_failed,
+        )
+        if res.get("failed", 0) > 0:
+            prior_slot_failed = True
+        results.append(res)
     return {
         "previous_watermark": wm,
         "new_watermark": store.get_watermark("last_promoted_slot"),

@@ -82,9 +82,9 @@ def _unwrap_or_val(obj: Any) -> str:
 
 
 def _clean_plain_query(raw_query: str) -> str:
-    """Turn 'path tracing OR ReSTIR' into a clean search phrase for HF/OpenReview/Crossref."""
+    """Turn 'path tracing OR ReSTIR' into a focused single-clause phrase for APIs that don't support OR."""
     parts = [p.strip().strip('"') for p in re.split(r"\s+OR\s+|,", raw_query) if p.strip()]
-    return " ".join(parts[:2])[:120]
+    return (parts[0] if parts else raw_query.strip())[:120]
 
 
 class AcademicAgent:
@@ -189,8 +189,8 @@ class AcademicAgent:
         items, total_results, err_code = await self._execute_arxiv_query(
             client, expr, start=start, max_results=page_size, direction="backward"
         )
-        if err_code in (429, 503):
-            self.store.update_cursor(self.topic.slug, "arxiv", qk, "backward", cooldown_until=now + 600.0)
+        if err_code in (429, 500, 502, 503, 504):
+            self.store.update_cursor(self.topic.slug, "arxiv", qk, "backward", cooldown_until=now + 300.0)
             return []
 
         next_start = start + len(items)
@@ -198,7 +198,7 @@ class AcademicAgent:
             new_state = {"window_end": w_end.isoformat(), "window_days": max(7, w_days // 2), "start": 0}
         elif len(items) == 0 or next_start >= min(total_results, 300):
             next_end = w_start - timedelta(days=1)
-            next_days = min(180, w_days * 2) if total_results < 15 else w_days
+            next_days = min(365, w_days * 2) if total_results < 15 else w_days
             new_state = {"window_end": next_end.isoformat(), "window_days": next_days, "start": 0}
         else:
             new_state = {"window_end": w_end.isoformat(), "window_days": w_days, "start": next_start}
@@ -207,7 +207,8 @@ class AcademicAgent:
         next_end_d = _parse_iso_date(new_state["window_end"], floor_d)
         empty = len(items) == 0
         next_empty_cnt = int(cur["consecutive_empty_pages"]) + 1 if empty else 0
-        new_status = "EXHAUSTED" if (next_end_d < floor_d or next_empty_cnt >= self.topic.limits.dry_well_empty_pages) else "ACTIVE"
+        # Never prematurely exhaust an arXiv date-window cursor before reaching floor_d unless >= 16 consecutive empty windows
+        new_status = "EXHAUSTED" if (next_end_d < floor_d or next_empty_cnt >= max(16, self.topic.limits.dry_well_empty_pages)) else "ACTIVE"
 
         self.store.update_cursor(
             self.topic.slug, "arxiv", qk, "backward",
@@ -357,7 +358,7 @@ class AcademicAgent:
             "select": "id,doi,title,publication_date,cited_by_count,open_access,primary_location,abstract_inverted_index,authorships",
         }
         items, next_cursor, err_code = await self._execute_openalex(client, params, direction="backward")
-        if err_code == 429:
+        if err_code is not None:
             self.store.update_cursor(self.topic.slug, "openalex", qk, "backward", cooldown_until=now + 300.0)
             return []
 
@@ -603,6 +604,8 @@ class AcademicAgent:
                 pub = None
                 if isinstance(cdate_ms, (int, float)) and cdate_ms > 0:
                     pub = datetime.fromtimestamp(cdate_ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
+                if pub and pub < self.topic.limits.backfill_floor_date:
+                    continue
                 forum_url = f"https://openreview.net/forum?id={forum}"
                 has_pdf = bool(_unwrap_or_val(content.get("pdf")).strip())
                 pdf_url = f"https://openreview.net/pdf?id={forum}" if has_pdf else None
@@ -665,13 +668,14 @@ class AcademicAgent:
         items, next_cursor, err_code = await self._execute_crossref(
             client, _clean_plain_query(query), rows=rows, cursor=token, extra_filter=f"from-pub-date:{floor_str}", direction="backward"
         )
-        if err_code == 429:
+        if err_code is not None:
             self.store.update_cursor(self.topic.slug, "crossref", qk, "backward", cooldown_until=now + 300.0)
             return []
         empty = len(items) == 0
         oldest = min((i["published_date"] for i in items if i.get("published_date")), default=None)
         empty_cnt = int(cur["consecutive_empty_pages"]) + 1 if empty else 0
-        exhausted = (not next_cursor) or empty or (empty_cnt >= self.topic.limits.dry_well_empty_pages)
+        # Never mark EXHAUSTED just because 1 page was lexically filtered out while next_cursor is still valid!
+        exhausted = (not next_cursor) or (empty_cnt >= self.topic.limits.dry_well_empty_pages)
         self.store.update_cursor(
             self.topic.slug, "crossref", qk, "backward",
             cursor={"cursor": next_cursor}, oldest_seen_date=oldest, items_delta=len(items), empty_page=empty,
@@ -729,10 +733,13 @@ class AcademicAgent:
                     continue
                 dp = ((w.get("published") or w.get("created") or {}).get("date-parts") or [[]])[0]
                 pub = None
+                cur_yr = datetime.now(timezone.utc).year
                 if dp and len(dp) >= 1:
                     yr = int(dp[0])
-                    mo = int(dp[1]) if len(dp) >= 2 else 1
-                    dy = int(dp[2]) if len(dp) >= 3 else 1
+                    if 1970 <= yr <= cur_yr + 1:
+                        mo = int(dp[1]) if len(dp) >= 2 else 1
+                        dy = int(dp[2]) if len(dp) >= 3 else 1
+                        pub = f"{yr:04d}-{mo:02d}-{dy:02d}"
                     pub = f"{yr:04d}-{mo:02d}-{dy:02d}"
                 canon_id, base_id, ver = extract_canonical_identity(url, doi=doi)
                 abstract = f"[{venue}] {raw_abs}" if venue else raw_abs

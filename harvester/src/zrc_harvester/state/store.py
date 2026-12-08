@@ -449,18 +449,37 @@ class HarvesterStore:
                         (utc_now_iso(), topic_slug, r["source"], r["query_key"], r["direction"]),
                     )
 
-    def is_seen_rejected(self, topic_slug: str, plan_hash: str, canonical_id: str) -> bool:
+    STUB_SOURCES: frozenset[str] = frozenset({"hacker_news", "lobsters", "blogs_rss"})
+
+    def is_seen_rejected(
+        self,
+        topic_slug: str,
+        plan_hash: str,
+        canonical_id: str,
+        incoming_source: str | None = None,
+    ) -> bool:
+        """
+        Return True if canonical_id was previously rejected, EXCEPT when the previous rejection
+        came from a 1-line stub aggregator (hacker_news/lobsters/blogs_rss) and the incoming
+        candidate is from a metadata-rich primary source (github/youtube_search/arxiv/etc.).
+        """
         with self.connect() as conn:
             row = conn.execute(
                 """
-                SELECT verdict FROM seen_candidates
+                SELECT source, verdict FROM seen_candidates
                 WHERE topic_slug = ? AND plan_hash = ? AND canonical_id = ?
                   AND verdict IN ('REJECTED_FLOOR', 'TRIAGE_DROP')
                 LIMIT 1
                 """,
                 (topic_slug, plan_hash, canonical_id),
             ).fetchone()
-            return row is not None
+            if row is None:
+                return False
+            prev_src = str(row["source"] or "")
+            if incoming_source and prev_src in self.STUB_SOURCES and incoming_source not in self.STUB_SOURCES:
+                # Never allow a 1-line HN stub rejection to poison a full GitHub repo / YouTube talk / paper
+                return False
+            return True
 
     def mark_seen_candidate(
         self,
@@ -626,6 +645,7 @@ class HarvesterStore:
                     rerank_prob, final_score, meta_json, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(item_id) DO UPDATE SET
+                    kind = excluded.kind,
                     state = excluded.state,
                     published_date = COALESCE(NULLIF(excluded.published_date, ''), items.published_date),
                     file_sha256 = COALESCE(excluded.file_sha256, items.file_sha256),

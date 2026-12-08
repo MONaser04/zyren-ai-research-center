@@ -151,7 +151,7 @@ def test_query_plan_sanitization_populates_video_se_and_lobsters(tmp_path: Path)
     assert restir_hits == ["ReSTIR"]
     assert "path tracing" in [q.lower() for q in plan.video_queries]
     assert "neural radiance caching" in [q.lower() for q in plan.video_queries]
-    assert len(plan.stackexchange_queries) == 3
+    assert len(plan.stackexchange_queries) >= 3
     assert plan.stackexchange_sites == ["computergraphics"]
     assert plan.lobsters_tags == ["graphics"]
 

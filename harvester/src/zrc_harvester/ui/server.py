@@ -145,7 +145,7 @@ def _load_recent_items(paths: HarvesterPaths, ro_store: HarvesterStore | None, w
                     "rerank_prob": d.get("rerank_prob") or 0.0,
                 }
                 d["extracted_links"] = meta.get("extracted_links") or []
-                d["in_zrc"] = d["state"] == "PROMOTED" or bool(watermark and d.get("slot_utc") and d["slot_utc"] <= watermark)
+                d["in_zrc"] = d["state"] == "PROMOTED"
                 items_out.append(d)
         except Exception:
             pass
@@ -175,9 +175,7 @@ def _load_pending_items(ro_store: HarvesterStore | None, watermark: str | None) 
             ).fetchall()
         for r in rows:
             d = dict(r)
-            in_zrc = d["state"] == "PROMOTED" or (
-                d["state"] == "COMMITTED" and bool(watermark and d.get("slot_utc") and d["slot_utc"] <= watermark)
-            )
+            in_zrc = d["state"] == "PROMOTED"
             if in_zrc:
                 continue
             try:
