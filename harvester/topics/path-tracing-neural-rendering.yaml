@@ -1,0 +1,37 @@
+slug: path-tracing-neural-rendering
+prompt: 'Path tracing variance reduction, multiple importance sampling (MIS), ReSTIR
+  GI and ReSTIR PT, neural rendering and neural shading, neural radiance caching,
+  differentiable rendering (Mitsuba 3, Slang, SlangPy), and 3D Gaussian Splatting (3DGS)
+  algorithms, papers, course slides, technical talks, and open-source implementations.
+  '
+seed_youtube_channels:
+- name: Two Minute Papers
+  channel_id: UCbfYPyITQ-7l4upoX8nvctg
+- name: ACM SIGGRAPH
+  channel_id: UCbaxUExGKrH2zxY4AkY9wCg
+seed_blog_feeds:
+- https://developer.nvidia.com/blog/feed/
+cadence:
+  social_github_youtube_rss_hours: 2
+  academic_daily_utc_hour: 2
+  seminal_backfill_days: 7
+limits:
+  openalex_daily_budget_usd: 0.9
+  max_binary_downloads_per_hour: 10
+  max_arxiv_eprint_per_hour: 6
+  max_yt_caption_fetches_per_hour: 5
+  yt_sub_langs: en
+  yt_sleep_subtitles_s: 5
+  max_pdf_mb: 50
+  max_tarball_mb: 100
+  download_video_mp4: false
+  clone_repos_on_promote: false
+  min_free_disk_gb: 15
+  max_harvest_disk_gb: 30
+  unpromoted_binary_ttl_days: 14
+  backfill_floor_date: '2018-01-01'
+ranking_weights:
+  relevance: 0.5
+  recency: 0.3
+  importance: 0.2
+  recency_half_life_days: 90

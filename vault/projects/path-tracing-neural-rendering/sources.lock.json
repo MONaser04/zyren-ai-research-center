@@ -2209,6 +2209,14 @@
       "blob": ".zrc/blobs/notes/4d31ac3b51830aeec44babb12c1732a1143c49524d178c84f944ea7a3c609e89.md",
       "ingested_at": "2026-12-08T13:39:08Z"
     },
+    "note:paper-1bfa49ef-ulb-bunny-dataset-c036adab": {
+      "kind": "note",
+      "title": "paper_1bfa49ef_ulb-bunny-dataset",
+      "sha256": "c036adabd03c20a3ffa8ef940895db2e5862414c80e1cd8b687b990e9f5b6337",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-35-23Z_01M9BS\\papers\\paper_1bfa49ef_ulb-bunny-dataset.md",
+      "blob": ".zrc/blobs/notes/c036adabd03c20a3ffa8ef940895db2e5862414c80e1cd8b687b990e9f5b6337.md",
+      "ingested_at": "2026-12-08T21:37:08Z"
+    },
     "note:paper-1d203ed7-correlationaware-multiple-importa-1dcccacb": {
       "kind": "note",
       "title": "paper_1d203ed7_correlationaware-multiple-importance",
@@ -2224,6 +2232,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\11-37-35Z_01M9AQ\\papers\\paper_1d7cfd7a_towards-a-unified-3d-scene-represent.md",
       "blob": ".zrc/blobs/notes/cf4725f60e9e1a08924d4085400c8eff973fe55240d3b268a68c2c49bfeb592c.md",
       "ingested_at": "2026-12-08T11:42:42Z"
+    },
+    "note:paper-1dead070-multimodal-3-d-target-reconstruct-8ee61c1e": {
+      "kind": "note",
+      "title": "paper_1dead070_multimodal-3-d-target-reconstruction",
+      "sha256": "8ee61c1ef44b4bb099f62156dbec867117accac6c96e58c1c9a6dc34e73da733",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\papers\\paper_1dead070_multimodal-3-d-target-reconstruction.md",
+      "blob": ".zrc/blobs/notes/8ee61c1ef44b4bb099f62156dbec867117accac6c96e58c1c9a6dc34e73da733.md",
+      "ingested_at": "2026-12-08T21:34:58Z"
     },
     "note:paper-1e08863f-optimizing-freeform-lenses-for-ex-d806c741": {
       "kind": "note",
@@ -2320,6 +2336,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\08-55-27Z_01M9AD\\papers\\paper_22a64cd5_hyshare-hybrid-sample-and-shading-re.md",
       "blob": ".zrc/blobs/notes/720eed40219e76425e7b8603a8adacda634e45d7b53a44785a5b451c7640f99a.md",
       "ingested_at": "2026-12-08T08:57:23Z"
+    },
+    "note:paper-22be1460-differentiable-rendering-framewor-851c4cae": {
+      "kind": "note",
+      "title": "paper_22be1460_differentiable-rendering-framework-f",
+      "sha256": "851c4caea53d2d7d16218734d8fd3dffcb4547e2c18abb5dbeef30b9003b0145",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\papers\\paper_22be1460_differentiable-rendering-framework-f.md",
+      "blob": ".zrc/blobs/notes/851c4caea53d2d7d16218734d8fd3dffcb4547e2c18abb5dbeef30b9003b0145.md",
+      "ingested_at": "2026-12-08T21:35:11Z"
     },
     "note:paper-23a31cb7-globally-consistent-submap-based--70d3b91b": {
       "kind": "note",
@@ -2745,6 +2769,14 @@
       "blob": ".zrc/blobs/notes/aaeab6e51fe863efcc90e3a10f31480702524f0c2da8de35ff0e3e6a4280b29b.md",
       "ingested_at": "2026-12-08T11:42:08Z"
     },
+    "note:paper-3ed69e36-computational-design-of-shape-awa-32eed053": {
+      "kind": "note",
+      "title": "paper_3ed69e36_computational-design-of-shape-aware-",
+      "sha256": "32eed053853ea94462e6c24e312527981887307bdddef21443572abb89ab38a5",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-35-23Z_01M9BS\\papers\\paper_3ed69e36_computational-design-of-shape-aware-.md",
+      "blob": ".zrc/blobs/notes/32eed053853ea94462e6c24e312527981887307bdddef21443572abb89ab38a5.md",
+      "ingested_at": "2026-12-08T21:37:28Z"
+    },
     "note:paper-3fd5a20a-fastmesh-fast-surface-reconstruct-623e5656": {
       "kind": "note",
       "title": "paper_3fd5a20a_fastmesh-fast-surface-reconstruction",
@@ -2832,6 +2864,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\14-51-27Z_01M9B2\\papers\\paper_422ee76c_dino-gs-slam-a-unified-semantic-slam.md",
       "blob": ".zrc/blobs/notes/baa91c39f8abe42e8b5e659158014e8fe3cf4c779c8342d52af8a441b42dd16d.md",
       "ingested_at": "2026-12-08T14:54:00Z"
+    },
+    "note:paper-42401934-kuzushijigen-a-real-time-few-shot-107478b9": {
+      "kind": "note",
+      "title": "paper_42401934_kuzushijigen-a-real-time-few-shot-ja",
+      "sha256": "107478b9cddd92eeb80d69bc068932be724b489280052f5a6ea7b2968209a021",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\papers\\paper_42401934_kuzushijigen-a-real-time-few-shot-ja.md",
+      "blob": ".zrc/blobs/notes/107478b9cddd92eeb80d69bc068932be724b489280052f5a6ea7b2968209a021.md",
+      "ingested_at": "2026-12-08T21:35:07Z"
     },
     "note:paper-44aa1280-leangs-compact-3d-gaussian-splatt-444430ff": {
       "kind": "note",
@@ -3272,6 +3312,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\14-12-00Z_01M9AZ\\papers\\paper_5e60ba4c_ex-gs-extending-gaussian-splatting-t.md",
       "blob": ".zrc/blobs/notes/6cf726f9b3ea6321569243d4a0374d32fff698fd485d64cc156ce6a968fa6f59.md",
       "ingested_at": "2026-12-08T14:14:13Z"
+    },
+    "note:paper-5f3030cc-gradientdomain-restir-path-tracin-50247f5e": {
+      "kind": "note",
+      "title": "paper_5f3030cc_gradientdomain-restir-path-tracing",
+      "sha256": "50247f5e7d5ad91bf0c290849b8031b92b455ec1ee3016d7c9a1b0b6f3ea0d60",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\papers\\paper_5f3030cc_gradientdomain-restir-path-tracing.md",
+      "blob": ".zrc/blobs/notes/50247f5e7d5ad91bf0c290849b8031b92b455ec1ee3016d7c9a1b0b6f3ea0d60.md",
+      "ingested_at": "2026-12-08T21:39:41Z"
     },
     "note:paper-5f5403a8-stochastic-automatic-differentiat-60d95061": {
       "kind": "note",
@@ -3873,6 +3921,14 @@
       "blob": ".zrc/blobs/notes/81542d2a6a6d9b5e09e60831d91b418d2d4268ba90f2eaa6fc41c2a9bbbbb726.md",
       "ingested_at": "2026-12-08T07:50:16Z"
     },
+    "note:paper-7942530e-deep-learning-based-texture-synth-ace6d5c1": {
+      "kind": "note",
+      "title": "paper_7942530e_deep-learning-based-texture-synthesi",
+      "sha256": "ace6d5c10337c9317a9eb52177c4b31d16b4c0a901c032406625b390cebfff12",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\papers\\paper_7942530e_deep-learning-based-texture-synthesi.md",
+      "blob": ".zrc/blobs/notes/ace6d5c10337c9317a9eb52177c4b31d16b4c0a901c032406625b390cebfff12.md",
+      "ingested_at": "2026-12-08T21:48:20Z"
+    },
     "note:paper-79b7319d-learning-neural-radiance-fields-o-55177391": {
       "kind": "note",
       "title": "paper_79b7319d_learning-neural-radiance-fields-of-f",
@@ -3888,6 +3944,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\13-05-26Z_01M9AW\\papers\\paper_7a2f4f9c_resampling-aware-weighting-functions.md",
       "blob": ".zrc/blobs/notes/ef525f6a941ef24e0dd09676f2adc35bca621e73270d6872843f37023f42ca81.md",
       "ingested_at": "2026-12-08T13:07:12Z"
+    },
+    "note:paper-7a72103c-neural-radiance-cache-implementat-f3c0010a": {
+      "kind": "note",
+      "title": "paper_7a72103c_neural-radiance-cache-implementation",
+      "sha256": "f3c0010a7e3c418769cad138af2c248ceb91ac2647cbb7f787abf9794057529c",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\papers\\paper_7a72103c_neural-radiance-cache-implementation.md",
+      "blob": ".zrc/blobs/notes/f3c0010a7e3c418769cad138af2c248ceb91ac2647cbb7f787abf9794057529c.md",
+      "ingested_at": "2026-12-08T21:35:05Z"
     },
     "note:paper-7a89da65-low-power-fpga-based-differentiab-9380dc7f": {
       "kind": "note",
@@ -4113,6 +4177,14 @@
       "blob": ".zrc/blobs/notes/cfcb316ea4d68a4dee916a67d7a30ce2ba6e8cf64924868eaccb85cc19e502da.md",
       "ingested_at": "2026-12-08T07:19:09Z"
     },
+    "note:paper-884f8bfd-a-method-for-mapping-strong-scatt-a2a062e4": {
+      "kind": "note",
+      "title": "paper_884f8bfd_a-method-for-mapping-strong-scatteri",
+      "sha256": "a2a062e457c164d308ad34898b565df8a13a8b1cb9817269d98a9f2e4e2b4df9",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\papers\\paper_884f8bfd_a-method-for-mapping-strong-scatteri.md",
+      "blob": ".zrc/blobs/notes/a2a062e457c164d308ad34898b565df8a13a8b1cb9817269d98a9f2e4e2b4df9.md",
+      "ingested_at": "2026-12-08T21:32:50Z"
+    },
     "note:paper-889445c1-support-corrected-spectral-recogn-e4d8d636": {
       "kind": "note",
       "title": "paper_889445c1_support-corrected-spectral-recogniti",
@@ -4200,6 +4272,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\16-05-22Z_01M9B6\\papers\\paper_8d122127_dl-slam-enabling-high-fidelity-gauss.md",
       "blob": ".zrc/blobs/notes/5a52b2926730f238dd05b940dea1a82b07473579665f16638d10d00f9327a15d.md",
       "ingested_at": "2026-12-08T16:12:27Z"
+    },
+    "note:paper-8d7913c4-learning-high-resolution-3d-spine-ef2024b0": {
+      "kind": "note",
+      "title": "paper_8d7913c4_learning-high-resolution-3d-spine-me",
+      "sha256": "ef2024b0ae82fc5bc02d44a82edf214757add5e0ee312f871a1d155cfd9da472",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\papers\\paper_8d7913c4_learning-high-resolution-3d-spine-me.md",
+      "blob": ".zrc/blobs/notes/ef2024b0ae82fc5bc02d44a82edf214757add5e0ee312f871a1d155cfd9da472.md",
+      "ingested_at": "2026-12-08T21:32:48Z"
     },
     "note:paper-8d89cbe0-loc-in-real-time-localization-of--08c438d5": {
       "kind": "note",
@@ -4705,6 +4785,14 @@
       "blob": ".zrc/blobs/notes/cc8a7575ecc1f69b59758458ec929859536cb04918fa45e7f8358c5a23522ae3.md",
       "ingested_at": "2026-12-08T13:30:54Z"
     },
+    "note:paper-a8a741f9-inverse-texturing-problem-a-diffe-d96b2bdd": {
+      "kind": "note",
+      "title": "paper_a8a741f9_inverse-texturing-problem-a-differen",
+      "sha256": "d96b2bddc8e9f9fcbd276c19e4726504534bec57f546425158f2acaf9689cb7a",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\papers\\paper_a8a741f9_inverse-texturing-problem-a-differen.md",
+      "blob": ".zrc/blobs/notes/d96b2bddc8e9f9fcbd276c19e4726504534bec57f546425158f2acaf9689cb7a.md",
+      "ingested_at": "2026-12-08T21:35:14Z"
+    },
     "note:paper-a8dd13f2-sage-loop-a-plug-and-play-semanti-83f3414f": {
       "kind": "note",
       "title": "paper_a8dd13f2_sage-loop-a-plug-and-play-semantic-e",
@@ -4768,6 +4856,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\14-08-31Z_01M9AZ\\papers\\paper_acc94be1_3d-gaussian-splatting-for-reconstruc.md",
       "blob": ".zrc/blobs/notes/2a568dbf0ea1b2d1a00e4959880d6c99181f7c0c165bbfc53e479a1bc60d2820.md",
       "ingested_at": "2026-12-08T14:11:02Z"
+    },
+    "note:paper-acd5dec6-variance-aware-differentiable-ren-f3fcc825": {
+      "kind": "note",
+      "title": "paper_acd5dec6_variance-aware-differentiable-render",
+      "sha256": "f3fcc8259930516df655d61ea6ee8601fc0ff881a1e5b80ce2f43643de2dd53a",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-35-23Z_01M9BS\\papers\\paper_acd5dec6_variance-aware-differentiable-render.md",
+      "blob": ".zrc/blobs/notes/f3fcc8259930516df655d61ea6ee8601fc0ff881a1e5b80ce2f43643de2dd53a.md",
+      "ingested_at": "2026-12-08T21:37:14Z"
     },
     "note:paper-acfc4076-monofg-slam-a-monocular-slam-with-17a29e03": {
       "kind": "note",
@@ -5329,6 +5425,14 @@
       "blob": ".zrc/blobs/notes/16c80053c931b4d75d96ebfed3868c96fe47153d3c8445f2b3d03fbcd5ee58de.md",
       "ingested_at": "2026-12-08T08:57:22Z"
     },
+    "note:paper-cdc8d95f-edible-chromatic-caustics-designi-c68cb447": {
+      "kind": "note",
+      "title": "paper_cdc8d95f_edible-chromatic-caustics-designing-",
+      "sha256": "c68cb44723bdeadfecc9dba700a73ec6909173f134cef2f6008307097013f43c",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\papers\\paper_cdc8d95f_edible-chromatic-caustics-designing-.md",
+      "blob": ".zrc/blobs/notes/c68cb44723bdeadfecc9dba700a73ec6909173f134cef2f6008307097013f43c.md",
+      "ingested_at": "2026-12-08T21:35:09Z"
+    },
     "note:paper-ce0bf6cd-visual-inertial-odometry-priors-f-c860c78e": {
       "kind": "note",
       "title": "paper_ce0bf6cd_visual-inertial-odometry-priors-for-",
@@ -5464,6 +5568,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\14-12-00Z_01M9AZ\\papers\\paper_d66af9f4_differentiable-rendering-powered-end.md",
       "blob": ".zrc/blobs/notes/572065b9976d9a3d0b50da34ebdd72af8c04049abbfc802dd0b4255d2ba6a825.md",
       "ingested_at": "2026-12-08T14:14:18Z"
+    },
+    "note:paper-d71e105b-cross-platform-differentiable-sig-49a658fd": {
+      "kind": "note",
+      "title": "paper_d71e105b_cross-platform-differentiable-signed",
+      "sha256": "49a658fd8cc40b028aba85c52f830a9eb99d93ada2ad64378cbe397c9b1d2378",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\papers\\paper_d71e105b_cross-platform-differentiable-signed.md",
+      "blob": ".zrc/blobs/notes/49a658fd8cc40b028aba85c52f830a9eb99d93ada2ad64378cbe397c9b1d2378.md",
+      "ingested_at": "2026-12-08T21:35:03Z"
     },
     "note:paper-d77fcd6b-papr-up-close-close-up-neural-poi-e40655fa": {
       "kind": "note",
@@ -5752,6 +5864,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\15-57-44Z_01M9B6\\papers\\paper_e944ac05_pd-gs-prior-based-decoupled-optimiza.md",
       "blob": ".zrc/blobs/notes/3823357424fba5eb234c5cf23b3534fc7ff276473efb002f1b1e6898f167e94b.md",
       "ingested_at": "2026-12-08T16:05:06Z"
+    },
+    "note:paper-e94fdfe6-spectral-reconstruction-with-unce-0faf74ac": {
+      "kind": "note",
+      "title": "paper_e94fdfe6_spectral-reconstruction-with-uncerta",
+      "sha256": "0faf74ac4b33f180d63e5952492b86b66354ce169e7d9cbada1e705e86cac3e7",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\papers\\paper_e94fdfe6_spectral-reconstruction-with-uncerta.md",
+      "blob": ".zrc/blobs/notes/0faf74ac4b33f180d63e5952492b86b66354ce169e7d9cbada1e705e86cac3e7.md",
+      "ingested_at": "2026-12-08T21:35:01Z"
     },
     "note:paper-e9b038c5-generalizable-and-relightable-gau-8afb224d": {
       "kind": "note",
@@ -6137,6 +6257,14 @@
       "blob": ".zrc/blobs/notes/4333e503d6b13a2b2001cca4ded3862f91030318d850889b7668d718db7736c8.md",
       "ingested_at": "2026-12-08T20:45:58Z"
     },
+    "note:repo-00ccf388-lyuxianqiang-rainyscape-code-for-r-fdce3f75": {
+      "kind": "note",
+      "title": "repo_00ccf388_lyuxianqiang-rainyscape-code-for-rai",
+      "sha256": "fdce3f754497985d657c060b2a53136f086665d00608339ede08d6bd907835f8",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_00ccf388_lyuxianqiang-rainyscape-code-for-rai.md",
+      "blob": ".zrc/blobs/notes/fdce3f754497985d657c060b2a53136f086665d00608339ede08d6bd907835f8.md",
+      "ingested_at": "2026-12-08T21:45:20Z"
+    },
     "note:repo-0103d12c-tuallen-gofish-gofish-reconstructs-c9d7e6fc": {
       "kind": "note",
       "title": "repo_0103d12c_tuallen-gofish-gofish-reconstructs-s",
@@ -6168,6 +6296,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\20-32-38Z_01M9BN\\web_social\\repo_01e5dfca_by-lastime-ia-gs-ia-gs-local-photo-t.md",
       "blob": ".zrc/blobs/notes/8753365fad0cca72dd9d57b27933a7fae78ceb5d85aab162012293138b5e2355.md",
       "ingested_at": "2026-12-08T20:35:08Z"
+    },
+    "note:repo-01fbce34-pulangk97-volodsplat-this-reposito-fa113ec0": {
+      "kind": "note",
+      "title": "repo_01fbce34_pulangk97-volodsplat-this-repository",
+      "sha256": "fa113ec0ff2573288240af302be4c9e82329bcdfe63c4365326501d27ceb3ac5",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_01fbce34_pulangk97-volodsplat-this-repository.md",
+      "blob": ".zrc/blobs/notes/fa113ec0ff2573288240af302be4c9e82329bcdfe63c4365326501d27ceb3ac5.md",
+      "ingested_at": "2026-12-08T21:39:57Z"
     },
     "note:repo-0218cf34-jaegyumee2-falcor-restir-23e2a529": {
       "kind": "note",
@@ -6377,6 +6513,22 @@
       "blob": ".zrc/blobs/notes/0c342ecb68828a54026548300359375126ee951947a43c9e6191d163e7bdb98c.md",
       "ingested_at": "2026-12-08T07:33:34Z"
     },
+    "note:repo-0c5125f1-leeclancy-aerialgs-gongfang-gaussi-a90b3ed4": {
+      "kind": "note",
+      "title": "repo_0c5125f1_leeclancy-aerialgs-gongfang-gaussian",
+      "sha256": "a90b3ed49dd0754a80087ad34d2fc3f54e26d01a31fb29ce7f9fc9f3917453f1",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_0c5125f1_leeclancy-aerialgs-gongfang-gaussian.md",
+      "blob": ".zrc/blobs/notes/a90b3ed49dd0754a80087ad34d2fc3f54e26d01a31fb29ce7f9fc9f3917453f1.md",
+      "ingested_at": "2026-12-08T21:39:43Z"
+    },
+    "note:repo-0c60dd88-hkirsman-sharp-local-local-web-app-879f2078": {
+      "kind": "note",
+      "title": "repo_0c60dd88_hkirsman-sharp-local-local-web-app-s",
+      "sha256": "879f2078ed31cf2d9c4a82e9d2430d752d4e1fbdb90037cd4e5844106e17f56b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\web_social\\repo_0c60dd88_hkirsman-sharp-local-local-web-app-s.md",
+      "blob": ".zrc/blobs/notes/879f2078ed31cf2d9c4a82e9d2430d752d4e1fbdb90037cd4e5844106e17f56b.md",
+      "ingested_at": "2026-12-08T21:48:16Z"
+    },
     "note:repo-0ca0cd9c-bochidaru-controlfix3d-controlfix3-31096de9": {
       "kind": "note",
       "title": "repo_0ca0cd9c_bochidaru-controlfix3d-controlfix3d-",
@@ -6504,6 +6656,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\20-49-13Z_01M9BP\\web_social\\repo_11a2d865_cscvlab-dual-spherical-shell-impleme.md",
       "blob": ".zrc/blobs/notes/01dc97946de8428fd5206943bbd5fcef92a36178bfa350f491c3c3a6da273cc5.md",
       "ingested_at": "2026-12-08T20:50:32Z"
+    },
+    "note:repo-11abc7d3-jan-celin-deep-learning-differenti-56cccf40": {
+      "kind": "note",
+      "title": "repo_11abc7d3_jan-celin-deep-learning-differentiab",
+      "sha256": "56cccf40d2bfe3beecf1769b81693142510d2ebea7aa89481ad34dfc179014a8",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\web_social\\repo_11abc7d3_jan-celin-deep-learning-differentiab.md",
+      "blob": ".zrc/blobs/notes/56cccf40d2bfe3beecf1769b81693142510d2ebea7aa89481ad34dfc179014a8.md",
+      "ingested_at": "2026-12-08T21:34:51Z"
     },
     "note:repo-121729ee-ancientkingg-restir-vpl-c-20-rende-ec22c631": {
       "kind": "note",
@@ -6657,6 +6817,14 @@
       "blob": ".zrc/blobs/notes/c99563be87f0a3e28874e7be560a1531061e308877b070a0a83a9db7587b2b24.md",
       "ingested_at": "2026-12-08T15:15:30Z"
     },
+    "note:repo-1847feec-bobonotsmile-bobosplating-windows--cca27122": {
+      "kind": "note",
+      "title": "repo_1847feec_bobonotsmile-bobosplating-windows-li",
+      "sha256": "cca27122a247fd6fcc467dda37720c17d0a44eb66f432b26fdf9ece138901b49",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_1847feec_bobonotsmile-bobosplating-windows-li.md",
+      "blob": ".zrc/blobs/notes/cca27122a247fd6fcc467dda37720c17d0a44eb66f432b26fdf9ece138901b49.md",
+      "ingested_at": "2026-12-08T21:39:36Z"
+    },
     "note:repo-185abc48-3d-gaussian-splatting-ply-to-3d-ti-9fdb8579": {
       "kind": "note",
       "title": "repo_185abc48_3d-gaussian-splatting-ply-to-3d-tile",
@@ -6809,6 +6977,14 @@
       "blob": ".zrc/blobs/notes/5a558fdcc5c1f39acdc0d3a5d45c46e9bab92268b7492bec33a2ee5542ce00f9.md",
       "ingested_at": "2026-12-08T12:13:43Z"
     },
+    "note:repo-1d632190-egor-eth-neuralrendering-f4311d4e": {
+      "kind": "note",
+      "title": "repo_1d632190_egor-eth-neuralrendering",
+      "sha256": "f4311d4ed2da9924749c4c3de59500e2cf6b53f561f364f8e82bf21d3991e805",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-35-23Z_01M9BS\\web_social\\repo_1d632190_egor-eth-neuralrendering.md",
+      "blob": ".zrc/blobs/notes/f4311d4ed2da9924749c4c3de59500e2cf6b53f561f364f8e82bf21d3991e805.md",
+      "ingested_at": "2026-12-08T21:36:53Z"
+    },
     "note:repo-1d6854c2-u251940-tfg-3dgs-morphing-pipeline-34e271a3": {
       "kind": "note",
       "title": "repo_1d6854c2_u251940-tfg-3dgs-morphing-pipeline-b",
@@ -6841,6 +7017,14 @@
       "blob": ".zrc/blobs/notes/36771ee163ac3c37aed310946a9997d1f0132af548f83648fb0ca123cf4451a8.md",
       "ingested_at": "2026-12-08T09:36:35Z"
     },
+    "note:repo-1e98d0dc-jdcastano06-splatroom-align-gaussi-72db7d12": {
+      "kind": "note",
+      "title": "repo_1e98d0dc_jdcastano06-splatroom-align-gaussian",
+      "sha256": "72db7d1223dd3a99214a14ebe2cc2de507e85ed8aaaf331cf2ffd7515ce08a5a",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_1e98d0dc_jdcastano06-splatroom-align-gaussian.md",
+      "blob": ".zrc/blobs/notes/72db7d1223dd3a99214a14ebe2cc2de507e85ed8aaaf331cf2ffd7515ce08a5a.md",
+      "ingested_at": "2026-12-08T21:39:54Z"
+    },
     "note:repo-1ef048a6-timelordraps-idol-cpp-native-c-dec-1a1e0f25": {
       "kind": "note",
       "title": "repo_1ef048a6_timelordraps-idol-cpp-native-c-decod",
@@ -6848,6 +7032,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\15-02-13Z_01M9B2\\web_social\\repo_1ef048a6_timelordraps-idol-cpp-native-c-decod.md",
       "blob": ".zrc/blobs/notes/1a1e0f2524d6344190421109c09655bba31f3c33652c837c7e2d16c6647dd711.md",
       "ingested_at": "2026-12-08T15:03:24Z"
+    },
+    "note:repo-1fba8182-bearprin-awesome-neural-materials--74058014": {
+      "kind": "note",
+      "title": "repo_1fba8182_bearprin-awesome-neural-materials-se",
+      "sha256": "740580142e639b92ca0d0a9095894ddd8ce43b8f70ade13052daf32d4c36d9a2",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-35-23Z_01M9BS\\web_social\\repo_1fba8182_bearprin-awesome-neural-materials-se.md",
+      "blob": ".zrc/blobs/notes/740580142e639b92ca0d0a9095894ddd8ce43b8f70ade13052daf32d4c36d9a2.md",
+      "ingested_at": "2026-12-08T21:36:50Z"
     },
     "note:repo-200ffd1e-fardifa-3d-scene-reconstruction-wi-29f51774": {
       "kind": "note",
@@ -7001,6 +7193,14 @@
       "blob": ".zrc/blobs/notes/9abbcaab586228a39237e0af819b7245d01bb0f9f3579e5064f8fe419f55241d.md",
       "ingested_at": "2026-12-08T13:05:10Z"
     },
+    "note:repo-237f9605-cglab-gist-cross-denoiser-official-7106fc98": {
+      "kind": "note",
+      "title": "repo_237f9605_cglab-gist-cross-denoiser-official-i",
+      "sha256": "7106fc98f9560dd3382ba83a2aa2dada50193c0b5d1978329625f7a84f4ff8b2",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\web_social\\repo_237f9605_cglab-gist-cross-denoiser-official-i.md",
+      "blob": ".zrc/blobs/notes/7106fc98f9560dd3382ba83a2aa2dada50193c0b5d1978329625f7a84f4ff8b2.md",
+      "ingested_at": "2026-12-08T21:33:18Z"
+    },
     "note:repo-23ab3cf7-mircowerner-restir-sss-source-code-ebdd42c1": {
       "kind": "note",
       "title": "repo_23ab3cf7_mircowerner-restir-sss-source-code-f",
@@ -7016,6 +7216,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\12-55-33Z_01M9AV\\web_social\\repo_23ee8813_whu-wkn-horizonforgerepro-high-fidel.md",
       "blob": ".zrc/blobs/notes/a0553a59ad1d3bfc999722430a9c37e4df50b8474f750b7cda862f5f967d62bb.md",
       "ingested_at": "2026-12-08T12:56:59Z"
+    },
+    "note:repo-2496ee8f-yh-yoon-gmt-eccv-2024-gmt-enhancin-e0cde5ed": {
+      "kind": "note",
+      "title": "repo_2496ee8f_yh-yoon-gmt-eccv-2024-gmt-enhancing-",
+      "sha256": "e0cde5ed4f16590dc7f6646740f18028d1e4329d1b053f1b8c8724421ce51953",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_2496ee8f_yh-yoon-gmt-eccv-2024-gmt-enhancing-.md",
+      "blob": ".zrc/blobs/notes/e0cde5ed4f16590dc7f6646740f18028d1e4329d1b053f1b8c8724421ce51953.md",
+      "ingested_at": "2026-12-08T21:45:37Z"
     },
     "note:repo-24b2eabf-czhang020-cis-4610-2023-homework-0-d99c8115": {
       "kind": "note",
@@ -7201,6 +7409,14 @@
       "blob": ".zrc/blobs/notes/f6b3e7d0ead3e61902c86c95b4960571e4e27c6f34650b43e5b756c44515a87c.md",
       "ingested_at": "2026-12-08T16:37:54Z"
     },
+    "note:repo-2d010b55-velysianp-neural-complex-luminaire-8004fa9c": {
+      "kind": "note",
+      "title": "repo_2d010b55_velysianp-neural-complex-luminaire-t",
+      "sha256": "8004fa9c44dc102ebb7d211704ff72fa2dabf69e74f923783fa0b1ea5794b760",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_2d010b55_velysianp-neural-complex-luminaire-t.md",
+      "blob": ".zrc/blobs/notes/8004fa9c44dc102ebb7d211704ff72fa2dabf69e74f923783fa0b1ea5794b760.md",
+      "ingested_at": "2026-12-08T21:45:33Z"
+    },
     "note:repo-2d32e39c-gsplat-js-a-javascript-gaussian-sp-07c58949": {
       "kind": "note",
       "title": "repo_2d32e39c_gsplat-js-a-javascript-gaussian-spla",
@@ -7329,6 +7545,14 @@
       "blob": ".zrc/blobs/notes/d498a4361047b0497cefc96eda49763e99631cae358c7fa204cfdf001b495717.md",
       "ingested_at": "2026-12-08T20:37:15Z"
     },
+    "note:repo-3205c487-neerajnixon-3d-volumetric-renderin-486ab411": {
+      "kind": "note",
+      "title": "repo_3205c487_neerajnixon-3d-volumetric-rendering-",
+      "sha256": "486ab411e461e2373c767277e840c4d054f2b8cc032bcfdb58c6bddc44d2c7b6",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\web_social\\repo_3205c487_neerajnixon-3d-volumetric-rendering-.md",
+      "blob": ".zrc/blobs/notes/486ab411e461e2373c767277e840c4d054f2b8cc032bcfdb58c6bddc44d2c7b6.md",
+      "ingested_at": "2026-12-08T21:48:32Z"
+    },
     "note:repo-324dcbe6-skynizz-cuda-pathtracer-pbr-a-phys-94a0a4f8": {
       "kind": "note",
       "title": "repo_324dcbe6_skynizz-cuda-pathtracer-pbr-a-physic",
@@ -7441,6 +7665,14 @@
       "blob": ".zrc/blobs/notes/9c4ac97c3be4af9a43e9f6cf3524204121620a25cdbb0b7855de123f10b615cc.md",
       "ingested_at": "2026-12-08T10:28:36Z"
     },
+    "note:repo-3651e06f-daniel40810-gaussiansplatting-gaus-1e628d3c": {
+      "kind": "note",
+      "title": "repo_3651e06f_daniel40810-gaussiansplatting-gaussi",
+      "sha256": "1e628d3c7c4c46ef506e722e948fe8edcf0994d856fa75342cc88cc4f617484a",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_3651e06f_daniel40810-gaussiansplatting-gaussi.md",
+      "blob": ".zrc/blobs/notes/1e628d3c7c4c46ef506e722e948fe8edcf0994d856fa75342cc88cc4f617484a.md",
+      "ingested_at": "2026-12-08T21:45:45Z"
+    },
     "note:repo-36a5ee52-lab-sun-hd-slam-tro-2026-hd-slam-h-e337bf16": {
       "kind": "note",
       "title": "repo_36a5ee52_lab-sun-hd-slam-tro-2026-hd-slam-has",
@@ -7448,6 +7680,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\15-02-13Z_01M9B2\\web_social\\repo_36a5ee52_lab-sun-hd-slam-tro-2026-hd-slam-has.md",
       "blob": ".zrc/blobs/notes/e337bf1688acbefb126f69671f115f1d992e7afe6e20e775a0628d5b17d21cfd.md",
       "ingested_at": "2026-12-08T15:03:25Z"
+    },
+    "note:repo-36b146f8-nadim-mahmud-gaussiansplatting-e1f6ec4f": {
+      "kind": "note",
+      "title": "repo_36b146f8_nadim-mahmud-gaussiansplatting",
+      "sha256": "e1f6ec4f7142242e796f5627d3ccfdef9119f006540f511ef0acfd3e429702f4",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_36b146f8_nadim-mahmud-gaussiansplatting.md",
+      "blob": ".zrc/blobs/notes/e1f6ec4f7142242e796f5627d3ccfdef9119f006540f511ef0acfd3e429702f4.md",
+      "ingested_at": "2026-12-08T21:51:58Z"
     },
     "note:repo-36fafea5-ferdinandl007-prismsplat-metal-and-4860e20c": {
       "kind": "note",
@@ -7544,6 +7784,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\10-56-39Z_01M9AM\\web_social\\repo_39e049e5_yant-whu-da-livgs-da-livgs-degradati.md",
       "blob": ".zrc/blobs/notes/e036a5c4fbaf9b5e9cbb7b9835c3302cd757a379d08fa5175997832041826b75.md",
       "ingested_at": "2026-12-08T10:58:49Z"
+    },
+    "note:repo-39f7d7c4-satyaba-gaussian-splatting-sgdense-b6624469": {
+      "kind": "note",
+      "title": "repo_39f7d7c4_satyaba-gaussian-splatting-sgdense-3",
+      "sha256": "b662446920e8593d2f9bfd94b50fad24af79d428d02319ed943b9fb643ab9ec3",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_39f7d7c4_satyaba-gaussian-splatting-sgdense-3.md",
+      "blob": ".zrc/blobs/notes/b662446920e8593d2f9bfd94b50fad24af79d428d02319ed943b9fb643ab9ec3.md",
+      "ingested_at": "2026-12-08T21:51:09Z"
     },
     "note:repo-3a0f5b79-sen2maker-buildingwebviewer-local--6d9fd541": {
       "kind": "note",
@@ -8561,6 +8809,14 @@
       "blob": ".zrc/blobs/notes/2c41c2fe111fa5f7707997f886e79dcb5a808cc0d2d340dfe9ad905afc66e9d0.md",
       "ingested_at": "2026-12-08T07:25:07Z"
     },
+    "note:repo-6147a777-pedro-sidra-isi-neural-rendering-s-72bc1b68": {
+      "kind": "note",
+      "title": "repo_6147a777_pedro-sidra-isi-neural-rendering-stu",
+      "sha256": "72bc1b68d2c421b400dcd76f71957bdd2fb868c49f7ed18a7680a19547748f17",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\web_social\\repo_6147a777_pedro-sidra-isi-neural-rendering-stu.md",
+      "blob": ".zrc/blobs/notes/72bc1b68d2c421b400dcd76f71957bdd2fb868c49f7ed18a7680a19547748f17.md",
+      "ingested_at": "2026-12-08T21:48:34Z"
+    },
     "note:repo-61bf0474-bukardata-hull-scan-analytics-plat-91bab64f": {
       "kind": "note",
       "title": "repo_61bf0474_bukardata-hull-scan-analytics-platfo",
@@ -8576,6 +8832,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\20-30-43Z_01M9BN\\web_social\\repo_620c8984_lukky44-bit-3d-reconstruction-using-.md",
       "blob": ".zrc/blobs/notes/2a3495d2a050668e13ede6690653e6e16b744e32a8247080c0ec63e63718fef1.md",
       "ingested_at": "2026-12-08T20:32:32Z"
+    },
+    "note:repo-628120cd-yellow-dog-man-splat-net-c-net-lib-f70b2e6a": {
+      "kind": "note",
+      "title": "repo_628120cd_yellow-dog-man-splat-net-c-net-libra",
+      "sha256": "f70b2e6ad7faef07c6d60abe3fb6bde5f3c8a2d17cefafec765b7e4b7ebd1ec6",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-40-34Z_01M9BS\\web_social\\repo_628120cd_yellow-dog-man-splat-net-c-net-libra.md",
+      "blob": ".zrc/blobs/notes/f70b2e6ad7faef07c6d60abe3fb6bde5f3c8a2d17cefafec765b7e4b7ebd1ec6.md",
+      "ingested_at": "2026-12-08T21:43:21Z"
     },
     "note:repo-628e034b-jkaarlehto-comfyui-infinisplat-inf-353589f1": {
       "kind": "note",
@@ -8593,6 +8857,14 @@
       "blob": ".zrc/blobs/notes/42197c90782b46bf09b75a0965c949ee21a92c37c910a3512403fe47faa1bece.md",
       "ingested_at": "2026-12-08T12:37:09Z"
     },
+    "note:repo-630ecb1c-songyuheng2021-dotcom-gaussian-spl-645b93e4": {
+      "kind": "note",
+      "title": "repo_630ecb1c_songyuheng2021-dotcom-gaussian-splat",
+      "sha256": "645b93e4456afbfa1121f362066fc80e905c19384bce02c0c11a5b79527bdd96",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_630ecb1c_songyuheng2021-dotcom-gaussian-splat.md",
+      "blob": ".zrc/blobs/notes/645b93e4456afbfa1121f362066fc80e905c19384bce02c0c11a5b79527bdd96.md",
+      "ingested_at": "2026-12-08T21:52:08Z"
+    },
     "note:repo-639b56e2-zhaijialong-screen-space-restir-gi-f6505bbc": {
       "kind": "note",
       "title": "repo_639b56e2_zhaijialong-screen-space-restir-gi-r",
@@ -8608,6 +8880,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\12-14-00Z_01M9AS\\web_social\\repo_63d66046_sally-mohlakola-research-progress-20.md",
       "blob": ".zrc/blobs/notes/b9a37c99da4bbd8a661d48bba15cf37cffcc77bd47c0c0aec1da2c1447369b71.md",
       "ingested_at": "2026-12-08T12:15:33Z"
+    },
+    "note:repo-63e71197-edm-research-real-time-neural-rend-8abc1e28": {
+      "kind": "note",
+      "title": "repo_63e71197_edm-research-real-time-neural-render",
+      "sha256": "8abc1e28da9ea4f388b456aaeef603240a0377b59411b7481df2518848cc5023",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\web_social\\repo_63e71197_edm-research-real-time-neural-render.md",
+      "blob": ".zrc/blobs/notes/8abc1e28da9ea4f388b456aaeef603240a0377b59411b7481df2518848cc5023.md",
+      "ingested_at": "2026-12-08T21:48:41Z"
     },
     "note:repo-63fb9a32-ducang-aurora-rendering-mitsuba3-a-c0cc0fa8": {
       "kind": "note",
@@ -8673,6 +8953,14 @@
       "blob": ".zrc/blobs/notes/639650cd139f27fc6267bcd138ff29f7a5616dbf4f10793fd05bfffd2d1b5f9b.md",
       "ingested_at": "2026-12-08T20:46:10Z"
     },
+    "note:repo-67799da7-hack3rmann-neural-sdf-rs-homework--a4b2ffbf": {
+      "kind": "note",
+      "title": "repo_67799da7_hack3rmann-neural-sdf-rs-homework-of",
+      "sha256": "a4b2ffbff8a3b974a91f92258a3c8426c7233ad3f52f18e26fa50f1662111f4b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\web_social\\repo_67799da7_hack3rmann-neural-sdf-rs-homework-of.md",
+      "blob": ".zrc/blobs/notes/a4b2ffbff8a3b974a91f92258a3c8426c7233ad3f52f18e26fa50f1662111f4b.md",
+      "ingested_at": "2026-12-08T21:48:13Z"
+    },
     "note:repo-6789c6a1-yuhsihu-crosspressor-wacv-2027-cro-571991be": {
       "kind": "note",
       "title": "repo_6789c6a1_yuhsihu-crosspressor-wacv-2027-cross",
@@ -8721,6 +9009,14 @@
       "blob": ".zrc/blobs/notes/d4812e3e3977000f7c7c8a69f45f6137c5cdad5c68159d15249d25c6a165686c.md",
       "ingested_at": "2026-12-08T11:02:29Z"
     },
+    "note:repo-6a00d8c1-mike-cochran-moonlit-glade-real-ti-dca4fb98": {
+      "kind": "note",
+      "title": "repo_6a00d8c1_mike-cochran-moonlit-glade-real-time",
+      "sha256": "dca4fb988f78f09fbf8849400ec9c3d7016f827ea117e970cc7e45024214182e",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\web_social\\repo_6a00d8c1_mike-cochran-moonlit-glade-real-time.md",
+      "blob": ".zrc/blobs/notes/dca4fb988f78f09fbf8849400ec9c3d7016f827ea117e970cc7e45024214182e.md",
+      "ingested_at": "2026-12-08T21:32:42Z"
+    },
     "note:repo-6a1862ba-xacond00-mitsuba3-amvpt-98c10b0b": {
       "kind": "note",
       "title": "repo_6a1862ba_xacond00-mitsuba3-amvpt",
@@ -8745,6 +9041,14 @@
       "blob": ".zrc/blobs/notes/6b8ca0afbce24c2faf92e2635bd3c2166a1d624d33aa5a1665f3dfc1a5ea6990.md",
       "ingested_at": "2026-12-08T12:11:22Z"
     },
+    "note:repo-6a330bbd-hzx829-4dgs-viewer-method-aware-ga-951ad5d0": {
+      "kind": "note",
+      "title": "repo_6a330bbd_hzx829-4dgs-viewer-method-aware-gaus",
+      "sha256": "951ad5d03fd9352832159dc3a1471c99e194d6292fe781da9972c3e04a10c03d",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_6a330bbd_hzx829-4dgs-viewer-method-aware-gaus.md",
+      "blob": ".zrc/blobs/notes/951ad5d03fd9352832159dc3a1471c99e194d6292fe781da9972c3e04a10c03d.md",
+      "ingested_at": "2026-12-08T21:40:07Z"
+    },
     "note:repo-6a6e8475-frenchtouchxr-ithaca-4dgs-js-playe-17e82418": {
       "kind": "note",
       "title": "repo_6a6e8475_frenchtouchxr-ithaca-4dgs-js-player-",
@@ -8760,6 +9064,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\16-38-16Z_01M9B8\\web_social\\repo_6abab3d5_hijosubin-xr-classroom-a-real-world-.md",
       "blob": ".zrc/blobs/notes/802bb2e34393cc200e00714606abe20fbe10a1a2bc3d08b0bec848968c665878.md",
       "ingested_at": "2026-12-08T16:46:04Z"
+    },
+    "note:repo-6b29eca9-rkulkarni1999-3d-gaussian-splattin-5ce9605e": {
+      "kind": "note",
+      "title": "repo_6b29eca9_rkulkarni1999-3d-gaussian-splatting-",
+      "sha256": "5ce9605e4e2c438f0eadd936d6a0a266c14329e6ede0d1c11b063aa9b0776558",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\web_social\\repo_6b29eca9_rkulkarni1999-3d-gaussian-splatting-.md",
+      "blob": ".zrc/blobs/notes/5ce9605e4e2c438f0eadd936d6a0a266c14329e6ede0d1c11b063aa9b0776558.md",
+      "ingested_at": "2026-12-08T21:33:21Z"
     },
     "note:repo-6b5194d6-billgoldenwater-mw-splat-a-tool-fo-33bd8720": {
       "kind": "note",
@@ -8873,6 +9185,14 @@
       "blob": ".zrc/blobs/notes/369b5b5a327ff28203cf315c40d05002068cbb1911290b7b3e33e0465c962628.md",
       "ingested_at": "2026-12-08T16:45:47Z"
     },
+    "note:repo-6ecaf21e-erant-b2ctrain-gaussian-splat-trai-aea8a2c2": {
+      "kind": "note",
+      "title": "repo_6ecaf21e_erant-b2ctrain-gaussian-splat-traine",
+      "sha256": "aea8a2c28f2a8705763c2502971728abc43c51004d3c44d56bc062bebec1f322",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_6ecaf21e_erant-b2ctrain-gaussian-splat-traine.md",
+      "blob": ".zrc/blobs/notes/aea8a2c28f2a8705763c2502971728abc43c51004d3c44d56bc062bebec1f322.md",
+      "ingested_at": "2026-12-08T21:40:04Z"
+    },
     "note:repo-6f004572-prinasi-meshsuite-benchmark-librar-4ac0cec7": {
       "kind": "note",
       "title": "repo_6f004572_prinasi-meshsuite-benchmark-library-",
@@ -8896,6 +9216,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\12-09-05Z_01M9AR\\web_social\\repo_6f52b5eb_caddy-an-open-source-modular-viewer-.md",
       "blob": ".zrc/blobs/notes/faa8589ca013be57d605e108b9d971265df740ca3b25f76eddcbdd679adecb73.md",
       "ingested_at": "2026-12-08T12:11:06Z"
+    },
+    "note:repo-6f8d9f16-funcdecl-df-slam-this-repository-c-fd18dd18": {
+      "kind": "note",
+      "title": "repo_6f8d9f16_funcdecl-df-slam-this-repository-con",
+      "sha256": "fd18dd18282f965bfb3cc9c0d1a8771bd36c33f84aa146216aa6e300b32f28fa",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_6f8d9f16_funcdecl-df-slam-this-repository-con.md",
+      "blob": ".zrc/blobs/notes/fd18dd18282f965bfb3cc9c0d1a8771bd36c33f84aa146216aa6e300b32f28fa.md",
+      "ingested_at": "2026-12-08T21:45:41Z"
     },
     "note:repo-6fe5cfe0-pzheng460-bidirectionalpathtracing-67d9f1a4": {
       "kind": "note",
@@ -9016,6 +9344,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\08-02-58Z_01M9AA\\web_social\\repo_729e0efb_ibrahim-gillani-agpathtracer-offline.md",
       "blob": ".zrc/blobs/notes/d9a3b52f33bfe1dd86437faacb0d2ec03f8d0dd22ed2190c46bda194e6b35644.md",
       "ingested_at": "2026-12-08T08:05:20Z"
+    },
+    "note:repo-73189d67-twakjira-afp-gs-afp-gs-anchored-fo-124f5ad7": {
+      "kind": "note",
+      "title": "repo_73189d67_twakjira-afp-gs-afp-gs-anchored-foun",
+      "sha256": "124f5ad7b82f7c309d718136b67ed47dc1611bc58b5b35c07c94688193fd5b77",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_73189d67_twakjira-afp-gs-afp-gs-anchored-foun.md",
+      "blob": ".zrc/blobs/notes/124f5ad7b82f7c309d718136b67ed47dc1611bc58b5b35c07c94688193fd5b77.md",
+      "ingested_at": "2026-12-08T21:40:00Z"
     },
     "note:repo-7385f337-founzo77-neural-rendering-introduc-1560fd3f": {
       "kind": "note",
@@ -9169,6 +9505,14 @@
       "blob": ".zrc/blobs/notes/4742eeaa21ba15c37f44723f106fb67079faa922a04be227e7c94c3a193c875d.md",
       "ingested_at": "2026-12-08T18:48:08Z"
     },
+    "note:repo-78aca036-felixgeen-lichtfeld-floater-cleanu-14ccd49f": {
+      "kind": "note",
+      "title": "repo_78aca036_felixgeen-lichtfeld-floater-cleanup-",
+      "sha256": "14ccd49f8e74e9a58668cc022721f3522f00284aac9892d30770bd9cbf54ef6a",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-40-34Z_01M9BS\\web_social\\repo_78aca036_felixgeen-lichtfeld-floater-cleanup-.md",
+      "blob": ".zrc/blobs/notes/14ccd49f8e74e9a58668cc022721f3522f00284aac9892d30770bd9cbf54ef6a.md",
+      "ingested_at": "2026-12-08T21:43:31Z"
+    },
     "note:repo-78e21ce1-phmatray-gaussiansplatting-05cd4466": {
       "kind": "note",
       "title": "repo_78e21ce1_phmatray-gaussiansplatting",
@@ -9257,6 +9601,14 @@
       "blob": ".zrc/blobs/notes/37eaf6725e23d992b9954fbf509afb7be8640ce12d35fd833b97e15eac918547.md",
       "ingested_at": "2026-12-08T18:15:02Z"
     },
+    "note:repo-7aff9fd5-quangducc-gaussian-splatting-3d-ga-adcd53be": {
+      "kind": "note",
+      "title": "repo_7aff9fd5_quangducc-gaussian-splatting-3d-gaus",
+      "sha256": "adcd53be89950986890b2d15b25bb7fba11c9117cc421fd57f9d075693fc21a4",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_7aff9fd5_quangducc-gaussian-splatting-3d-gaus.md",
+      "blob": ".zrc/blobs/notes/adcd53be89950986890b2d15b25bb7fba11c9117cc421fd57f9d075693fc21a4.md",
+      "ingested_at": "2026-12-08T21:51:01Z"
+    },
     "note:repo-7b090386-doomtr666-rnpt-cpu-path-tracer-in--b228299d": {
       "kind": "note",
       "title": "repo_7b090386_doomtr666-rnpt-cpu-path-tracer-in-ru",
@@ -9273,6 +9625,14 @@
       "blob": ".zrc/blobs/notes/919cbece9525df68794a8a5ed0e6d2253c008608ceb149f809a82d6e86f73a7b.md",
       "ingested_at": "2026-12-08T09:23:37Z"
     },
+    "note:repo-7b9802bf-samrudhdhirangrej-gaussian-splatti-2e4ae59c": {
+      "kind": "note",
+      "title": "repo_7b9802bf_samrudhdhirangrej-gaussian-splatting",
+      "sha256": "2e4ae59c4df8a49923faac32781f5260ef0fdec4a0edb61ef0fbcc1c4d6e3bd4",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_7b9802bf_samrudhdhirangrej-gaussian-splatting.md",
+      "blob": ".zrc/blobs/notes/2e4ae59c4df8a49923faac32781f5260ef0fdec4a0edb61ef0fbcc1c4d6e3bd4.md",
+      "ingested_at": "2026-12-08T21:51:54Z"
+    },
     "note:repo-7bbfba9e-nothingtosay0031-restir-d8092d13": {
       "kind": "note",
       "title": "repo_7bbfba9e_nothingtosay0031-restir",
@@ -9288,6 +9648,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\12-50-48Z_01M9AV\\web_social\\repo_7cef301a_aneesh495-lumen-3d-scene-renderer-th.md",
       "blob": ".zrc/blobs/notes/c5e899b973ab9662dbc4bc86fab9f337e187bea7148af4f7a24b251283cfacd4.md",
       "ingested_at": "2026-12-08T12:53:03Z"
+    },
+    "note:repo-7d36c225-ishaanshah-neural-glint-code-relea-21c6bb46": {
+      "kind": "note",
+      "title": "repo_7d36c225_ishaanshah-neural-glint-code-release",
+      "sha256": "21c6bb46b1c8cacb493cec942387c53639d8208a0c5f0ab3cafa3f82082569de",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_7d36c225_ishaanshah-neural-glint-code-release.md",
+      "blob": ".zrc/blobs/notes/21c6bb46b1c8cacb493cec942387c53639d8208a0c5f0ab3cafa3f82082569de.md",
+      "ingested_at": "2026-12-08T21:45:22Z"
     },
     "note:repo-7d4b6565-stephenperez-mini-world-sim-neural-b86db76d": {
       "kind": "note",
@@ -9392,6 +9760,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\20-05-20Z_01M9BM\\web_social\\repo_7fe3a891_neelgajera-beta-splatting-showcase-w.md",
       "blob": ".zrc/blobs/notes/cf78166a1d6c0023d1d6d3f3d885236db47f3ab926736eb2adc3a92796e4ba61.md",
       "ingested_at": "2026-12-08T20:07:57Z"
+    },
+    "note:repo-7ff4ba37-amyc3323-gaussian-splatting-a-repo-63a08773": {
+      "kind": "note",
+      "title": "repo_7ff4ba37_amyc3323-gaussian-splatting-a-repo-i",
+      "sha256": "63a08773e6189e0947d81f4faf27240cfea3e529e4b983d9773fcdc0d992dce1",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_7ff4ba37_amyc3323-gaussian-splatting-a-repo-i.md",
+      "blob": ".zrc/blobs/notes/63a08773e6189e0947d81f4faf27240cfea3e529e4b983d9773fcdc0d992dce1.md",
+      "ingested_at": "2026-12-08T21:51:43Z"
     },
     "note:repo-800f12ec-yonghao-lee-differentiable-renderi-bcac2d15": {
       "kind": "note",
@@ -9505,6 +9881,14 @@
       "blob": ".zrc/blobs/notes/f96039d2d6bd24fa6c8d0ccb887500dd5a2d03c7e2bfcdea498e60c3c2379e21.md",
       "ingested_at": "2026-12-08T08:05:07Z"
     },
+    "note:repo-85305417-husseinhafez1-3dgs-rs-3d-gaussian--899c39a2": {
+      "kind": "note",
+      "title": "repo_85305417_husseinhafez1-3dgs-rs-3d-gaussian-sp",
+      "sha256": "899c39a29afc7b682bec496e9de7dd4ca04f71fc00da2fc8de90c59ee3c2bf39",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\web_social\\repo_85305417_husseinhafez1-3dgs-rs-3d-gaussian-sp.md",
+      "blob": ".zrc/blobs/notes/899c39a29afc7b682bec496e9de7dd4ca04f71fc00da2fc8de90c59ee3c2bf39.md",
+      "ingested_at": "2026-12-08T21:32:46Z"
+    },
     "note:repo-85bd94bd-qianqnanami-mog-aaai-27-mog-explor-6381fe1e": {
       "kind": "note",
       "title": "repo_85bd94bd_qianqnanami-mog-aaai-27-mog-explorin",
@@ -9536,6 +9920,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\20-44-21Z_01M9BP\\web_social\\repo_86308f61_spatial-explorer-rkgaussians-rkgauss.md",
       "blob": ".zrc/blobs/notes/fecc3b1e95e6aa9e92631fa272e7fdfad78c0041e83184408a843a59696fae62.md",
       "ingested_at": "2026-12-08T20:46:03Z"
+    },
+    "note:repo-86771f68-maxtlee-gaussiansplatting-gaussian-a9585abe": {
+      "kind": "note",
+      "title": "repo_86771f68_maxtlee-gaussiansplatting-gaussian-s",
+      "sha256": "a9585abea421b6433abac02a492c91f3c06430cc14643f9e5554e5dba5321c50",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-40-34Z_01M9BS\\web_social\\repo_86771f68_maxtlee-gaussiansplatting-gaussian-s.md",
+      "blob": ".zrc/blobs/notes/a9585abea421b6433abac02a492c91f3c06430cc14643f9e5554e5dba5321c50.md",
+      "ingested_at": "2026-12-08T21:43:25Z"
     },
     "note:repo-867d368c-webgpu-viewer-for-3d-gaussian-spla-91cb6203": {
       "kind": "note",
@@ -9576,6 +9968,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\20-46-37Z_01M9BP\\web_social\\repo_881ac1fb_gsmark36-complex-valued-quadratic-ph.md",
       "blob": ".zrc/blobs/notes/a705690ea385ccae71e874ec71d5c165193358cf366d582cda7355bd66121355.md",
       "ingested_at": "2026-12-08T20:48:47Z"
+    },
+    "note:repo-882cbff3-rodneyosumo-design-nanogs-sog-sog--1dffe273": {
+      "kind": "note",
+      "title": "repo_882cbff3_rodneyosumo-design-nanogs-sog-sog-pl",
+      "sha256": "1dffe273a7991b2e9860dc23d08a07a95a59c84a477ddb5a746c3399a64b6f16",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-40-34Z_01M9BS\\web_social\\repo_882cbff3_rodneyosumo-design-nanogs-sog-sog-pl.md",
+      "blob": ".zrc/blobs/notes/1dffe273a7991b2e9860dc23d08a07a95a59c84a477ddb5a746c3399a64b6f16.md",
+      "ingested_at": "2026-12-08T21:43:27Z"
     },
     "note:repo-88b0bca6-eqxbddkepksj58015-bevy-solari-rayt-9aff6862": {
       "kind": "note",
@@ -9793,6 +10193,14 @@
       "blob": ".zrc/blobs/notes/f3220bd9057c0d1681d1ae85e454783b2df0376346441992a9fbe0001dc952f2.md",
       "ingested_at": "2026-12-08T15:03:31Z"
     },
+    "note:repo-8fb6db94-rongronggao2026-3d-gaussian-splatt-734dfddf": {
+      "kind": "note",
+      "title": "repo_8fb6db94_rongronggao2026-3d-gaussian-splattin",
+      "sha256": "734dfddf81c312ac86c08aaaa0179175579fe481b9a4e61cfdae24e5ee875d2b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_8fb6db94_rongronggao2026-3d-gaussian-splattin.md",
+      "blob": ".zrc/blobs/notes/734dfddf81c312ac86c08aaaa0179175579fe481b9a4e61cfdae24e5ee875d2b.md",
+      "ingested_at": "2026-12-08T21:50:54Z"
+    },
     "note:repo-902432d5-mpeggroup-mpeg-pcc-tmc13-gs-gs5-g--0f8ad053": {
       "kind": "note",
       "title": "repo_902432d5_mpeggroup-mpeg-pcc-tmc13-gs-gs5-g-pc",
@@ -9969,6 +10377,14 @@
       "blob": ".zrc/blobs/notes/5512204c16ea40ab28ac4b1c531c71a50b2a67e5bfb8108a81376ea548272702.md",
       "ingested_at": "2026-12-08T07:49:53Z"
     },
+    "note:repo-97a3d26e-rainy-fall-end-neural-rendering-2979582f": {
+      "kind": "note",
+      "title": "repo_97a3d26e_rainy-fall-end-neural-rendering",
+      "sha256": "2979582f6e5a79c0e8b3bb536afd6119105cd3a55edf9b4e8df275f29873e116",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-35-23Z_01M9BS\\web_social\\repo_97a3d26e_rainy-fall-end-neural-rendering.md",
+      "blob": ".zrc/blobs/notes/2979582f6e5a79c0e8b3bb536afd6119105cd3a55edf9b4e8df275f29873e116.md",
+      "ingested_at": "2026-12-08T21:37:11Z"
+    },
     "note:repo-980ecf10-highskai-spectra-scan-a-room-with--20c31e01": {
       "kind": "note",
       "title": "repo_980ecf10_highskai-spectra-scan-a-room-with-an",
@@ -10073,6 +10489,14 @@
       "blob": ".zrc/blobs/notes/f5a53bca8a1015682c78756d15830e5c97cc29e132bce7763bde042a457e7230.md",
       "ingested_at": "2026-12-08T11:18:15Z"
     },
+    "note:repo-9baa7554-srnando0-instant-ngp-an-implementa-70ce6b98": {
+      "kind": "note",
+      "title": "repo_9baa7554_srnando0-instant-ngp-an-implementati",
+      "sha256": "70ce6b983077ce275d76ab798af0fc73b5175c3139ce9fddab317323425bb137",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\web_social\\repo_9baa7554_srnando0-instant-ngp-an-implementati.md",
+      "blob": ".zrc/blobs/notes/70ce6b983077ce275d76ab798af0fc73b5175c3139ce9fddab317323425bb137.md",
+      "ingested_at": "2026-12-08T21:48:44Z"
+    },
     "note:repo-9be63890-dklmf-pbz-graphics-control-pbz-gra-de6051a2": {
       "kind": "note",
       "title": "repo_9be63890_dklmf-pbz-graphics-control-pbz-graph",
@@ -10096,6 +10520,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\11-43-03Z_01M9AQ\\web_social\\repo_9c94d080_chamikazen-neural-rendering.md",
       "blob": ".zrc/blobs/notes/4d968524f9c8f9324e8479f20a2e13e490c00fcca4b5f2901a9bd357abed1c69.md",
       "ingested_at": "2026-12-08T11:44:55Z"
+    },
+    "note:repo-9c9c0720-guanyusoh-neuralyarn-egsr-2024-off-15cb12b8": {
+      "kind": "note",
+      "title": "repo_9c9c0720_guanyusoh-neuralyarn-egsr-2024-offic",
+      "sha256": "15cb12b8886d7a5bd250b1b5cb2bca009b827155f195434e0290b54d28cc8f8a",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\web_social\\repo_9c9c0720_guanyusoh-neuralyarn-egsr-2024-offic.md",
+      "blob": ".zrc/blobs/notes/15cb12b8886d7a5bd250b1b5cb2bca009b827155f195434e0290b54d28cc8f8a.md",
+      "ingested_at": "2026-12-08T21:35:16Z"
     },
     "note:repo-9cce7e7a-emmanueladutwum123-nerf-from-scrat-c37356ed": {
       "kind": "note",
@@ -10281,6 +10713,14 @@
       "blob": ".zrc/blobs/notes/1e83a5a12d25b4a08049af246abe42cd4bcfb035cc319bcde34e7dc5397633ba.md",
       "ingested_at": "2026-12-08T20:41:00Z"
     },
+    "note:repo-a37c0904-xchaowu-scanerf-scalable-bundle-ad-909be7e8": {
+      "kind": "note",
+      "title": "repo_a37c0904_xchaowu-scanerf-scalable-bundle-adju",
+      "sha256": "909be7e83de4172eebd7abb3db4aff21ac2dfb8c69e36513189c708e346c131e",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_a37c0904_xchaowu-scanerf-scalable-bundle-adju.md",
+      "blob": ".zrc/blobs/notes/909be7e83de4172eebd7abb3db4aff21ac2dfb8c69e36513189c708e346c131e.md",
+      "ingested_at": "2026-12-08T21:45:29Z"
+    },
     "note:repo-a381bec6-zjllllllllll-splatmend-training-fr-9a5b7609": {
       "kind": "note",
       "title": "repo_a381bec6_zjllllllllll-splatmend-training-free",
@@ -10344,6 +10784,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\08-05-47Z_01M9AA\\web_social\\repo_a5155c38_kaist-viclab-pronerf-official-code-f.md",
       "blob": ".zrc/blobs/notes/71ccb72702edb2d4fd2c51f40b2e12e19b3ce72b5517df2e1f85f823916daacc.md",
       "ingested_at": "2026-12-08T08:08:02Z"
+    },
+    "note:repo-a52a532b-mohit-choithwani-master-thesis-ana-d5068d18": {
+      "kind": "note",
+      "title": "repo_a52a532b_mohit-choithwani-master-thesis-analy",
+      "sha256": "d5068d184c93d69cb7d4e342376704e187ee2acdecc767b4a92780810ff30006",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\web_social\\repo_a52a532b_mohit-choithwani-master-thesis-analy.md",
+      "blob": ".zrc/blobs/notes/d5068d184c93d69cb7d4e342376704e187ee2acdecc767b4a92780810ff30006.md",
+      "ingested_at": "2026-12-08T21:48:11Z"
     },
     "note:repo-a5484f55-shabaazxh-restir-di-a-vulkan-rende-cb6cc804": {
       "kind": "note",
@@ -10681,6 +11129,14 @@
       "blob": ".zrc/blobs/notes/6f8b8c8ed6c05f64718e19e498b03f5a9615e1f4bf5f8d634e7a7a897e3d021d.md",
       "ingested_at": "2026-12-08T07:26:40Z"
     },
+    "note:repo-affc4962-sayhitosandy-neural-rendering-surv-a1f36819": {
+      "kind": "note",
+      "title": "repo_affc4962_sayhitosandy-neural-rendering-survey",
+      "sha256": "a1f3681995b665633403dccf22ce13225a36ae19155f1d46c65f05d33d19f8ce",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_affc4962_sayhitosandy-neural-rendering-survey.md",
+      "blob": ".zrc/blobs/notes/a1f3681995b665633403dccf22ce13225a36ae19155f1d46c65f05d33d19f8ce.md",
+      "ingested_at": "2026-12-08T21:45:43Z"
+    },
     "note:repo-b02bfb44-3d-vision-world-awesome-nerf-and-3-c53d845e": {
       "kind": "note",
       "title": "repo_b02bfb44_3d-vision-world-awesome-nerf-and-3dg",
@@ -10776,6 +11232,22 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\09-22-17Z_01M9AF\\web_social\\repo_b2a9c27f_pkonecki-restir.md",
       "blob": ".zrc/blobs/notes/a5996055f6bacaa0ccacda002ec323239be434dc09b84800e02da167b4154f77.md",
       "ingested_at": "2026-12-08T09:23:39Z"
+    },
+    "note:repo-b2c3a9a1-dwg7-dorayaki-experimental-carry-g-e7aba546": {
+      "kind": "note",
+      "title": "repo_b2c3a9a1_dwg7-dorayaki-experimental-carry-gau",
+      "sha256": "e7aba546318c844958b9b67c01ad4d17b3268376c9a86caf6299a15c56f29430",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\web_social\\repo_b2c3a9a1_dwg7-dorayaki-experimental-carry-gau.md",
+      "blob": ".zrc/blobs/notes/e7aba546318c844958b9b67c01ad4d17b3268376c9a86caf6299a15c56f29430.md",
+      "ingested_at": "2026-12-08T21:33:15Z"
+    },
+    "note:repo-b2dc3dbb-jiahaocui-hust-nechdr-acm-mm-2024--17d1d8e9": {
+      "kind": "note",
+      "title": "repo_b2dc3dbb_jiahaocui-hust-nechdr-acm-mm-2024-ex",
+      "sha256": "17d1d8e9ea8dc3bc08e53bf1c90657c18abecd3e14ade054a298df77cb552ba8",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_b2dc3dbb_jiahaocui-hust-nechdr-acm-mm-2024-ex.md",
+      "blob": ".zrc/blobs/notes/17d1d8e9ea8dc3bc08e53bf1c90657c18abecd3e14ade054a298df77cb552ba8.md",
+      "ingested_at": "2026-12-08T21:45:26Z"
     },
     "note:repo-b330d7e6-norrishe-orbelio-a-unified-windows-c5429176": {
       "kind": "note",
@@ -10873,6 +11345,14 @@
       "blob": ".zrc/blobs/notes/776498e24aff75512635326a9c497f88e1267bd7c51bfd6ae7f2ff6adbcd36c8.md",
       "ingested_at": "2026-12-08T10:58:30Z"
     },
+    "note:repo-b60e0efe-hantyou-learngaussiansplatting-56448942": {
+      "kind": "note",
+      "title": "repo_b60e0efe_hantyou-learngaussiansplatting",
+      "sha256": "56448942ab6546b8d15fcfdea31d67ada89f08bcf334443cb055225e4b89de9b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_b60e0efe_hantyou-learngaussiansplatting.md",
+      "blob": ".zrc/blobs/notes/56448942ab6546b8d15fcfdea31d67ada89f08bcf334443cb055225e4b89de9b.md",
+      "ingested_at": "2026-12-08T21:52:01Z"
+    },
     "note:repo-b637323b-wdings23-bistro-restir-example-bis-c20ff1be": {
       "kind": "note",
       "title": "repo_b637323b_wdings23-bistro-restir-example-bistr",
@@ -10921,6 +11401,14 @@
       "blob": ".zrc/blobs/notes/0b3863c441060fd5e5d5a5aefb2abe8e0d2aa2ed8539d1d1281ba81825930c2d.md",
       "ingested_at": "2026-12-08T12:07:48Z"
     },
+    "note:repo-b6e94bf2-heosanghun-efficient-gaussian-spla-8ca814ab": {
+      "kind": "note",
+      "title": "repo_b6e94bf2_heosanghun-efficient-gaussian-splatt",
+      "sha256": "8ca814ab0476a3256128e3bf78a1f0c9249413ef01be2cf500dfb51254d38b7c",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_b6e94bf2_heosanghun-efficient-gaussian-splatt.md",
+      "blob": ".zrc/blobs/notes/8ca814ab0476a3256128e3bf78a1f0c9249413ef01be2cf500dfb51254d38b7c.md",
+      "ingested_at": "2026-12-08T21:52:04Z"
+    },
     "note:repo-b7083375-itsmetamike-mono-4dgs-one-video-of-1cdef2d3": {
       "kind": "note",
       "title": "repo_b7083375_itsmetamike-mono-4dgs-one-video-of-a",
@@ -10936,6 +11424,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\17-05-53Z_01M9B9\\web_social\\repo_b74c54a7_lindayukeyi-restir-dx12.md",
       "blob": ".zrc/blobs/notes/44c0b5637c81143917ad2b28bf80ccb501edfda9abc3a6a589e4952b70d3a924.md",
       "ingested_at": "2026-12-08T17:16:29Z"
+    },
+    "note:repo-b7ef1ada-vishweshvhavle-nerf-at-home-custom-60e5457a": {
+      "kind": "note",
+      "title": "repo_b7ef1ada_vishweshvhavle-nerf-at-home-custom-i",
+      "sha256": "60e5457a0f1c814adb001e21d92c63f442c167a5417fcf498a5373d9e3e871c3",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\web_social\\repo_b7ef1ada_vishweshvhavle-nerf-at-home-custom-i.md",
+      "blob": ".zrc/blobs/notes/60e5457a0f1c814adb001e21d92c63f442c167a5417fcf498a5373d9e3e871c3.md",
+      "ingested_at": "2026-12-08T21:48:39Z"
     },
     "note:repo-b818a0ee-alexwang0529-gaussian-splatting-rt-fa53fef4": {
       "kind": "note",
@@ -11024,6 +11520,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\14-16-30Z_01M9B0\\web_social\\repo_ba4dcadd_dqlin-restir-pt-source-code-for-sigg.md",
       "blob": ".zrc/blobs/notes/fcb5bd21caa8fb7b220db9afa866f4207f0748fb0b69b01683d3f8a187d8ee00.md",
       "ingested_at": "2026-12-08T14:17:51Z"
+    },
+    "note:repo-baabbf9b-jingfengguo-ai-ag-nerf-this-is-the-47bb188e": {
+      "kind": "note",
+      "title": "repo_baabbf9b_jingfengguo-ai-ag-nerf-this-is-the-c",
+      "sha256": "47bb188e3b150d5bff01a56f03c1a6b21a59ee64f360a0239d7e9cbf59fcc980",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_baabbf9b_jingfengguo-ai-ag-nerf-this-is-the-c.md",
+      "blob": ".zrc/blobs/notes/47bb188e3b150d5bff01a56f03c1a6b21a59ee64f360a0239d7e9cbf59fcc980.md",
+      "ingested_at": "2026-12-08T21:45:35Z"
     },
     "note:repo-bac23ddd-shyamsundr-3d-scene-reconstruction-0f85b30c": {
       "kind": "note",
@@ -11257,6 +11761,14 @@
       "blob": ".zrc/blobs/notes/c6b2d283d2fd0a7e5a86f5d7b4e63fb6ea6ccd73113c035aeabc530d42a9c55a.md",
       "ingested_at": "2026-12-08T20:40:53Z"
     },
+    "note:repo-c23337e2-ndming-nsrt-neural-supersampling-f-38445989": {
+      "kind": "note",
+      "title": "repo_c23337e2_ndming-nsrt-neural-supersampling-for",
+      "sha256": "384459892f11797f8b7f01f003dd14c253a2c3ba0dbc1c480837204583c05ac2",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\web_social\\repo_c23337e2_ndming-nsrt-neural-supersampling-for.md",
+      "blob": ".zrc/blobs/notes/384459892f11797f8b7f01f003dd14c253a2c3ba0dbc1c480837204583c05ac2.md",
+      "ingested_at": "2026-12-08T21:48:37Z"
+    },
     "note:repo-c2b17b58-yashtmy-nerf-3d-vision-neural-radi-c4833b7d": {
       "kind": "note",
       "title": "repo_c2b17b58_yashtmy-nerf-3d-vision-neural-radian",
@@ -11320,6 +11832,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\14-08-31Z_01M9AZ\\web_social\\repo_c45809ea_playcanvas-supersplat-blender-extens.md",
       "blob": ".zrc/blobs/notes/efd4232beaa8229c813ad2c494efc926f88afe55844491ef2ebcf93f7c5174d3.md",
       "ingested_at": "2026-12-08T14:10:47Z"
+    },
+    "note:repo-c45c6ede-tagsnav754-tagsnav-target-aware-on-df847712": {
+      "kind": "note",
+      "title": "repo_c45c6ede_tagsnav754-tagsnav-target-aware-onli",
+      "sha256": "df847712df6db59d2f4340d7ed89b145b5177871d8524783e801a3fa648e0a1b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_c45c6ede_tagsnav754-tagsnav-target-aware-onli.md",
+      "blob": ".zrc/blobs/notes/df847712df6db59d2f4340d7ed89b145b5177871d8524783e801a3fa648e0a1b.md",
+      "ingested_at": "2026-12-08T21:39:49Z"
     },
     "note:repo-c4c03142-hashaamsaeed-pose-estimation-using-9afb43d8": {
       "kind": "note",
@@ -11385,6 +11905,14 @@
       "blob": ".zrc/blobs/notes/bd5d63f1506756e7904135da84dc77793b62398526e68f1c71927bfc334a945d.md",
       "ingested_at": "2026-12-08T18:48:03Z"
     },
+    "note:repo-c5d85518-hsiang0117-sun-conditioned-3dgs-su-4e36445b": {
+      "kind": "note",
+      "title": "repo_c5d85518_hsiang0117-sun-conditioned-3dgs-sun-",
+      "sha256": "4e36445be443ece199172276b25aea11f69c4cf9c97ae3d5fc7481d1b3fc78f8",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_c5d85518_hsiang0117-sun-conditioned-3dgs-sun-.md",
+      "blob": ".zrc/blobs/notes/4e36445be443ece199172276b25aea11f69c4cf9c97ae3d5fc7481d1b3fc78f8.md",
+      "ingested_at": "2026-12-08T21:51:17Z"
+    },
     "note:repo-c6162477-msam13-mitsuba3-reconstructing-ima-228dbdf1": {
       "kind": "note",
       "title": "repo_c6162477_msam13-mitsuba3-reconstructing-image",
@@ -11432,6 +11960,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\10-58-59Z_01M9AM\\web_social\\repo_c7327371_xin-yuxiao-asteroidmodeling-pcgs-pho.md",
       "blob": ".zrc/blobs/notes/c560e49257f0a16f2a93da62eb1591603b197fe146b57d119b8e622b2e18f2eb.md",
       "ingested_at": "2026-12-08T11:00:39Z"
+    },
+    "note:repo-c76d1fc8-xubaixinxbx-neuparam-eccv-24-param-83a3671e": {
+      "kind": "note",
+      "title": "repo_c76d1fc8_xubaixinxbx-neuparam-eccv-24-paramet",
+      "sha256": "83a3671ee8cec52f8920a3a70cd0954b703ca4fa5db425f14072cc044175ee95",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-33-30Z_01M9BS\\web_social\\repo_c76d1fc8_xubaixinxbx-neuparam-eccv-24-paramet.md",
+      "blob": ".zrc/blobs/notes/83a3671ee8cec52f8920a3a70cd0954b703ca4fa5db425f14072cc044175ee95.md",
+      "ingested_at": "2026-12-08T21:34:54Z"
     },
     "note:repo-c7f83ded-packtpublishing-neural-rendering-i-e9b2dbeb": {
       "kind": "note",
@@ -11568,6 +12104,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\07-53-09Z_01M9AA\\web_social\\repo_cbe3f5cb_tomclabault-hiprt-path-tracer-unbias.md",
       "blob": ".zrc/blobs/notes/3efcc8231d8c99dbec6646d3814793d5f338091eb0b89d503228d6ce1bc6b625.md",
       "ingested_at": "2026-12-08T07:55:08Z"
+    },
+    "note:repo-cc76e0f1-jiayuanzhu-3dgs-collision-poc-poc--7a889a6b": {
+      "kind": "note",
+      "title": "repo_cc76e0f1_jiayuanzhu-3dgs-collision-poc-poc-au",
+      "sha256": "7a889a6b088019b9451a0e721c67e6eeafb4b6bf0da6a1708b06bab93b5a43bc",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_cc76e0f1_jiayuanzhu-3dgs-collision-poc-poc-au.md",
+      "blob": ".zrc/blobs/notes/7a889a6b088019b9451a0e721c67e6eeafb4b6bf0da6a1708b06bab93b5a43bc.md",
+      "ingested_at": "2026-12-08T21:39:46Z"
     },
     "note:repo-cc9ea059-show-hn-procedurally-generated-3dg-3c73ccb4": {
       "kind": "note",
@@ -11777,6 +12321,14 @@
       "blob": ".zrc/blobs/notes/2ed6ac3e6da2bbe41097d649ef94a370f2e11bda3e0c7d347d1c21ca9d095f82.md",
       "ingested_at": "2026-12-08T11:08:11Z"
     },
+    "note:repo-d20e75a9-sr1jankundu-gaussian-splatting-818166d8": {
+      "kind": "note",
+      "title": "repo_d20e75a9_sr1jankundu-gaussian-splatting",
+      "sha256": "818166d89d67935717844c3d54e07ad7c03de001f98f034267a39ef11ba10e88",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_d20e75a9_sr1jankundu-gaussian-splatting.md",
+      "blob": ".zrc/blobs/notes/818166d89d67935717844c3d54e07ad7c03de001f98f034267a39ef11ba10e88.md",
+      "ingested_at": "2026-12-08T21:51:50Z"
+    },
     "note:repo-d2396585-cvenepally-restir-a-path-tracer-us-bc7c1943": {
       "kind": "note",
       "title": "repo_d2396585_cvenepally-restir-a-path-tracer-usin",
@@ -11912,6 +12464,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\07-38-46Z_01M9A9\\web_social\\repo_d8e3c38a_nathencoelhoo-spectral-restir-real-t.md",
       "blob": ".zrc/blobs/notes/c84e3f816e4dfdd0d0b1da15a314d8aedb1257dce392b2d3eae802e774d7c183.md",
       "ingested_at": "2026-12-08T07:40:51Z"
+    },
+    "note:repo-d932435f-sjtu-mvclab-sparw-nerf-acceleratio-d9b45bd8": {
+      "kind": "note",
+      "title": "repo_d932435f_sjtu-mvclab-sparw-nerf-acceleration-",
+      "sha256": "d9b45bd8e8bcf3b3663416b5d0707bc3e0bd8890596ed39b2679877780528c9c",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_d932435f_sjtu-mvclab-sparw-nerf-acceleration-.md",
+      "blob": ".zrc/blobs/notes/d9b45bd8e8bcf3b3663416b5d0707bc3e0bd8890596ed39b2679877780528c9c.md",
+      "ingested_at": "2026-12-08T21:45:24Z"
     },
     "note:repo-d959e515-williamliu-1997-3dgs-renderer-benc-6ffd414c": {
       "kind": "note",
@@ -12201,6 +12761,14 @@
       "blob": ".zrc/blobs/notes/0637ac8f9422f81ce9faa66b50dfd73f31fa71a577d73f8319e8e64f3e2ce893.md",
       "ingested_at": "2026-12-08T08:50:09Z"
     },
+    "note:repo-e5d7727d-mhmd-hisham-dnn-sdf-approximation--a0f4f15f": {
+      "kind": "note",
+      "title": "repo_e5d7727d_mhmd-hisham-dnn-sdf-approximation-ap",
+      "sha256": "a0f4f15ff6efcc7cea00cfdbd69fbf9ce8ed029b8318da72b2d77d09371e2c0a",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_e5d7727d_mhmd-hisham-dnn-sdf-approximation-ap.md",
+      "blob": ".zrc/blobs/notes/a0f4f15ff6efcc7cea00cfdbd69fbf9ce8ed029b8318da72b2d77d09371e2c0a.md",
+      "ingested_at": "2026-12-08T21:45:40Z"
+    },
     "note:repo-e6a39ea0-ctooml-may-renderer-showcase-repo--4870eed9": {
       "kind": "note",
       "title": "repo_e6a39ea0_ctooml-may-renderer-showcase-repo-fo",
@@ -12361,6 +12929,14 @@
       "blob": ".zrc/blobs/notes/4f8f1886427490c268ee0bc7191e1b7cc3ed824258d30381931df5a7678cd3db.md",
       "ingested_at": "2026-12-08T10:20:24Z"
     },
+    "note:repo-eb971530-guozhongyuan-gausscam-torch-free-3-8a51bdf9": {
+      "kind": "note",
+      "title": "repo_eb971530_guozhongyuan-gausscam-torch-free-3d-",
+      "sha256": "8a51bdf993aed0804b2b9db7184f0ebce23bccec58b836586b52fec176fea7e5",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_eb971530_guozhongyuan-gausscam-torch-free-3d-.md",
+      "blob": ".zrc/blobs/notes/8a51bdf993aed0804b2b9db7184f0ebce23bccec58b836586b52fec176fea7e5.md",
+      "ingested_at": "2026-12-08T21:39:38Z"
+    },
     "note:repo-ebeaf008-wikigenius-nerf-lab-learning-lab-f-dbb6b092": {
       "kind": "note",
       "title": "repo_ebeaf008_wikigenius-nerf-lab-learning-lab-for",
@@ -12441,6 +13017,14 @@
       "blob": ".zrc/blobs/notes/0be28d494688308a39032e565db219acce2b86c0e479f05fa5f26b9faad66347.md",
       "ingested_at": "2026-12-08T20:18:32Z"
     },
+    "note:repo-ed6f5842-raccoon663-close-range-object-reco-6e42fde9": {
+      "kind": "note",
+      "title": "repo_ed6f5842_raccoon663-close-range-object-recons",
+      "sha256": "6e42fde9f41c1c9b5e9efff71fce62da20e0b4cf5ba90e9e4998ee94912c3861",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_ed6f5842_raccoon663-close-range-object-recons.md",
+      "blob": ".zrc/blobs/notes/6e42fde9f41c1c9b5e9efff71fce62da20e0b4cf5ba90e9e4998ee94912c3861.md",
+      "ingested_at": "2026-12-08T21:39:32Z"
+    },
     "note:repo-eda2d038-wenjian-zhou-restir-di-with-cuda-h-f5af1b26": {
       "kind": "note",
       "title": "repo_eda2d038_wenjian-zhou-restir-di-with-cuda-her",
@@ -12513,6 +13097,14 @@
       "blob": ".zrc/blobs/notes/1f27ef6387cd7dd3645c2e8f110a9012736442cc47300dbc19dc3b636ba90f93.md",
       "ingested_at": "2026-12-08T14:33:13Z"
     },
+    "note:repo-f0b321a6-jurbline-bfmp-gs-official-implemen-c29021aa": {
+      "kind": "note",
+      "title": "repo_f0b321a6_jurbline-bfmp-gs-official-implementa",
+      "sha256": "c29021aa5c6b0ff5b76b0263cf944142559e4b4ade798a197ef3f7badc0fe9f5",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-37-35Z_01M9BS\\web_social\\repo_f0b321a6_jurbline-bfmp-gs-official-implementa.md",
+      "blob": ".zrc/blobs/notes/c29021aa5c6b0ff5b76b0263cf944142559e4b4ade798a197ef3f7badc0fe9f5.md",
+      "ingested_at": "2026-12-08T21:39:51Z"
+    },
     "note:repo-f0db42c1-zehuiwu2009-sgdc-objectgs-official-7b5344f0": {
       "kind": "note",
       "title": "repo_f0db42c1_zehuiwu2009-sgdc-objectgs-official-c",
@@ -12576,6 +13168,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\09-37-00Z_01M9AG\\web_social\\repo_f2905a15_obraia-gausify-orbit-turn-orbit-vide.md",
       "blob": ".zrc/blobs/notes/e8b3e03a8ed5ca57e4734c62498a2647481069f36a36350665365637f1272cbb.md",
       "ingested_at": "2026-12-08T09:38:56Z"
+    },
+    "note:repo-f2b2e6e5-gatech-eic-omni-recon-eccv-2024-or-14726482": {
+      "kind": "note",
+      "title": "repo_f2b2e6e5_gatech-eic-omni-recon-eccv-2024-oral",
+      "sha256": "1472648206d9c3f5ff0a9e07a0f211e790439172daab48aa9155c980e1582a09",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_f2b2e6e5_gatech-eic-omni-recon-eccv-2024-oral.md",
+      "blob": ".zrc/blobs/notes/1472648206d9c3f5ff0a9e07a0f211e790439172daab48aa9155c980e1582a09.md",
+      "ingested_at": "2026-12-08T21:45:31Z"
     },
     "note:repo-f2ea0807-maherrayes-lpm-for-ignis-this-is-a-a74149f3": {
       "kind": "note",
@@ -12721,6 +13321,14 @@
       "blob": ".zrc/blobs/notes/9308e0eb3727debd0777d90da53206cd3726d5a1a30dcaaee3c6828650c0c091.md",
       "ingested_at": "2026-12-08T11:12:26Z"
     },
+    "note:repo-f8fff3af-charles-masse-maya-cameraarray-cam-b710782d": {
+      "kind": "note",
+      "title": "repo_f8fff3af_charles-masse-maya-cameraarray-camer",
+      "sha256": "b710782d84fb1bcf8436360f47e476354ebf14103739369e6bac94f211f30502",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\web_social\\repo_f8fff3af_charles-masse-maya-cameraarray-camer.md",
+      "blob": ".zrc/blobs/notes/b710782d84fb1bcf8436360f47e476354ebf14103739369e6bac94f211f30502.md",
+      "ingested_at": "2026-12-08T21:32:43Z"
+    },
     "note:repo-f93568c5-utah-graphics-lab-restir-shadow-ma-550e9580": {
       "kind": "note",
       "title": "repo_f93568c5_utah-graphics-lab-restir-shadow-maps",
@@ -12825,6 +13433,14 @@
       "blob": ".zrc/blobs/notes/d8ecd9f36b8c1eac3213c34fd2182b99af82975b6bbd72d143b310595d2c94de.md",
       "ingested_at": "2026-12-08T20:30:33Z"
     },
+    "note:repo-fc695c3d-qin-zhuo-splat-web-studio-3d-gauss-b0e85c69": {
+      "kind": "note",
+      "title": "repo_fc695c3d_qin-zhuo-splat-web-studio-3d-gaussia",
+      "sha256": "b0e85c69d642ae6c9bfa7c37b401d476f941b5255d0ddbf5f4d6d3a7035e0905",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_fc695c3d_qin-zhuo-splat-web-studio-3d-gaussia.md",
+      "blob": ".zrc/blobs/notes/b0e85c69d642ae6c9bfa7c37b401d476f941b5255d0ddbf5f4d6d3a7035e0905.md",
+      "ingested_at": "2026-12-08T21:51:24Z"
+    },
     "note:repo-fcbc39ed-lyaoooo-camera-pose-estimation-wit-ac355852": {
       "kind": "note",
       "title": "repo_fcbc39ed_lyaoooo-camera-pose-estimation-with-",
@@ -12840,6 +13456,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\20-32-38Z_01M9BN\\web_social\\repo_fccf4076_forjiang-image-to-splat-3d-turn-phot.md",
       "blob": ".zrc/blobs/notes/4d1099d177ca5d8c43eac641bf7d979a2a5aad9b18de46e6c12429dc26bdacc5.md",
       "ingested_at": "2026-12-08T20:35:01Z"
+    },
+    "note:repo-fcd746c0-cityhunter-x-y-z-gaussian-splattin-8211cfd1": {
+      "kind": "note",
+      "title": "repo_fcd746c0_cityhunter-x-y-z-gaussian-splatting-",
+      "sha256": "8211cfd12c43cbc550c3fe337096dfc0be6e564cba42cf090a888aa48f636b9a",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\web_social\\repo_fcd746c0_cityhunter-x-y-z-gaussian-splatting-.md",
+      "blob": ".zrc/blobs/notes/8211cfd12c43cbc550c3fe337096dfc0be6e564cba42cf090a888aa48f636b9a.md",
+      "ingested_at": "2026-12-08T21:50:49Z"
     },
     "note:repo-fd01a3f7-pouryashz-gaussian-splatting-an-en-c63b7a07": {
       "kind": "note",
@@ -12864,6 +13488,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\12-05-35Z_01M9AR\\web_social\\repo_fdc393ee_brabbitdousha-mirres-restir-nerf-mes.md",
       "blob": ".zrc/blobs/notes/c4fc664f208e9005759f871c93e99417ffd9a5a740562e461cea160e82ae0e39.md",
       "ingested_at": "2026-12-08T12:07:36Z"
+    },
+    "note:repo-fde3767f-tqtqliu-gefu-cvpr-2024-geometry-aw-c69cb8e6": {
+      "kind": "note",
+      "title": "repo_fde3767f_tqtqliu-gefu-cvpr-2024-geometry-awar",
+      "sha256": "c69cb8e6a0940de28251f5b4a3780ecf3e25c5a577e9f3cd8526b58f7d1219ce",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-43-38Z_01M9BS\\web_social\\repo_fde3767f_tqtqliu-gefu-cvpr-2024-geometry-awar.md",
+      "blob": ".zrc/blobs/notes/c69cb8e6a0940de28251f5b4a3780ecf3e25c5a577e9f3cd8526b58f7d1219ce.md",
+      "ingested_at": "2026-12-08T21:45:18Z"
     },
     "note:repo-fde75da7-costar-national-lab-starlightgs-sa-6b81fdde": {
       "kind": "note",
@@ -13248,6 +13880,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\09-01-46Z_01M9AE\\videos\\vid_2f261429_seminar-not-all-latents-are-equal-in.md",
       "blob": ".zrc/blobs/notes/2472e649f74781c77cbf26412a569355ef5ff83fa0d89ef375fc371ee70fb3b3.md",
       "ingested_at": "2026-12-08T09:03:00Z"
+    },
+    "note:vid-3058616b-neural-surface-reconstruction-and-r-dbe47ef2": {
+      "kind": "note",
+      "title": "vid_3058616b_neural-surface-reconstruction-and-re",
+      "sha256": "dbe47ef264aa2504b08f19a327193f84b6eca449d9f2ffb39786814c0c9196b0",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\videos\\vid_3058616b_neural-surface-reconstruction-and-re.md",
+      "blob": ".zrc/blobs/notes/dbe47ef264aa2504b08f19a327193f84b6eca449d9f2ffb39786814c0c9196b0.md",
+      "ingested_at": "2026-12-08T21:32:40Z"
     },
     "note:vid-32526122-rendering-and-geometry-from-3d-gaus-13557c75": {
       "kind": "note",
@@ -14081,6 +14721,14 @@
       "blob": ".zrc/blobs/notes/68b8b8287015f5365fed954dd93ffd5c5c626bc30989441465650dc8febc07cc.md",
       "ingested_at": "2026-12-08T07:07:05Z"
     },
+    "note:vid-a103f2e9-apple-s-sharp-turn-any-image-into-3-de00a5a0": {
+      "kind": "note",
+      "title": "vid_a103f2e9_apple-s-sharp-turn-any-image-into-3d",
+      "sha256": "de00a5a0f8f38ab1ed0c904fdb8b8375ff413459adbc48011dcf1194bb6faca9",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-48-52Z_01M9BT\\videos\\vid_a103f2e9_apple-s-sharp-turn-any-image-into-3d.md",
+      "blob": ".zrc/blobs/notes/de00a5a0f8f38ab1ed0c904fdb8b8375ff413459adbc48011dcf1194bb6faca9.md",
+      "ingested_at": "2026-12-08T21:50:46Z"
+    },
     "note:vid-a3abceb8-chiheb-ben-hammouda-importance-samp-c438bf33": {
       "kind": "note",
       "title": "vid_a3abceb8_chiheb-ben-hammouda-importance-sampl",
@@ -14216,6 +14864,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\07-19-27Z_01M9A8\\videos\\vid_af1800e7_neural-shading-course-part-6-how-to-.md",
       "blob": ".zrc/blobs/notes/796db47791df8e97e641b991ac1d65cff1e99775782a71bf944ddf186b6355b0.md",
       "ingested_at": "2026-12-08T07:20:22Z"
+    },
+    "note:vid-afcae7bf-cicero-demo-our-method-is-on-the-le-01c8c285": {
+      "kind": "note",
+      "title": "vid_afcae7bf_cicero-demo-our-method-is-on-the-lef",
+      "sha256": "01c8c28517c7a5649ccade8ec569575a14d85b82c9ba50f8e4d5807e203c93ab",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\videos\\vid_afcae7bf_cicero-demo-our-method-is-on-the-lef.md",
+      "blob": ".zrc/blobs/notes/01c8c28517c7a5649ccade8ec569575a14d85b82c9ba50f8e4d5807e203c93ab.md",
+      "ingested_at": "2026-12-08T21:48:08Z"
     },
     "note:vid-b0fb3db6-online-computer-graphics-ii-renderi-604f1a77": {
       "kind": "note",
@@ -14664,6 +15320,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\08-26-34Z_01M9AC\\videos\\vid_e88d83d4_w6-l1-weighted-importance-sampling-e.md",
       "blob": ".zrc/blobs/notes/67c18378acc392e82696899919c08635655a164638d2299bbc193737e587db10.md",
       "ingested_at": "2026-12-08T08:28:03Z"
+    },
+    "note:vid-e947a411-egsr2024-neural-appearance-model-fo-18bce9dc": {
+      "kind": "note",
+      "title": "vid_e947a411_egsr2024-neural-appearance-model-for",
+      "sha256": "18bce9dcdad3ce471b6cb8ea0c5ae4f7aacb4eb25f28e92d86874613c0642e04",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-35-23Z_01M9BS\\videos\\vid_e947a411_egsr2024-neural-appearance-model-for.md",
+      "blob": ".zrc/blobs/notes/18bce9dcdad3ce471b6cb8ea0c5ae4f7aacb4eb25f28e92d86874613c0642e04.md",
+      "ingested_at": "2026-12-08T21:36:48Z"
     },
     "note:vid-e968a7b3-isca-23-lightning-talk-neurex-a-cas-a9168f63": {
       "kind": "note",
@@ -15825,6 +16489,14 @@
       "blob": ".zrc/blobs/pdfs/7c39a32f168c0f67d721d2df82d385358a9132ec58e724bc4e0f0e98339ca4b9.pdf",
       "ingested_at": "2026-12-07T20:34:00Z"
     },
+    "pdf:content-833eed39": {
+      "kind": "pdf",
+      "title": "content",
+      "sha256": "833eed39523b50d17da1f9347546259d7cd39ec050becae8e832a35d91c8f92b",
+      "origin": "https://diglib.eg.org/server/api/core/bitstreams/52d19215-6ce2-4e26-81cd-6ac201d7c15c/content",
+      "blob": ".zrc/blobs/pdfs/833eed39523b50d17da1f9347546259d7cd39ec050becae8e832a35d91c8f92b.pdf",
+      "ingested_at": "2026-12-08T21:53:37Z"
+    },
     "pdf:ghost-restir-siggraph2026-poster-e0b9dc97": {
       "kind": "pdf",
       "title": "Ghost-ReSTIR-SIGGRAPH2026-Poster",
@@ -15832,6 +16504,14 @@
       "origin": "https://www.cemyuksel.com/research/papers/Ghost-ReSTIR-SIGGRAPH2026-Poster.pdf",
       "blob": ".zrc/blobs/pdfs/e0b9dc977f959c04b16380242afbb86421abdf739d7a459dc43b77a98180683b.pdf",
       "ingested_at": "2026-12-08T16:55:27Z"
+    },
+    "pdf:gradient-domain-restir-eg2026-c72aaa7a": {
+      "kind": "pdf",
+      "title": "gradient_domain_restir_eg2026",
+      "sha256": "c72aaa7a8e21ff98effc8924cc445259858f76741641359eebda6800609994da",
+      "origin": "C:\\Users\\fsaad\\AppData\\Local\\Temp\\opencode\\restir_2026_papers\\gradient_domain_restir_eg2026.pdf",
+      "blob": ".zrc/blobs/pdfs/c72aaa7a8e21ff98effc8924cc445259858f76741641359eebda6800609994da.pdf",
+      "ingested_at": "2026-12-08T21:40:43Z"
     },
     "pdf:gradient-restir-2026-c72aaa7a": {
       "kind": "pdf",
@@ -15872,6 +16552,14 @@
       "origin": "C:\\Users\\fsaad\\AppData\\Local\\Temp\\zrc_dl_pdfs\\restir_shadow_maps_2025.pdf",
       "blob": ".zrc/blobs/pdfs/882afe0b928403e8cc92f7e46d6d15cce8ab55bdccedd6e194a6ead5cf1db2d7.pdf",
       "ingested_at": "2026-12-08T17:01:08Z"
+    },
+    "pdf:multilayer-reservoir-splatting-sig26-2a915867": {
+      "kind": "pdf",
+      "title": "multilayer_reservoir_splatting_sig26",
+      "sha256": "2a915867d44687113baef1fb9891d0915d3febad57adfab7a33214af119dd8d3",
+      "origin": "C:\\Users\\fsaad\\AppData\\Local\\Temp\\opencode\\restir_2026_papers\\multilayer_reservoir_splatting_sig26.pdf",
+      "blob": ".zrc/blobs/pdfs/2a915867d44687113baef1fb9891d0915d3febad57adfab7a33214af119dd8d3.pdf",
+      "ingested_at": "2026-12-08T21:44:47Z"
     },
     "pdf:multilayer-splatting-2026-253f2e13": {
       "kind": "pdf",
@@ -16593,6 +17281,14 @@
       "blob": ".zrc/blobs/pdfs/f34e952ffd5b47c134474b677728a8de17f6d6d6393c598741ac4d799c7ac40f.pdf",
       "ingested_at": "2026-12-08T11:20:10Z"
     },
+    "pdf:pdf-5f813a05-difftex-differentiable-texturing-fo-21251fb4": {
+      "kind": "pdf",
+      "title": "pdf_5f813a05_difftex-differentiable-texturing-for",
+      "sha256": "21251fb42942c5380a17dd38a2c496f28622fd575c0d760d4c8d1d142b156fed",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-29-06Z_01M9BR\\papers\\pdf_5f813a05_difftex-differentiable-texturing-for.pdf",
+      "blob": ".zrc/blobs/pdfs/21251fb42942c5380a17dd38a2c496f28622fd575c0d760d4c8d1d142b156fed.pdf",
+      "ingested_at": "2026-12-08T21:33:10Z"
+    },
     "pdf:pdf-6038b516-optimal-sample-weights-for-hemisphe-01bd69d0": {
       "kind": "pdf",
       "title": "pdf_6038b516_optimal-sample-weights-for-hemispher",
@@ -16752,6 +17448,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\11-32-48Z_01M9AP\\papers\\pdf_701bb124_completion-aware-compression-for-pro.pdf",
       "blob": ".zrc/blobs/pdfs/f7bc43c3279f474f7103b0cbe56f6697d1e215efaaba81c301f4acf24571f950.pdf",
       "ingested_at": "2026-12-08T11:40:41Z"
+    },
+    "pdf:pdf-7262d6dd-integrated-3dgs-with-enhanced-yolo--5934e06d": {
+      "kind": "pdf",
+      "title": "pdf_7262d6dd_integrated-3dgs-with-enhanced-yolo-n",
+      "sha256": "5934e06deaee96ca9c6d9ef77ea3d77b87b8b8385096b1e1e4bdd53bfa9020cc",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-35-23Z_01M9BS\\papers\\pdf_7262d6dd_integrated-3dgs-with-enhanced-yolo-n.pdf",
+      "blob": ".zrc/blobs/pdfs/5934e06deaee96ca9c6d9ef77ea3d77b87b8b8385096b1e1e4bdd53bfa9020cc.pdf",
+      "ingested_at": "2026-12-08T21:37:06Z"
     },
     "pdf:pdf-72998a1f-edgs-enhanced-density-adaptive-gaus-7f9fc422": {
       "kind": "pdf",
@@ -17145,6 +17849,14 @@
       "blob": ".zrc/blobs/pdfs/fa67503cda20f71fd786cfaf7dda9455e456e120c01c1acf482a8da544ccec0a.pdf",
       "ingested_at": "2026-12-08T19:53:18Z"
     },
+    "pdf:pdf-af673fd8-adversarial-patch-attacks-on-vision-41f3c3f1": {
+      "kind": "pdf",
+      "title": "pdf_af673fd8_adversarial-patch-attacks-on-vision-",
+      "sha256": "41f3c3f11bd43c74ed30a16d9f606ebfa850428bb52b5a84e1f5f1f587d9ca1b",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-45-53Z_01M9BS\\papers\\pdf_af673fd8_adversarial-patch-attacks-on-vision-.pdf",
+      "blob": ".zrc/blobs/pdfs/41f3c3f11bd43c74ed30a16d9f606ebfa850428bb52b5a84e1f5f1f587d9ca1b.pdf",
+      "ingested_at": "2026-12-08T21:48:29Z"
+    },
     "pdf:pdf-b098eead-rf3dgs-reflection-free-3d-gaussian--f628b945": {
       "kind": "pdf",
       "title": "pdf_b098eead_rf3dgs-reflection-free-3d-gaussian-s",
@@ -17272,6 +17984,14 @@
       "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\2026-12-08\\07-34-06Z_01M9A9\\papers\\pdf_bc6deaf1_bindstyle-mesh-bound-dynamic-gaussia.pdf",
       "blob": ".zrc/blobs/pdfs/9607fb779c3b770f9ee351a126dd44c976a3a467fd1f509a055f8942f38608c1.pdf",
       "ingested_at": "2026-12-08T07:36:28Z"
+    },
+    "pdf:pdf-bcf44472-computational-caustic-design-for-su-af691d4d": {
+      "kind": "pdf",
+      "title": "pdf_bcf44472_computational-caustic-design-for-sur",
+      "sha256": "af691d4d999c34e30a6079205d97b5496515dd1b6f84cf1a59a82207fd52a7da",
+      "origin": "D:\\PROJECTS\\zrc-harvester-wt\\harvest\\path-tracing-neural-rendering\\2026-12-08\\21-35-23Z_01M9BS\\papers\\pdf_bcf44472_computational-caustic-design-for-sur.pdf",
+      "blob": ".zrc/blobs/pdfs/af691d4d999c34e30a6079205d97b5496515dd1b6f84cf1a59a82207fd52a7da.pdf",
+      "ingested_at": "2026-12-08T21:37:24Z"
     },
     "pdf:pdf-c144a333-varsplat-uncertainty-aware-3d-gauss-7231f368": {
       "kind": "pdf",
@@ -17817,6 +18537,14 @@
       "blob": ".zrc/blobs/pdfs/745a1b2d3dc9cf7b8d6d92e01cc985994042e06ba3156608912aefd656efdea5.pdf",
       "ingested_at": "2026-12-08T16:58:47Z"
     },
+    "pdf:reservoir-splatting-sig25-745a1b2d": {
+      "kind": "pdf",
+      "title": "reservoir_splatting_sig25",
+      "sha256": "745a1b2d3dc9cf7b8d6d92e01cc985994042e06ba3156608912aefd656efdea5",
+      "origin": "C:\\Users\\fsaad\\AppData\\Local\\Temp\\opencode\\restir_2026_papers\\reservoir_splatting_sig25.pdf",
+      "blob": ".zrc/blobs/pdfs/745a1b2d3dc9cf7b8d6d92e01cc985994042e06ba3156608912aefd656efdea5.pdf",
+      "ingested_at": "2026-12-08T21:47:59Z"
+    },
     "pdf:restcv-2026-c11336e3": {
       "kind": "pdf",
       "title": "restcv_2026",
@@ -17857,6 +18585,14 @@
       "blob": ".zrc/blobs/pdfs/52a748cb107850036633e7e948adf364e174fc4e423f7329f5a850986464dac5.pdf",
       "ingested_at": "2026-12-07T20:24:29Z"
     },
+    "pdf:restir-lod-sig26-228e5724": {
+      "kind": "pdf",
+      "title": "restir_lod_sig26",
+      "sha256": "228e5724402032c1c4ca1685e12b94dc09f9f7d7e2845261b2242cc3ecf7192a",
+      "origin": "C:\\Users\\fsaad\\AppData\\Local\\Temp\\opencode\\restir_2026_papers\\restir_lod_sig26.pdf",
+      "blob": ".zrc/blobs/pdfs/228e5724402032c1c4ca1685e12b94dc09f9f7d7e2845261b2242cc3ecf7192a.pdf",
+      "ingested_at": "2026-12-08T21:42:12Z"
+    },
     "pdf:restir-pg-2025-bda13004": {
       "kind": "pdf",
       "title": "restir_pg_2025",
@@ -17864,6 +18600,14 @@
       "origin": "D:\\Users\\fsaad\\.gemini\\antigravity\\brain\\1d4ab3e8-dcc5-4709-98f8-caf01d5b0fe6\\scratch\\pdfs\\restir_pg_2025.pdf",
       "blob": ".zrc/blobs/pdfs/bda130042b6cba9c0ea69867c15c72b167a4fca2e664c3117e11cdecf7a83b66.pdf",
       "ingested_at": "2026-12-07T20:29:00Z"
+    },
+    "pdf:restir-pg-siga25-878f3e90": {
+      "kind": "pdf",
+      "title": "restir_pg_siga25",
+      "sha256": "878f3e90deb05d7264b14a6039761a6782ab78c212b3d727dd5ea3c7143dba32",
+      "origin": "C:\\Users\\fsaad\\AppData\\Local\\Temp\\opencode\\restir_2026_papers\\restir_pg_siga25.pdf",
+      "blob": ".zrc/blobs/pdfs/878f3e90deb05d7264b14a6039761a6782ab78c212b3d727dd5ea3c7143dba32.pdf",
+      "ingested_at": "2026-12-08T21:42:18Z"
     },
     "pdf:restir-pt-enhanced-2026-7af70f6c": {
       "kind": "pdf",
@@ -17881,6 +18625,14 @@
       "blob": ".zrc/blobs/pdfs/9482388bd8d41377d46faa489633aebf5fc2c461a5e3b313a29a199892003219.pdf",
       "ingested_at": "2026-12-08T16:56:18Z"
     },
+    "pdf:rgb-restir-2026-83106b85": {
+      "kind": "pdf",
+      "title": "rgb_restir_2026",
+      "sha256": "83106b8570772824d5eb2e4774cdd14d1764d6842e476af5ac04d5d4831f3d27",
+      "origin": "C:\\Users\\fsaad\\AppData\\Local\\Temp\\opencode\\restir_2026_papers\\rgb_restir_2026.pdf",
+      "blob": ".zrc/blobs/pdfs/83106b8570772824d5eb2e4774cdd14d1764d6842e476af5ac04d5d4831f3d27.pdf",
+      "ingested_at": "2026-12-08T21:44:07Z"
+    },
     "pdf:rgb-restir-grivapp2026-preprint-76c48ccc": {
       "kind": "pdf",
       "title": "RGB_ReSTIR_GRIVAPP2026_preprint",
@@ -17888,6 +18640,14 @@
       "origin": "https://webpages.tuni.fi/vga/publications/RGB_ReSTIR_GRIVAPP2026_preprint.pdf",
       "blob": ".zrc/blobs/pdfs/76c48ccc0bc97118a8ce629d73dc1be20176b585d30c9fb1377168f89c31345b.pdf",
       "ingested_at": "2026-12-08T16:55:18Z"
+    },
+    "pdf:sms-restir-siga25-a99f8569": {
+      "kind": "pdf",
+      "title": "sms_restir_siga25",
+      "sha256": "a99f8569878badd47f5cee4308ed46ef42fe7e51ec8fbbfeef268ec081ee3649",
+      "origin": "C:\\Users\\fsaad\\AppData\\Local\\Temp\\opencode\\restir_2026_papers\\sms_restir_siga25.pdf",
+      "blob": ".zrc/blobs/pdfs/a99f8569878badd47f5cee4308ed46ef42fe7e51ec8fbbfeef268ec081ee3649.pdf",
+      "ingested_at": "2026-12-08T21:47:44Z"
     },
     "pdf:stochastic-pairwise-mis-2026-f94ba31a": {
       "kind": "pdf",
@@ -17897,6 +18657,14 @@
       "blob": ".zrc/blobs/pdfs/f94ba31a43b4f87800c1c6e9db94f9ecd50dc0ec3823c173dcac1b90d021c17e.pdf",
       "ingested_at": "2026-12-07T20:30:26Z"
     },
+    "pdf:stochastic-pairwise-mis-eg2026-f94ba31a": {
+      "kind": "pdf",
+      "title": "stochastic_pairwise_mis_eg2026",
+      "sha256": "f94ba31a43b4f87800c1c6e9db94f9ecd50dc0ec3823c173dcac1b90d021c17e",
+      "origin": "C:\\Users\\fsaad\\AppData\\Local\\Temp\\opencode\\restir_2026_papers\\stochastic_pairwise_mis_eg2026.pdf",
+      "blob": ".zrc/blobs/pdfs/f94ba31a43b4f87800c1c6e9db94f9ecd50dc0ec3823c173dcac1b90d021c17e.pdf",
+      "ingested_at": "2026-12-08T21:40:44Z"
+    },
     "pdf:wang2026levelofdetail-228e5724": {
       "kind": "pdf",
       "title": "wang2026levelOfDetail",
@@ -17904,6 +18672,30 @@
       "origin": "https://research.nvidia.com/labs/rtr/publication/wang2026levelOfDetail/wang2026levelOfDetail.pdf",
       "blob": ".zrc/blobs/pdfs/228e5724402032c1c4ca1685e12b94dc09f9f7d7e2845261b2242cc3ecf7192a.pdf",
       "ingested_at": "2026-12-08T16:27:28Z"
+    },
+    "repo:gradient-restir": {
+      "kind": "repo",
+      "title": "gradient-restir",
+      "sha256": "6eef167c013a4e1a7a9f1692fe98585de6c2bba6",
+      "origin": "https://github.com/elite-sheep/gradient-restir",
+      "blob": ".zrc/blobs/repos/gradient-restir",
+      "ingested_at": "2026-12-08T21:51:47Z"
+    },
+    "repo:reservoir-splatting": {
+      "kind": "repo",
+      "title": "reservoir-splatting",
+      "sha256": "e71e900000ccc543b4b3f1e57dcf5ddc83425f60",
+      "origin": "https://github.com/Jebbly/Reservoir-Splatting",
+      "blob": ".zrc/blobs/repos/reservoir-splatting",
+      "ingested_at": "2026-12-08T21:51:48Z"
+    },
+    "repo:restcv": {
+      "kind": "repo",
+      "title": "restcv",
+      "sha256": "2fa972eca7cf3c02a0e61291daf623e3278e9170",
+      "origin": "https://github.com/Hercier/ReSTCV",
+      "blob": ".zrc/blobs/repos/restcv",
+      "ingested_at": "2026-12-08T21:51:44Z"
     },
     "web:compatibility-guided-neighbor-selection-for-rest-f3923c73": {
       "kind": "web",

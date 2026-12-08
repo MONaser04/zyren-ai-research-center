@@ -16,7 +16,7 @@
 
 ## Executive Overview
 
-**ŽYREN Harvester (`v1.3.0`)** is a standalone, 100% portable Python 3.12 async subsystem living on Git branch **`harvester`** inside an isolated `git worktree` (`d:\PROJECTS\zrc-harvester-wt`). It continuously discovers, scores, deduplicates, clusters, downloads, and automatically promotes high-signal scientific papers, LaTeX sources, PDFs, open-source repositories, conference talks, and technical articles directly into each topic's physically isolated **Zyren Research Center (`ZRC v1.1`)** project (`--project <topic_slug>`) without consuming your interactive Antigravity / Gemini quota.
+**ŽYREN Harvester (`v1.3.0`)** is a standalone, 100% portable Python 3.12 async subsystem integrated as a **`uv` Workspace member** (`harvester/`) inside the unified **Zyren Research Center** repository (`main`), while preserving strict runtime process isolation (independent background subprocess & dedicated `.harvester/harvester_state.db`). It continuously discovers, scores, deduplicates, clusters, downloads, and automatically promotes high-signal scientific papers, LaTeX sources, PDFs, open-source repositories, conference talks, and technical articles directly into each topic's physically isolated **Zyren Research Center (`ZRC v1.1`)** project (`--project <topic_slug>`) without consuming your interactive AI quota.
 
 ### Core Production Capabilities (Verified Live)
 - **Full End-to-End Multi-Topic & Multi-Project Isolation (`v1.3.0` + `ZRC v1.1`):**
@@ -76,25 +76,25 @@ flowchart TB
 ## Quick Start & Daily Operations
 
 ```powershell
-# All commands run inside the isolated harvester worktree (d:\PROJECTS\zrc-harvester-wt\harvester)
+# All commands run directly inside the unified repository root (d:\PROJECTS\zyren-research-center)
 
 # 1. Check system health, API key presence (never prints secrets), JS runtime & disk
-uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest doctor
+uv run --package zrc-harvester zrc-harvest doctor
 
-# 2. Launch the ŽYREN FRAME Mission Control Web UI (or double-click Desktop shortcut)
-uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest ui --zrc-root d:\PROJECTS\zyren-research-center
+# 2. Launch the ŽYREN FRAME Mission Control Web UI (or double-click start-harvester.bat / Desktop shortcut)
+uv run --package zrc-harvester zrc-harvest ui
 
 # 3. Run one Dual-Direction cycle manually with automatic promotion into an isolated ZRC v1.1 project
-uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest run --once --mode dual --topic path-tracing-neural-rendering --auto-promote --zrc-root d:\PROJECTS\zyren-research-center
+uv run --package zrc-harvester zrc-harvest run --once --mode dual --topic path-tracing-neural-rendering --auto-promote
 
 # 4. Promote pending batches for a specific isolated topic
-uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest promote --since-watermark --topic agentic-ai-systems --zrc-root d:\PROJECTS\zyren-research-center
+uv run --package zrc-harvester zrc-harvest promote --since-watermark --topic agentic-ai-systems
 
 # 5. Inspect or reset historical backward drill cursors
-uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester zrc-harvest cursors --topic path-tracing-neural-rendering
+uv run --package zrc-harvester zrc-harvest cursors --topic path-tracing-neural-rendering
 
-# 6. Run the automated test suite (45/45 passing)
-uv run --directory d:\PROJECTS\zrc-harvester-wt\harvester pytest -v
+# 6. Run the full unified automated test suite (83/83 passing: 38 ZRC + 45 Harvester)
+uv run pytest -q
 ```
 
 ### Environment Keys (`.env` — Strictly Gitignored, 100% Free Only)

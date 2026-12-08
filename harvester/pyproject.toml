@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zrc-harvester"
+version = "1.3.0"
+description = "ŽYREN Harvester v1.3 — 24/7 Portable 100% Free Multi-Source Dual-Direction Research Harvester with Full Multi-Topic Isolation & Mission Control UI"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12,<3.14"
+keywords = ["research", "arxiv", "openalex", "huggingface", "nemotron", "harvester", "ai-agents", "sqlite"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "httpx>=0.28.0",
+    "pydantic>=2.10.0",
+    "pyyaml>=6.0.2",
+    "python-dotenv>=1.0.1",
+    "filelock>=3.16.0",
+    "python-ulid>=3.0.0",
+    "trafilatura>=2.0.0",
+    "feedparser>=6.0.11",
+    "yt-dlp>=2025.1.1",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "sse-starlette>=2.2.0",
+    "numpy>=2.1.0",
+    "pypdf>=5.1.0",
+]
+
+[project.optional-dependencies]
+local-embed = [
+    "fastembed>=0.5.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "respx>=0.22.0",
+]
+
+[project.scripts]
+zrc-harvest = "zrc_harvester.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zrc_harvester"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

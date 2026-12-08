@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "zrc"
 version = "1.1.0"
-description = "Zyren Research Center (ZRC v1.0) — Model-Agnostic, Host-Portable, Domain-Pluggable Scientific Research Harness"
+description = "Zyren Research Center (ZRC v1.1) — Unified Multi-Project Scientific Research Harness & 24/7 ŽYREN Harvester Monorepo"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
@@ -30,18 +30,25 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "respx>=0.22.0",
 ]
 semantic = [
     "sqlite-vec>=0.1.6",
-    "fastembed>=0.4.2",
+    "fastembed>=0.5.0",
 ]
 
 [project.scripts]
 zrc = "zrc.cli:app"
 
+[tool.uv.workspace]
+members = ["harvester"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["engine/zrc"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests", "harvester/tests"]
 pythonpath = ["engine", "."]
