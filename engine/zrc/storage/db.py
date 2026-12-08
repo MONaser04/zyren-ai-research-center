@@ -196,6 +196,9 @@ class ZRCIndexDB:
             content_sha256 = compute_normalized_content_hash(
                 "\n".join(str(c.get("content", "")) for c in clean_chunks)
             )
+        def _utf8_safe(val: Any) -> str:
+            return str(val).encode("utf-8", errors="ignore").decode("utf-8")
+
         with self.connect() as conn:
             conn.execute("DELETE FROM sources WHERE source_id = ?", (source_id,))
             conn.execute(
@@ -206,7 +209,7 @@ class ZRCIndexDB:
                 (
                     source_id,
                     kind,
-                    title,
+                    _utf8_safe(title),
                     sha256,
                     content_sha256,
                     blob_path,
@@ -223,9 +226,9 @@ class ZRCIndexDB:
                     (
                         source_id,
                         kind,
-                        str(ch.get("location", "")),
-                        str(ch.get("heading", "")),
-                        str(ch.get("content", "")),
+                        _utf8_safe(ch.get("location", "")),
+                        _utf8_safe(ch.get("heading", "")),
+                        _utf8_safe(ch.get("content", "")),
                         json.dumps(ch.get("flags", []), ensure_ascii=True),
                     ),
                 )
@@ -238,8 +241,8 @@ class ZRCIndexDB:
                     (
                         source_id,
                         int(node.get("level", 1)),
-                        str(node.get("title", "")),
-                        str(node.get("location", "")),
+                        _utf8_safe(node.get("title", "")),
+                        _utf8_safe(node.get("location", "")),
                     ),
                 )
         return len(clean_chunks)

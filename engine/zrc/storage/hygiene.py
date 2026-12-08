@@ -253,6 +253,8 @@ def validate_and_sanitize_text(
             code="PDF_BINARY_IN_TEXT",
         )
 
+    # Strip lone UTF-16 surrogates (U+D800..U+DFFF) which Python sqlite3 refuses to UTF-8 encode
+    text = re.sub(r"[\ud800-\udfff]", "", text)
     # Strip invisible Unicode tag smuggling & BiDi override characters (Trojan Source / ASI06)
     cleaned, n_stripped = _INVISIBLE_SMUGGLING_RE.subn("", text)
 
