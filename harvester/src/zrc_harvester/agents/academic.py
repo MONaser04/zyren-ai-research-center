@@ -19,7 +19,7 @@ from zrc_harvester.state.dedup import extract_canonical_identity
 from zrc_harvester.state.store import HarvesterStore
 
 
-_USER_AGENT = "ZRC-Harvester/1.0 (mailto:research@zyren.local; +https://github.com/zyren-research-center)"
+_USER_AGENT = "ZRC-Harvester/1.3 (mailto:research@zyren.local; +https://github.com/MONaser04/zyren-ai-research-center)"
 _ATOM_NS = {
     "a": "http://www.w3.org/2005/Atom",
     "arxiv": "http://arxiv.org/schemas/atom",

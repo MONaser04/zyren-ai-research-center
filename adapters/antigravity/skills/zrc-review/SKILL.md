@@ -1,7 +1,7 @@
 ---
 name: zrc-review
 description: >-
-  Use before promoting a winning hypothesis branch, drafting a verified report, or updating vault/LESSONS.md in Zyren Research Center (ZRC v1.0).
+  Use before promoting a winning hypothesis branch, drafting a verified report, or updating vault/LESSONS.md in ŽYREN AI Research Center (ZRC v1.0).
   Runs zero-extra-cost blind clean-slate critique and deterministic receipt-backed report rendering, and autonomously maintains vault memory files.
 ---
 

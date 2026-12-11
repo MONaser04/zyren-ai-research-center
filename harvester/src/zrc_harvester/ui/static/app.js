@@ -78,7 +78,7 @@ function renderResearchCard(item) {
     item.summary ||
     (item.in_zrc
       ? `Collected from ${item.source} and indexed cleanly in ZRC v1.1.`
-      : `Saved safely from ${item.source} — pending automatic sync into Zyren Research Center.`);
+      : `Saved safely from ${item.source} — pending automatic sync into ŽYREN AI Research Center.`);
   const topicPill =
     feedScope === "all" && item.topic_slug
       ? `<span class="mini-pill info">${esc(item.topic_slug)}</span>`
@@ -510,12 +510,12 @@ function renderFullFeed() {
       const nQueued = pendingItems.filter((i) => i.state === "QUEUED").length;
       pendingBanner.classList.remove("hidden");
       if (pendingItems.length === 0) {
-        pendingBanner.innerHTML = `<div class="alert-item info"><div><strong>All Caught Up — 0 Items Pending Sync</strong><span>Every harvested item is already promoted and indexed inside Zyren Research Center (ZRC v1.0).</span></div><span class="mini-pill ok">SYNCED</span></div>`;
+        pendingBanner.innerHTML = `<div class="alert-item info"><div><strong>All Caught Up — 0 Items Pending Sync</strong><span>Every harvested item is already promoted and indexed inside ŽYREN AI Research Center (ZRC v1.0).</span></div><span class="mini-pill ok">SYNCED</span></div>`;
       } else {
         const syncBtn = nReady > 0
           ? `<button class="btn btn-primary" onclick="triggerAction('promote')">⬆ Sync ${nReady} Ready to ZRC Now</button>`
           : `<span class="mini-pill warn">AUTO-SYNC ON</span>`;
-        pendingBanner.innerHTML = `<div class="alert-item warning"><div><strong>${pendingItems.length} Items Pending Sync to Zyren Research Center</strong><span>Downloading now: ${nRun} · Ready for ZRC sync: ${nReady} · Safe in SQLite Queue: ${nQueued}</span></div>${syncBtn}</div>`;
+        pendingBanner.innerHTML = `<div class="alert-item warning"><div><strong>${pendingItems.length} Items Pending Sync to ŽYREN AI Research Center</strong><span>Downloading now: ${nRun} · Ready for ZRC sync: ${nReady} · Safe in SQLite Queue: ${nQueued}</span></div>${syncBtn}</div>`;
       }
     } else {
       pendingBanner.classList.add("hidden");
@@ -581,7 +581,7 @@ function renderFullFeed() {
   const container = document.getElementById("full-feed-list");
   container.innerHTML =
     pageItems.length === 0
-      ? `<div class="frame-card empty-state">${modalityFilter === "pending" ? "No pending items — everything is synced to Zyren Research Center." : "No matching research items found."}</div>`
+      ? `<div class="frame-card empty-state">${modalityFilter === "pending" ? "No pending items — everything is synced to ŽYREN AI Research Center." : "No matching research items found."}</div>`
       : pageItems.map(renderResearchCard).join("");
 
   // Render clean compact pagination bar

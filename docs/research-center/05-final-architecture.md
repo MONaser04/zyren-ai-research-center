@@ -1,4 +1,4 @@
-# Final Architecture Specification — Zyren Research Center (`ZRC v1.0`)
+# Final Architecture Specification — ŽYREN AI Research Center (`ZRC v1.0`)
 
 > **Definition:** A **model-agnostic, host-portable, domain-pluggable** scientific research and verification harness engineered to verified **December 2026** standards and hardened across three rounds of adversarial review. `ZRC v1.0` launches with **Path Tracing & Neural Rendering** as Reference Domain Pack #1 and supports switching to any future research discipline by swapping a single domain directory.
 

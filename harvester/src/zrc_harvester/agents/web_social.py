@@ -19,7 +19,7 @@ from zrc_harvester.state.dedup import classify_url_modality, extract_canonical_i
 from zrc_harvester.state.store import HarvesterStore
 
 
-_USER_AGENT = "ZRC-Harvester/1.0 (+https://github.com/zyren-research-center)"
+_USER_AGENT = "ZRC-Harvester/1.3 (+https://github.com/MONaser04/zyren-ai-research-center)"
 _QUANT_SPAM_RE = re.compile(r"\b(gguf|awq|gptq|exl2|bnb-4bit|imatrix|q4_k_m|q8_0)\b", re.IGNORECASE)
 _EMBEDDED_LINK_RE = re.compile(
     r"https?://(?:www\.)?(?:youtube\.com/(?:watch\?[^\s\)\]>\"']*v=[A-Za-z0-9_-]{11}[^\s\)\]>\"']*|live/[A-Za-z0-9_-]{11})|youtu\.be/[A-Za-z0-9_-]{11}|arxiv\.org/(?:abs|pdf)/\d{4}\.\d{4,5}(?:v\d+)?|doi\.org/10\.\d{4,9}/[^\s\)\]>\"']+)",

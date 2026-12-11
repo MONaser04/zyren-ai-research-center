@@ -15,7 +15,7 @@ from zrc.config import ZRCPaths, find_project_root, load_budget
 from zrc.ingest.repos import search_repos_live
 from zrc.ingest.zoom import zoom_source
 from zrc.storage.db import ZRCIndexDB
-from zrc.storage.receipts import list_receipts
+from zrc.storage.status import collect_project_status
 
 
 TOOLS = [
@@ -36,7 +36,7 @@ TOOLS = [
     },
     {
         "name": "zrc_eval_status",
-        "description": "Inspect recent verified experiment receipts and vault index stats.",
+        "description": "Inspect live session status: recent sources, reports, hypotheses, experiment receipts, Harvester, and Git.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -84,8 +84,7 @@ def handle_mcp_request(req: dict[str, Any], paths: ZRCPaths) -> dict[str, Any]:
                     raise ValueError(f"Unsupported action: {args.get('action')}")
             elif name == "zrc_eval_status":
                 lim = int(args.get("limit", 5))
-                receipts = list_receipts(paths)[-lim:]
-                payload = {"index_stats": db.stats(), "recent_receipts": receipts}
+                payload = collect_project_status(paths, db, limit=lim, include_raw_receipts=True)
             else:
                 raise ValueError(f"Unknown tool: {name}")
 

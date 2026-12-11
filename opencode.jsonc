@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  // Zyren Research Center (ZRC v1.0) — Project-level OpenCode v2.3.2 configuration
+  // ŽYREN AI Research Center (ZRC v1.1) — Project-level OpenCode v2.3.2 configuration
   // Enforces Gate 0 / Rule 4 immutability (no edits to verifiers, eval.py, or ledger runs)
   // while keeping global OpenCode agents, MCP servers, and skills intact.
   "permissions": [
@@ -36,6 +36,21 @@
     },
     {
       "action": "shell",
+      "resource": "uv run zrc status*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "zrc status*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "zrc project*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
       "resource": "uv run zrc project*",
       "effect": "allow"
     },
@@ -46,7 +61,17 @@
     },
     {
       "action": "shell",
+      "resource": "zrc doctor*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
       "resource": "uv run zrc sanitize*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "zrc sanitize*",
       "effect": "allow"
     },
     {
@@ -56,7 +81,17 @@
     },
     {
       "action": "shell",
+      "resource": "zrc search*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
       "resource": "uv run zrc zoom*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "zrc zoom*",
       "effect": "allow"
     },
     {
@@ -66,12 +101,27 @@
     },
     {
       "action": "shell",
+      "resource": "zrc ingest*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
       "resource": "uv run zrc critique*",
       "effect": "allow"
     },
     {
       "action": "shell",
+      "resource": "zrc critique*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
       "resource": "uv run zrc render-report*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "zrc render-report*",
       "effect": "allow"
     },
     {

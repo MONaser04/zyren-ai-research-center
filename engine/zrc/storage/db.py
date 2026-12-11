@@ -119,13 +119,27 @@ def _sanitize_fts_query(raw: str) -> str:
 class ZRCIndexDB:
     """Single-file SQLite WAL + FTS5 index with safe multi-process read/write timeouts."""
 
-    def __init__(self, db_path: Path):
+    def __init__(self, db_path: Path, *, read_only: bool = False):
         self.db_path = db_path
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._init_schema()
+        self._read_only = bool(read_only and db_path.is_file())
+        if not self._read_only:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            self._init_schema()
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
+        if self._read_only:
+            conn = sqlite3.connect(
+                f"file:{self.db_path.as_posix()}?mode=ro", uri=True, timeout=15.0
+            )
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout = 15000;")
+            try:
+                yield conn
+            finally:
+                conn.close()
+            return
+
         conn = sqlite3.connect(str(self.db_path), timeout=15.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode = WAL;")
@@ -421,3 +435,17 @@ class ZRCIndexDB:
             c_cnt = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
             t_cnt = conn.execute("SELECT COUNT(*) FROM toc_nodes").fetchone()[0]
         return {"sources": int(s_cnt), "chunks": int(c_cnt), "toc_nodes": int(t_cnt)}
+
+    def recent_sources(self, limit: int = 5) -> list[dict[str, Any]]:
+        """Return the most recently ingested sources for deterministic session resume."""
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT source_id, kind, title, ingested_at
+                FROM sources
+                ORDER BY ingested_at DESC, rowid DESC
+                LIMIT ?
+                """,
+                (max(1, int(limit)),),
+            ).fetchall()
+        return [dict(r) for r in rows]

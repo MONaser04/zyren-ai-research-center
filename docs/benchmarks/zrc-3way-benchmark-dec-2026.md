@@ -1,6 +1,6 @@
 <div align="center">
 
-# Zyren Research Center (`ZRC v1.0`) — 4-Way Quantitative Workflow Benchmark
+# ŽYREN AI Research Center (`ZRC v1.1`) — 4-Way Quantitative Workflow Benchmark
 
 **An Auditable Forensic Comparison: Offline Local Vault (`R1`) vs. Stateless Raw AI + Live Web (`R2`) vs. ZRC Full Hybrid (`R3`) vs. ZRC Full Hybrid + `/boost` on Scaled Vault (`R4`)**
 

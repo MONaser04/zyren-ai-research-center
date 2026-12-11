@@ -16,7 +16,7 @@
 
 ## Executive Overview
 
-**ŽYREN Harvester (`v1.3.0`)** is a standalone, 100% portable Python 3.12 async subsystem integrated as a **`uv` Workspace member** (`harvester/`) inside the unified **Zyren Research Center** repository (`main`), while preserving strict runtime process isolation (independent background subprocess & dedicated `.harvester/harvester_state.db`). It continuously discovers, scores, deduplicates, clusters, downloads, and automatically promotes high-signal scientific papers, LaTeX sources, PDFs, open-source repositories, conference talks, and technical articles directly into each topic's physically isolated **Zyren Research Center (`ZRC v1.1`)** project (`--project <topic_slug>`) without consuming your interactive AI quota.
+**ŽYREN Harvester (`v1.3.0`)** is a standalone, 100% portable Python 3.12 async subsystem integrated as a **`uv` Workspace member** (`harvester/`) inside the unified **ŽYREN AI Research Center** repository (`main`), while preserving strict runtime process isolation (independent background subprocess & dedicated `.harvester/harvester_state.db`). It continuously discovers, scores, deduplicates, clusters, downloads, and automatically promotes high-signal scientific papers, LaTeX sources, PDFs, open-source repositories, conference talks, and technical articles directly into each topic's physically isolated **ŽYREN AI Research Center (`ZRC v1.1`)** project (`--project <topic_slug>`) without consuming your interactive AI quota.
 
 ### Core Production Capabilities (Verified Live)
 - **Full End-to-End Multi-Topic & Multi-Project Isolation (`v1.3.0` + `ZRC v1.1`):**
@@ -67,7 +67,7 @@ flowchart TB
     A1 & A2 & A3 --> DEDUP["4-Tier Dedup + seen_candidates Cache<br/>& Direction-Aware Ranking (Recency-Neutral Backfill)"]
     DEDUP <--> GW
     DEDUP -->|"100% Relevant -> Durable SQLite Queue"| Q["Durable SQLite WAL Queue (QUEUED -> RUNNING -> COMMITTED)<br/>Zero Dropped #11+ Items · Per-Item Atomic Commit · Crash Reaper"]
-    Q -->|"Typed --auto-promote (--project <topic_slug>)"| ZRC["Zyren Research Center (ZRC v1.1)<br/>Isolated DB-per-Project + Shared CAS Blobs · Zero Pollution"]
+    Q -->|"Typed --auto-promote (--project <topic_slug>)"| ZRC["ŽYREN AI Research Center (ZRC v1.1)<br/>Isolated DB-per-Project + Shared CAS Blobs · Zero Pollution"]
     Q -.->|"Topic-Scoped Read-Only WAL + SSE (127.0.0.1:8787)"| UI["ŽYREN HARVESTER Mission Control UI<br/>Navbar Project Switcher | Live Status | Research Feed | Topic & Schedule | System"]
 ```
 

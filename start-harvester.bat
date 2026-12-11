@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-title ZYREN Research Center & Harvester v1.3 - Mission Control
+title ZYREN AI Research Center + Harvester v1.3 - Mission Control
 set "UV_LINK_MODE=copy"
 
 set "ROOT_DIR=%~dp0"
@@ -10,7 +10,7 @@ set "URL=http://127.0.0.1:%PORT%"
 
 echo.
 echo ================================================================
-echo   ZYREN RESEARCH CENTER + HARVESTER v1.3 - Mission Control
+echo   ZYREN AI RESEARCH CENTER + HARVESTER v1.3 - Mission Control
 echo ================================================================
 echo   Workspace : %ROOT_DIR%
 echo   Dashboard : %URL%

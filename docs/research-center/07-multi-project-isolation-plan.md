@@ -1,6 +1,6 @@
 <div align="center">
 
-# Zyren Research Center (`ZRC v1.1`) — Multi-Project Isolation Architecture & Execution Plan
+# ŽYREN AI Research Center (`ZRC v1.1`) — Multi-Project Isolation Architecture & Execution Plan
 
 **Shared Content-Addressable Blobs (`CAS`) + Physically Isolated Per-Project SQLite FTS5 Indices + Isolated Git MemFS Vaults + Opt-In RRF Cross-Project Federation**
 

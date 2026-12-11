@@ -1,7 +1,7 @@
 ---
 name: zrc-plan
 description: >-
-  Use when starting a new scientific research problem, project, or campaign inside Zyren Research Center (ZRC v1.1).
+  Use when starting a new scientific research problem, project, or campaign inside ŽYREN AI Research Center (ZRC v1.1).
   Automatically creates or switches to an isolated ZRC project from the user's natural language (zero CMD required),
   guides literature ingestion, Gate 0 baseline selection, and locks vault/projects/<slug>/ANCHOR_SPEC.md with pre-registered falsification predicates.
 ---

@@ -1,6 +1,6 @@
 ---
 name: zrc-harvester
-description: Operate, monitor, switch or create isolated research topics/projects, launch the local Mission Control UI, and promote 24/7 harvested batches from ŽYREN Harvester v1.3 into isolated Zyren Research Center (ZRC v1.1) projects inside the unified monorepo (d:\PROJECTS\zyren-research-center). Use whenever the user talks conversationally about switching/creating a project or topic, harvesting sources, checking harvester status/errors, opening the harvester UI, pausing/resuming scheduling, or pulling harvested batches into ZRC — handling all commands silently with zero CMD required from the user.
+description: Operate, monitor, switch or create isolated research topics/projects, launch the local Mission Control UI, and promote 24/7 harvested batches from ŽYREN Harvester v1.3 into isolated ŽYREN AI Research Center (ZRC v1.1) projects inside the unified monorepo (d:\PROJECTS\zyren-research-center). Use whenever the user talks conversationally about switching/creating a project or topic, harvesting sources, checking harvester status/errors, opening the harvester UI, pausing/resuming scheduling, or pulling harvested batches into ZRC — handling all commands silently with zero CMD required from the user.
 ---
 
 # ŽYREN Harvester v1.3 — Zero-CMD Conversational Control Protocol

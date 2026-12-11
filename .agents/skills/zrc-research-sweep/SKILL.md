@@ -2,7 +2,7 @@
 name: zrc-research-sweep
 description: >-
   Use automatically whenever the user asks to search, investigate, gather literature, find implementations,
-  or explore ideas on any research topic inside Zyren Research Center (ZRC v1.1).
+  or explore ideas on any research topic inside ŽYREN AI Research Center (ZRC v1.1).
   Automatically detects and switches to the right isolated ZRC project from natural language (zero CMD needed by the user),
   routes queries across local ZRC vault, academic search tools (arXiv, Paper Finder, Europe PMC),
   GitHub repos, and web/video sources, and archives EVERY discovered source into that project automatically.

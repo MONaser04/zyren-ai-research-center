@@ -1,4 +1,4 @@
-# Master Execution Plan — Zyren Research Center (`ZRC v1.0`)
+# Master Execution Plan — ŽYREN AI Research Center (`ZRC v1.0`)
 
 > **Status:** Active build specification for **`ZRC v1.0`**. Every file path, JSON/YAML contract, hook schema, cross-platform safeguard, and automated/practical verification gate is defined with zero ambiguity.
 

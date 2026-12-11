@@ -1,6 +1,6 @@
 # OpenCode v2.x Optional Skill — `ŽYREN Harvester v1.3` (Unified Monorepo)
 
-Use this lightweight wrapper whenever controlling `ŽYREN Harvester v1.3` from `OpenCode v2.x` inside the unified `Zyren Research Center` workspace (zero lock-in; calls the exact same guarded Python engine).
+Use this lightweight wrapper whenever controlling `ŽYREN Harvester v1.3` from `OpenCode v2.x` inside the unified `ŽYREN AI Research Center` workspace (zero lock-in; calls the exact same guarded Python engine).
 
 - **Doctor Check:** `uv run --package zrc-harvester zrc-harvest doctor`
 - **Status Telemetry:** `uv run --package zrc-harvester zrc-harvest status`

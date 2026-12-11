@@ -1,7 +1,7 @@
 ---
 name: zrc-experiment
 description: >-
-  Use when executing, diagnosing, or iterating on a scientific experiment or candidate algorithm in Zyren Research Center (ZRC v1.0).
+  Use when executing, diagnosing, or iterating on a scientific experiment or candidate algorithm in ŽYREN AI Research Center (ZRC v1.0).
   Enforces pre-registered predicates, 4-panel visual diagnostic inspection, and parallel-vs-sequential scaling discipline.
 ---
 

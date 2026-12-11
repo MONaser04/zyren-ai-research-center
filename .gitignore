@@ -31,6 +31,9 @@ harvester_state.db
 harvester_state.db-wal
 harvester_state.db-shm
 
+# Separate companion planning dossier (lives in zyren-ai-companion repo)
+docs/lifelong-companion/
+
 # Secrets & OS noise
 .env
 .env.*

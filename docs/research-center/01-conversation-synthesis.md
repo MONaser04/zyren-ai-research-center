@@ -1,6 +1,6 @@
 # Background & Requirements Synthesis (Prior Exploration Record)
 
-> **Purpose:** A structured, professional synthesis of the initial ideation dialogue and deep-research phase that motivated **Zyren Research Center (`ZRC v1.0`)**. This document records the core user objectives, the evolution of architectural decisions, and the clear boundary between insights retained and designs rejected.
+> **Purpose:** A structured, professional synthesis of the initial ideation dialogue and deep-research phase that motivated **ŽYREN AI Research Center (`ZRC v1.0`)**. This document records the core user objectives, the evolution of architectural decisions, and the clear boundary between insights retained and designs rejected.
 
 ---
 

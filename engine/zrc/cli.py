@@ -1,4 +1,4 @@
-"""Unified stateless CLI control plane for Zyren Research Center (ZRC v1.1)."""
+"""Unified stateless CLI control plane for ŽYREN AI Research Center (ZRC v1.1)."""
 
 from __future__ import annotations
 
@@ -51,10 +51,11 @@ from zrc.storage.projects import (
     load_project_config,
     migrate_legacy_to_projects,
 )
+from zrc.storage.status import collect_project_status
 
 app = typer.Typer(
     name="zrc",
-    help="Zyren Research Center (ZRC v1.1) — Model-Agnostic Multi-Project Scientific Research Harness CLI",
+    help="ŽYREN AI Research Center (ZRC v1.1) — Model-Agnostic Multi-Project Scientific Research Harness CLI",
     add_completion=False,
 )
 ingest_app = typer.Typer(help="Ingest scientific papers, slides, videos, and reference repos.")
@@ -63,18 +64,64 @@ app.add_typer(ingest_app, name="ingest")
 app.add_typer(project_app, name="project")
 
 
-def _ctx(root: Optional[Path] = None, project: Optional[str] = None) -> tuple[ZRCPaths, ZRCIndexDB]:
+def _ctx(
+    root: Optional[Path] = None,
+    project: Optional[str] = None,
+    *,
+    read_only: bool = False,
+) -> tuple[ZRCPaths, ZRCIndexDB]:
     try:
         paths = ZRCPaths(find_project_root(root), project=project)
     except (ProjectNotFoundError, ValueError) as exc:
         _emit({"status": "ERROR", "code": "PROJECT_NOT_FOUND", "detail": str(exc)})
         raise typer.Exit(code=2)
-    paths.ensure_dirs()
-    return paths, ZRCIndexDB(paths.db_path)
+    if not read_only:
+        paths.ensure_dirs()
+    return paths, ZRCIndexDB(paths.db_path, read_only=read_only)
+
+
+def _supports_utf8_stdout() -> bool:
+    try:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+            return True
+        return "utf" in (getattr(sys.stdout, "encoding", "") or "").lower()
+    except Exception:
+        return False
 
 
 def _emit(payload: dict) -> None:
     typer.echo(json.dumps(payload, indent=2, ensure_ascii=True))
+
+
+def _emit_status_compact(payload: dict) -> None:
+    """Emit valid JSON formatted compactly (< 50 lines) so PowerShell callers never pipe/truncate it."""
+    use_utf8 = _supports_utf8_stdout()
+    dump = lambda obj: json.dumps(obj, ensure_ascii=not use_utf8, separators=(", ", ": "))
+    lines = ["{"]
+    items = list(payload.items())
+    for idx, (k, v) in enumerate(items):
+        comma = "," if idx < len(items) - 1 else ""
+        if isinstance(v, list):
+            if not v:
+                lines.append(f"  {dump(k)}: []{comma}")
+            else:
+                lines.append(f"  {dump(k)}: [")
+                for j, elem in enumerate(v):
+                    ec = "," if j < len(v) - 1 else ""
+                    lines.append(f"    {dump(elem)}{ec}")
+                lines.append(f"  ]{comma}")
+        elif k in {"harvester", "git", "memory_files"} and isinstance(v, dict):
+            lines.append(f"  {dump(k)}: {{")
+            sub = list(v.items())
+            for j, (sk, sv) in enumerate(sub):
+                sc = "," if j < len(sub) - 1 else ""
+                lines.append(f"    {dump(sk)}: {dump(sv)}{sc}")
+            lines.append(f"  }}{comma}")
+        else:
+            lines.append(f"  {dump(k)}: {dump(v)}{comma}")
+    lines.append("}")
+    typer.echo("\n".join(lines))
 
 
 # --- Multi-Project Management Commands ---
@@ -178,6 +225,22 @@ def migrate_projects_cmd(
 
 
 # --- Core Diagnostics & Hygiene ---
+
+
+@app.command("status")
+def status_cmd(
+    limit: int = typer.Option(3, "--limit", "-n", min=1, max=50, help="Max recent items per section."),
+    full: bool = typer.Option(False, "--full", help="Emit expanded multi-line JSON."),
+    project: Optional[str] = typer.Option(None, "--project", "-p", help="Target isolated ZRC project slug."),
+    root: Optional[Path] = typer.Option(None, "--root", help="Explicit ZRC workspace root."),
+) -> None:
+    """Return a single deterministic live snapshot (sources, reports, receipts, hypotheses, Harvester, Git)."""
+    paths, db = _ctx(root, project, read_only=True)
+    payload = collect_project_status(paths, db, limit=limit)
+    if full:
+        _emit(payload)
+    else:
+        _emit_status_compact(payload)
 
 
 @app.command()

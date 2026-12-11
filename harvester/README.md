@@ -18,7 +18,7 @@
 
 ## Overview
 
-**ŽYREN Harvester (`zrc-harvester`)** is a standalone, cross-platform Python async research engine designed to run **24/7** on any developer workstation with **zero paid APIs and zero local GPU requirements**. It continuously discovers, deduplicates, scores, clusters, downloads, and syncs high-signal scientific papers, LaTeX source bundles, open-source repositories, Hugging Face models/Spaces, conference talks, timestamped video transcripts, and engineering discussions directly into physically isolated **Zyren Research Center (`ZRC v1.1`)** projects (`--project <topic_slug>`) — or operates cleanly as an independent multi-topic research archive.
+**ŽYREN Harvester (`zrc-harvester`)** is a standalone, cross-platform Python async research engine designed to run **24/7** on any developer workstation with **zero paid APIs and zero local GPU requirements**. It continuously discovers, deduplicates, scores, clusters, downloads, and syncs high-signal scientific papers, LaTeX source bundles, open-source repositories, Hugging Face models/Spaces, conference talks, timestamped video transcripts, and engineering discussions directly into physically isolated **ŽYREN AI Research Center (`ZRC v1.1`)** projects (`--project <topic_slug>`) — or operates cleanly as an independent multi-topic research archive.
 
 Unlike fragile single-page scrapers or paywalled aggregators, **ŽYREN Harvester v1.3** is engineered around six core principles:
 
@@ -54,7 +54,7 @@ flowchart TB
     A1 & A2 & A3 --> DEDUP["4-Tier Deduplication (10.48550/arXiv.* Fix)<br/>+ Direction-Aware Hybrid Ranking (Floor >= 0.55)"]
     DEDUP <--> GW
     DEDUP -->|"100% Relevant -> Durable SQLite Queue"| Q["Modality-Stratified SQLite WAL Queue<br/>QUEUED -> RUNNING -> COMMITTED -> PROMOTED<br/>Zero Silent Drops · Crash Reaper · Cross-Modal Video Promotion"]
-    Q -->|"Typed --auto-promote (--project <topic_slug>)"| ZRC["Zyren Research Center (ZRC v1.1)<br/>Isolated DB-per-Project + Shared CAS Blobs · Zero Pollution"]
+    Q -->|"Typed --auto-promote (--project <topic_slug>)"| ZRC["ŽYREN AI Research Center (ZRC v1.1)<br/>Isolated DB-per-Project + Shared CAS Blobs · Zero Pollution"]
     Q -.->|"Topic-Scoped Read-Only WAL + SSE (127.0.0.1:8787)"| UI["ŽYREN HARVESTER Mission Control UI<br/>Project Switcher | Live Status | Research Feed (+ Scope Toggle) | Topic & Schedule | System"]
 ```
 

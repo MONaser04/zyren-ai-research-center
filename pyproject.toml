@@ -5,7 +5,8 @@ build-backend = "hatchling.build"
 [project]
 name = "zrc"
 version = "1.1.0"
-description = "Zyren Research Center (ZRC v1.1) — Unified Multi-Project Scientific Research Harness & 24/7 ŽYREN Harvester Monorepo"
+description = "ŽYREN AI Research Center (ZRC v1.1) — Unified Multi-Project Scientific Research Harness & 24/7 ŽYREN Harvester Monorepo"
+license = { text = "MIT" }
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
