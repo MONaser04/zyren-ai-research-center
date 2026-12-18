@@ -313,7 +313,7 @@ class AcademicAgent:
             "filter": f"title_and_abstract.search:{expr},from_publication_date:{since_str},to_publication_date:{today_str}",
             "sort": "cited_by_count:desc" if seminal else "publication_date:desc",
             "per-page": min(100, max(25, limit)),
-            "select": "id,doi,title,publication_date,cited_by_count,open_access,primary_location,abstract_inverted_index,authorships",
+            "select": "id,ids,doi,title,publication_date,cited_by_count,open_access,primary_location,primary_topic,abstract_inverted_index,authorships",
         }
         items, _, err_code = await self._execute_openalex(client, params, direction="forward")
         if err_code == 429:
@@ -355,7 +355,7 @@ class AcademicAgent:
             "sort": "publication_date:desc",
             "per-page": min(100, max(25, per_page)),
             "cursor": token,
-            "select": "id,doi,title,publication_date,cited_by_count,open_access,primary_location,abstract_inverted_index,authorships",
+            "select": "id,ids,doi,title,publication_date,cited_by_count,open_access,primary_location,primary_topic,abstract_inverted_index,authorships",
         }
         items, next_cursor, err_code = await self._execute_openalex(client, params, direction="backward")
         if err_code is not None:
@@ -393,12 +393,14 @@ class AcademicAgent:
                 if not title:
                     continue
                 doi = work.get("doi")
+                ids_map = work.get("ids") or {}
+                arxiv_raw = ids_map.get("arxiv")
                 primary_loc = work.get("primary_location") or {}
                 landing_url = primary_loc.get("landing_page_url") or doi or work.get("id") or ""
                 pdf_url = primary_loc.get("pdf_url") or (work.get("open_access") or {}).get("oa_url")
                 if not landing_url:
                     continue
-                canon_id, base_id, ver = extract_canonical_identity(landing_url, doi=doi)
+                canon_id, base_id, ver = extract_canonical_identity(landing_url, arxiv_id=arxiv_raw, doi=doi)
                 abstract = _reconstruct_openalex_abstract(work.get("abstract_inverted_index"))
                 authors = [(a.get("author") or {}).get("display_name", "") for a in (work.get("authorships") or [])[:8]]
                 items.append(
@@ -593,8 +595,15 @@ class AcademicAgent:
             self.store.record_source_activity("openreview", calls_delta=1, status="ok")
             items: list[dict[str, Any]] = []
             for note in resp.json().get("notes") or []:
+                # Official OpenReview API v2 schema: top-level submissions have replyto=None and id==forum;
+                # reviews, author rebuttals, and comments always carry a non-null replyto.
+                if note.get("replyto") is not None:
+                    continue
+                note_id = str(note.get("id") or "").strip()
                 content = note.get("content") or {}
-                forum = str(note.get("forum") or note.get("id") or "").strip()
+                forum = str(note.get("forum") or note_id or "").strip()
+                if note_id and forum and note_id != forum:
+                    continue
                 title = _unwrap_or_val(content.get("title")).strip()
                 abstract = _unwrap_or_val(content.get("abstract") or content.get("summary")).strip()
                 venue = _unwrap_or_val(content.get("venue")).strip()

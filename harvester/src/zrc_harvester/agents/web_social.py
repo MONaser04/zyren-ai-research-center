@@ -158,11 +158,12 @@ class WebSocialAgent:
     ) -> tuple[list[dict[str, Any]], int, float | None]:
         headers = self._github_headers()
         await self.pacer.wait("github_auth" if "Authorization" in headers else "github_unauth")
+        search_q = q if "fork:" in q.lower() else f"{q} fork:false"
         try:
             resp = await client.get(
                 "https://api.github.com/search/repositories",
                 headers=headers,
-                params={"q": q, "sort": sort, "order": "desc", "per_page": per_page, "page": page},
+                params={"q": search_q, "sort": sort, "order": "desc", "per_page": per_page, "page": page},
             )
             if resp.status_code in (403, 429):
                 retry_after = resp.headers.get("Retry-After")
@@ -186,13 +187,23 @@ class WebSocialAgent:
                 html_url = repo.get("html_url") or ""
                 if not full_name or not html_url:
                     continue
-                canon_id, _, _ = extract_canonical_identity(html_url, github_repo=full_name)
+                # Official GitHub REST API content-quality gates (ZERO star-count discrimination:
+                # preserves 0-2 star original gems while deterministically dropping forks, templates, and 0-KB empty repos).
+                if repo.get("fork") is True or repo.get("is_template") is True or repo.get("disabled") is True:
+                    continue
+                if "size" in repo and int(repo.get("size") or 0) == 0:
+                    continue
                 desc = (repo.get("description") or "").strip()
+                language = (repo.get("language") or "").strip()
+                if not desc and not language:
+                    continue
+                canon_id, _, _ = extract_canonical_identity(html_url, github_repo=full_name)
                 topics = ", ".join(repo.get("topics") or [])
                 homepage = (repo.get("homepage") or "").strip()
                 links = [html_url]
                 if homepage.startswith("http"):
                     links.append(homepage)
+                size_kb = int(repo.get("size") or 0)
                 items.append(
                     {
                         "item_id": canon_id,
@@ -206,7 +217,9 @@ class WebSocialAgent:
                         "title": f"{full_name}: {desc[:120]}" if desc else full_name,
                         "repo_full_name": full_name,
                         "default_branch": repo.get("default_branch", "main"),
-                        "abstract": f"{desc}\nTopics: {topics}\nLanguage: {repo.get('language') or 'Unknown'}",
+                        "repo_size_kb": size_kb,
+                        "repo_language": language or "Unknown",
+                        "abstract": f"{desc}\nTopics: {topics}\nLanguage: {language or 'Unknown'}\nRepoSizeKB: {size_kb}",
                         "canonical_url": canonicalize_url(html_url),
                         "published_date": (repo.get("created_at") or repo.get("pushed_at") or "")[:10],
                         "raw_impact": float(repo.get("stargazers_count") or 0),
@@ -710,7 +723,11 @@ class WebSocialAgent:
 
     # --- Artifact Materializers (GitHub README, Hugging Face README, Web Article) ---
 
-    async def fetch_repo_readme_markdown(self, candidate: dict[str, Any], client: httpx.AsyncClient | None = None) -> str:
+    async def fetch_repo_readme_body(self, candidate: dict[str, Any], client: httpx.AsyncClient | None = None) -> str:
+        """Fetch and cache raw GitHub README text once (used pre-triage and reused during materialization)."""
+        cached = candidate.get("_readme_body")
+        if isinstance(cached, str):
+            return cached
         full_name = candidate.get("repo_full_name") or ""
         branch = candidate.get("default_branch", "main")
         readme_body = ""
@@ -748,9 +765,15 @@ class WebSocialAgent:
             finally:
                 if own:
                     await c.aclose()
+        candidate["_readme_body"] = readme_body
         if readme_body:
             found = _extract_embedded_links(readme_body)
             candidate["extracted_links"] = sorted(set(candidate.get("extracted_links") or []) | set(found))[:16]
+        return readme_body
+
+    async def fetch_repo_readme_markdown(self, candidate: dict[str, Any], client: httpx.AsyncClient | None = None) -> str:
+        full_name = candidate.get("repo_full_name") or ""
+        readme_body = await self.fetch_repo_readme_body(candidate, client=client)
         return (
             f"---\n"
             f"item_id: \"{candidate['item_id']}\"\n"

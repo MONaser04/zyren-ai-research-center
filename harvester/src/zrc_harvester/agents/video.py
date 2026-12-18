@@ -481,17 +481,19 @@ class VideoAgent:
                         "modality": "video",
                         "source": "cross_modal_video",
                         "direction": parent.get("direction", "forward"),
+                        "pillar": parent.get("pillar"),
                         "work_cluster_id": parent.get("work_cluster_id"),
                         "title": title,
-                        "abstract": f"YouTube Demo/Talk linked from {parent.get('source', 'research')}: {parent.get('title', '')} | Channel: {channel}",
+                        # Keep video metadata strictly truthful — NEVER inject parent paper/repo text as the video's abstract
+                        # or forge rerank_prob >= 0.70, so unrelated linked videos cannot hijack parent summaries.
+                        "abstract": f"YouTube Technical Video | Channel: {channel}\nTitle: {title}",
+                        "parent_reference": f"{parent.get('source', 'research')}: {parent.get('title', '')[:140]}",
                         "channel": channel,
                         "video_id": vid,
                         "canonical_url": watch_url,
                         "published_date": parent.get("published_date"),
-                        "raw_impact": max(25.0, float(parent.get("raw_impact") or 0.0)),
-                        "rerank_prob": max(0.70, float(parent.get("rerank_prob") or 0.70)),
-                        "final_score": max(0.68, float(parent.get("final_score") or 0.68)),
-                        "scores": dict(parent.get("scores") or {"final": 0.68, "rerank_prob": 0.70}),
+                        "raw_impact": 0.0,
+                        "needs_rerank": True,
                         "extracted_links": [parent.get("canonical_url", "")],
                     }
                 )

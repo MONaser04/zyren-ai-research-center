@@ -83,12 +83,17 @@ function renderResearchCard(item) {
     feedScope === "all" && item.topic_slug
       ? `<span class="mini-pill info">${esc(item.topic_slug)}</span>`
       : "";
+  const tierPill =
+    String(item.scope_tier || "CORE").toUpperCase() === "ADJACENT"
+      ? `<span class="mini-pill warn" title="Downstream application or shallow/personal repo (isolated from Core Vault)">Adjacent</span>`
+      : "";
   return `
     <article class="frame-card research-card">
       <div class="research-meta-top">
         <div class="research-badges">
           <span class="mini-pill ${k.cls}">${esc(k.label)}</span>
           <span class="mini-pill ${syncCls}">${esc(syncLabel)}</span>
+          ${tierPill}
           ${topicPill}
         </div>
         <span class="match-badge">${pct}% Relevance Match</span>
@@ -398,12 +403,14 @@ function renderSnapshot(snap) {
       .join("");
   }
 
-  // Latest Research on Overview (Top 5)
+  // Latest Research on Overview (Top 5 Core items first)
   const overviewEl = document.getElementById("overview-feed");
-  if (items.length === 0) {
+  const coreItems = items.filter((it) => String(it.scope_tier || "CORE").toUpperCase() !== "ADJACENT");
+  const overviewPool = coreItems.length > 0 ? coreItems : items;
+  if (overviewPool.length === 0) {
     overviewEl.innerHTML = `<div class="frame-card empty-state">No research items collected yet. Click <strong>Run Now</strong> above to start your first live harvest.</div>`;
   } else {
-    overviewEl.innerHTML = items.slice(0, 5).map(renderResearchCard).join("");
+    overviewEl.innerHTML = overviewPool.slice(0, 5).map(renderResearchCard).join("");
   }
 
   // Full Research Feed tab
@@ -480,8 +487,30 @@ function setModalityFilter(mod, el) {
 function renderFullFeed() {
   if (!latestSnap) return;
   const srcSnap = feedScope === "all" && allScopeSnap ? allScopeSnap : latestSnap;
-  const allItems = srcSnap.recent_items || [];
+  const rawItems = srcSnap.recent_items || [];
   const pendingItems = srcSnap.pending_items || [];
+
+  // Update tier filter dropdown with live Core vs Adjacent counts
+  const coreCount = rawItems.filter((it) => String(it.scope_tier || "CORE").toUpperCase() !== "ADJACENT").length;
+  const adjCount = rawItems.length - coreCount;
+  const tierSel = document.getElementById("feed-tier");
+  const tierFilter = tierSel ? tierSel.value || "CORE" : "ALL";
+  if (tierSel) {
+    const prevTier = tierSel.value || "CORE";
+    tierSel.innerHTML = [
+      `<option value="CORE">Tier: Core Research (${coreCount})</option>`,
+      `<option value="ADJACENT">Tier: Adjacent / Shallow (${adjCount})</option>`,
+      `<option value="ALL">Tier: All Collected (${rawItems.length})</option>`,
+    ].join("");
+    tierSel.value = prevTier;
+  }
+
+  const allItems = rawItems.filter((it) => {
+    const t = String(it.scope_tier || "CORE").toUpperCase();
+    if (tierFilter === "CORE") return t !== "ADJACENT";
+    if (tierFilter === "ADJACENT") return t === "ADJACENT";
+    return true;
+  });
 
   // Update live category count badges on every filter button
   const modCounts = { all: allItems.length, paper: 0, code: 0, video: 0, web: 0, pending: pendingItems.length };

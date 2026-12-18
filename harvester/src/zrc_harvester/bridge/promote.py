@@ -128,6 +128,7 @@ def promote_manifest(
     clone_repos: bool = False,
     advance_watermark: bool = True,
     topic_slug: str | None = None,
+    include_adjacent: bool = False,
 ) -> dict[str, Any]:
     """
     Promote a single atomic harvest slot into its isolated ZRC v1.1 project strictly by item.kind.
@@ -150,29 +151,41 @@ def promote_manifest(
     failed = 0
     details: list[dict[str, Any]] = []
 
-    # Fast O(1) lookup of items already promoted/dropped within this topic
+    # Fast O(1) lookup of items already promoted/dropped/tiered within this topic
     existing_states: dict[str, str] = {}
+    existing_tiers: dict[str, str] = {}
     item_ids = [it["item_id"] for it in items if it.get("item_id")]
     if item_ids:
         placeholders = ",".join("?" for _ in item_ids)
         with store.connect() as conn:
             if m_topic:
                 rows = conn.execute(
-                    f"SELECT item_id, state FROM items WHERE topic_slug = ? AND item_id IN ({placeholders})",
+                    f"SELECT item_id, state, meta_json FROM items WHERE topic_slug = ? AND item_id IN ({placeholders})",
                     [m_topic, *item_ids],
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    f"SELECT item_id, state FROM items WHERE item_id IN ({placeholders})",
+                    f"SELECT item_id, state, meta_json FROM items WHERE item_id IN ({placeholders})",
                     item_ids,
                 ).fetchall()
             for row in rows:
                 existing_states[str(row["item_id"])] = str(row["state"])
+                try:
+                    m = json.loads(row["meta_json"] or "{}")
+                except json.JSONDecodeError:
+                    m = {}
+                existing_tiers[str(row["item_id"])] = str(m.get("scope_tier") or "CORE").upper()
 
     for it in items:
-        if existing_states.get(it["item_id"]) in ("PROMOTED", "DROPPED_INVALID_PDF"):
+        cur_state = existing_states.get(it["item_id"])
+        if cur_state in ("PROMOTED", "DROPPED_INVALID_PDF", "DROPPED_TRIAGE", "DROPPED_DUP"):
             skipped += 1
-            details.append({"item_id": it["item_id"], "kind": it.get("kind", ""), "status": "ALREADY_PROMOTED"})
+            details.append({"item_id": it["item_id"], "kind": it.get("kind", ""), "status": f"SKIPPED_{cur_state}"})
+            continue
+        item_tier = str(existing_tiers.get(it["item_id"]) or it.get("scope_tier") or "CORE").upper()
+        if item_tier == "ADJACENT" and not include_adjacent:
+            skipped += 1
+            details.append({"item_id": it["item_id"], "kind": it.get("kind", ""), "status": "SKIPPED_ADJACENT"})
             continue
 
         kind = it.get("kind", "")

@@ -4,7 +4,7 @@
 
 **A Portable, 100% Free Multi-Source, Fully Multi-Topic Isolated, Rate-Limit-Safe, Dual-Direction (*Forward Watch + Backward Historical Drill*) Research Harvester with a Modality-Stratified SQLite WAL Queue & ŽYREN FRAME Mission Control UI**
 
-[![Status](https://img.shields.io/badge/Status-v1.3.0%20Live%20%7C%2045%2F45%20Tests-10B981?style=for-the-badge)]()
+[![Status](https://img.shields.io/badge/Status-v1.3.0%20Live%20%7C%2052%2F52%20Tests-10B981?style=for-the-badge)]()
 [![Isolation](https://img.shields.io/badge/Isolation-Schema%20v2%20%7C%20ZRC%20v1.1%20--project-6366F1?style=for-the-badge)]()
 [![Sources](https://img.shields.io/badge/Free%20Sources-12%2B%20Multi--Modal%20APIs-0EA5E9?style=for-the-badge)]()
 [![Models](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20(High%20Reasoning)-76B900?style=for-the-badge)]()
@@ -31,8 +31,8 @@
   - **Communities & Open Web (`4` sources):** `Hacker News Algolia` (`created_at_i<` infinite epoch drill + strict acronym & `typoTolerance=false` guards), `Stack Exchange API v2.3` (full question body `filter=withbody` + top 2 answers on domain-allowlisted Q&A sites like `computergraphics`/`scicomp`/`ai`/`cs`, honors JSON `backoff` & quota guard), `Lobste.rs` tag JSON feeds, `Blogs RSS` (`60`-entry RFC 2822 parsing), plus optional free-no-CC `Tavily` web search (`1,000` credits/month if `TAVILY_API_KEY` is added).
 - **Dual-Direction Discovery, Fair Scheduling & Modality-Stratified Durable SQLite WAL Queue:**
   - **Fair Least-Recently-Polled Modality Round-Robin & User-Configurable `Dig Back To Year` (`1970–2026`):** Dynamically orders modalities by their oldest-polled active cursor so `Hacker News` and `Stack Exchange` are never starved by papers/code, while letting researchers adjust historical backfill depth on the fly with smart cursor resume.
-  - **Zero truncation, zero silent drops & promotion watermark safety:** `100%` of novel items are scored via **Per-Pillar Max-Score Reranking** (`HTTP 422` bisection + `>= 0.72` smart-skip), filtered by **Fail-Closed `triage_llm`** (omitted/errored items re-queued safely), persisted to topic-scoped SQLite **`QUEUED`** with modality-stratified claiming, and promoted without ever advancing `last_promoted_slot` past a failed slot.
-  - **Hardened Tier-1 Deduplication & Source-Aware Rejections:** Normalizes arXiv DOIs (`10.48550/arXiv.*`) and `v1` suffixes cleanly without prefix wipeouts, ensures stub sources (`HN`/`Lobste.rs`/`RSS`) never poison rich primary sources (`GitHub`/`YouTube`/`arXiv`), and runs intra-batch Tier-4 semantic dedup.
+  - **Zero truncation, zero silent drops, Per-Pillar Deficit Round-Robin & 3-Tier Triage:** `100%` of novel items are scored via **Per-Pillar Max-Score Reranking** (`HTTP 422` bisection + `>= 0.72` smart-skip), filtered by **Fail-Closed 3-Tier `triage_llm` (`CORE` | `ADJACENT` | `REJECT`)** with topic `scope_exclusions` and pre-triage GitHub README inspection (zero star-count bias + `>= 0.92` verbatim clone dedup), claimed via **Per-Pillar Deficit Round-Robin** (preventing high-volume pillars from starving rare ones), and promoted into `ZRC` Core Vault cleanly (isolating `ADJACENT` items non-destructively).
+  - **Hardened Multi-Source Integrity & Deduplication:** Enforces OpenReview v2 submission-only filtering (`replyto is None` & `id == forum`), truthful `cross_modal_video` reranking (never forging relevance or injecting parent abstracts), OpenAlex `ids.arxiv` unification + cross-source exact normalized-title paper dedup (`DROP_TIER3_TITLE`), and source-aware `seen_candidates` rejections.
 - **Locked NVIDIA Nemotron 3.5 Trio (Empirically Calibrated):**
   - `planner_llm` & tool-less `triage_llm`: **`nvidia/nemotron-3.5-super-vl-120b-a12b`** (`reasoning_effort: "high"`, `enable_thinking: true`, uncapped CoT, `temperature: 1.0`, `top_p: 0.95`, `max_tokens: 16384`, honoring `keep=false` verdicts).
   - `reranker_model`: **`nvidia/nemotron-3.5-rerank-8b`** → automatic failover to **`nvidia/nemotron-3.5-rerank-1b`** (`ai.api.nvidia.com/v1/retrieval/.../reranking`, empirically Platt-calibrated at `logit_center: -3.20`, `logit_scale: 2.0`, `truncate: "END"`).
@@ -93,7 +93,7 @@ uv run --package zrc-harvester zrc-harvest promote --since-watermark --topic age
 # 5. Inspect or reset historical backward drill cursors
 uv run --package zrc-harvester zrc-harvest cursors --topic path-tracing-neural-rendering
 
-# 6. Run the full unified automated test suite (83/83 passing: 38 ZRC + 45 Harvester)
+# 6. Run the full unified automated test suite (92/92 passing: 40 ZRC + 52 Harvester)
 uv run pytest -q
 ```
 

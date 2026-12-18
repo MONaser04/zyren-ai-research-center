@@ -7,7 +7,7 @@
 **Model-Agnostic Multi-Project Scientific Research Platform & 24/7 Autonomous Multi-Modal Discovery Engine**
 
 [![Release](https://img.shields.io/badge/Release-ZRC_v1.1_%7C_Harvester_v1.3-6366F1?style=for-the-badge)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Pytest-85%2F85_Passing-10B981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
+[![Tests](https://img.shields.io/badge/Pytest-92%2F92_Passing-10B981?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
 [![Benchmark](https://img.shields.io/badge/Benchmark-93.3%25_vs._60%25_Raw_AI-D97706?style=for-the-badge)](docs/benchmarks/zrc-3way-benchmark-dec-2026.md)
 [![Runtime](https://img.shields.io/badge/Core_Engine-CPU--Only_%7C_0_GB_VRAM-0F172A?style=for-the-badge)](engine/zrc/)
 [![Portability](https://img.shields.io/badge/Models_%26_IDEs-100%25_Agnostic-2EA043?style=for-the-badge)](AGENTS.md)
@@ -45,7 +45,7 @@ Both subsystems share the unified dark-blueprint **ŽYREN FRAME** interface (`ht
 **ŽYREN AI Research Center (`ZRC v1.1` + `ŽYREN Harvester v1.3`)** is a deterministic, open-standard **Scientific Research Operating System** packaged as a single unified **`uv` Workspace Monorepo** combining two cleanly bounded engines:
 
 1. **ZRC Core Harness (`engine/zrc`)** — A pure CPU-only (`0 GB VRAM`), zero-daemon scientific memory and verification harness: lossless arXiv LaTeX/PDF/PPTX/video/repo ingestion, canonical pixel-level visual equation inspection (`zrc zoom`), OWASP `ASI06:2026` Vault Hygiene Shield, hermetic `python -I` experiment execution with SHA-pinned immutable verifiers, blind cross-family critique bundles, and deterministic receipt-backed report rendering (`{{ledger:<run_ulid>.<metric>}}`).
-2. **ŽYREN Harvester (`harvester/`)** — A 24/7, `$0`-cost, dual-direction (*Forward Watch + Backward Historical Drill*) autonomous discovery engine spanning **`12+` free academic, code, video, and community APIs** with NVIDIA NIM reranking/embeddings, durable SQLite WAL queuing, Schema v2 multi-topic isolation, and automatic typed promotion directly into each project's isolated `ZRC` vault.
+2. **ŽYREN Harvester (`harvester/`)** — A 24/7, `$0`-cost, dual-direction (*Forward Watch + Backward Historical Drill*) autonomous discovery engine spanning **`12+` free academic, code, video, and community APIs** with configurable cross-encoder reranking/embeddings, content-first zero-star-bias GitHub README triage, Per-Pillar Deficit Round-Robin scheduling, non-destructive 3-tier (`CORE` | `ADJACENT` | `REJECT`) filtering with explicit `scope_exclusions`, Schema v2 multi-topic isolation, and automatic typed promotion directly into each project's isolated `ZRC` vault.
 
 Both subsystems share **one Git repository, one `uv.lock`, one `.venv`, and one `.env`**, while preserving **strict runtime crash isolation** (Harvester runs as an independent subprocess with `.harvester/harvester_state.db`) and **strict physical project isolation** (dedicated SQLite FTS5 database + Git MemFS vault per research field + shared SHA-256 content-addressed blobs).
 
@@ -124,16 +124,16 @@ flowchart TB
 - **Canonical Visual Verification (`zrc zoom`):** Because automated PDF parsers score poorly on complex display equations, `zrc zoom` renders exact PDF pages, bounding boxes, slide figures, and video keyframes to deduplicated canonical WebP images so vision-capable models inspect the true pixels before citing a single formula.
 - **Immutable Verifiers & Receipt-Backed Reports:** `domains/*/verifiers/`, `eval.py`, and `ledger/runs/` are SHA-256 pinned and guard-hook protected. Every experiment runs hermetically (`python -I`), emits a signed JSON receipt + 4-panel visual diagnostic contact sheet, undergoes clean-slate blind critique (`zrc critique --bundle-only`), and expands metrics deterministically into Markdown via `{{ledger:<run_ulid>.<metric>}}` — eliminating hand-typed numbers forever.
 - **OWASP `ASI06:2026` Vault Hygiene Shield:** Built-in prompt-injection & dirty-ingest quarantine (`zrc sanitize`) keeps external web/paper content cleanly separated from trusted agent instructions.
-- **24/7 Dual-Direction Multi-Modal Harvester:** Continuously monitors brand-new drops (*Forward Watch*) while excavating literature back to any target year (`1970–2026`, *Backward Drill*) across **arXiv, OpenAlex, Hugging Face Papers & Hub, OpenReview, Crossref, GitHub, YouTube Search/oEmbed, media.ccc, PeerTube, Hacker News, Stack Exchange, Lobste.rs, and Engineering RSS** — with zero paid tiers.
+- **24/7 Dual-Direction Multi-Modal Harvester & Zero-Star-Bias Quality Gates:** Continuously monitors brand-new drops (*Forward Watch*) while excavating literature back to any target year (`1970–2026`, *Backward Drill*) across **arXiv, OpenAlex, Hugging Face Papers & Hub, OpenReview v2, Crossref, GitHub, YouTube Search/oEmbed, media.ccc, PeerTube, Hacker News, Stack Exchange, Lobste.rs, and Engineering RSS** — with zero paid tiers. Enforces **Per-Pillar Deficit Round-Robin** scheduling (so high-volume pillars never starve rare ones), **content-first GitHub quality filtering** (`fork:false`, `size > 0`, pre-triage README inspection, and `>= 0.92` verbatim clone dedup with zero star-count bias), **OpenReview submission-only** & **truthful cross-modal video reranking** guards, cross-source paper exact-title dedup (`ids.arxiv` + `DROP_TIER3_TITLE`), and **3-tier non-destructive triage (`CORE` | `ADJACENT` | `REJECT`)** backed by topic `scope_exclusions` and a live Mission Control tier filter.
 
 ---
 
 ## Live Verified Production Scale (December 2026)
 
-- **Unified Automated Test Suite (`85 / 85` Passing):** `40` ZRC Core tests (Multi-Project Isolation, `zrc status` session resume, canonical `zrc zoom` cache dedup, OWASP `ASI06:2026` Hygiene Shield, Gate 0 physics/visual eval, and Git worktree ratchet loop) + `45` ŽYREN Harvester tests (Schema v2 isolation, NIM gateway, dedup, Mission Control API, and two-project E2E promotion).
+- **Unified Automated Test Suite (`92 / 92` Passing):** `40` ZRC Core tests (Multi-Project Isolation, `zrc status` session resume, canonical `zrc zoom` cache dedup, OWASP `ASI06:2026` Hygiene Shield, Gate 0 physics/visual eval, and Git worktree ratchet loop) + `52` ŽYREN Harvester tests (Schema v2 isolation, rate-limited gateway, content-first zero-star-bias GitHub/README clone guards, Per-Pillar Deficit Round-Robin, 3-tier triage isolation, OpenReview/OpenAlex/cross-modal integrity, Mission Control API, and two-project E2E promotion).
 - **Verified Real-World Workload (`path-tracing-neural-rendering`):**
-  - **ZRC Core Index:** **`5,806` clean multi-modal sources**, **`31,940` FTS5 chunks**, **`25,209` ToC nodes**, `AGENTS.md = 1,924 bytes (< 2 KB)`, `Gate 0 = SUPPORTED`.
-  - **ŽYREN Harvester WAL Queue:** **`5,701+` promoted items**, **`16 / 16` sources online**, **`86%` historical backfill depth to `2018-01-01`** (`10,144+` candidates scanned), `PRAGMA integrity_check = ok`.
+  - **ZRC Core Index:** **`5,806+` clean multi-modal sources**, **`31,940+` FTS5 chunks**, **`25,209+` ToC nodes**, `AGENTS.md = 1,924 bytes (< 2 KB)`, `Gate 0 = SUPPORTED`.
+  - **ŽYREN Harvester Audited Archive:** **`6,763` surviving verified references** cleanly partitioned into **`5,731` `CORE`** (`3,353` code, `1,840` papers, `394` videos, `144` articles — preserving **`1,744` original `0–2`-star GitHub repos**) + **`1,032` `ADJACENT`** (non-destructively isolated from Core Vault promotion), **`16 / 16` sources online**, `PRAGMA integrity_check = ok`.
 
 ---
 
@@ -191,7 +191,7 @@ uv run zrc sanitize --fix
 uv run --package zrc-harvester zrc-harvest ui
 uv run --package zrc-harvester zrc-harvest run --once --mode dual --topic path-tracing-neural-rendering --auto-promote
 
-# Execute the full 85-test unified verification suite
+# Execute the full 92-test unified verification suite
 uv run pytest -q
 ```
 
@@ -218,7 +218,7 @@ zyren-ai-research-center/
 │   ├── models.yaml                  # Locked NVIDIA NIM roles, Platt calibration & rate limits
 │   ├── topics/                      # Per-topic research briefs & query configurations
 │   ├── src/zrc_harvester/           # Async multi-source agents, NIM gateway, Schema v2 store, dedup, ZRC bridge & Mission Control UI
-│   └── tests/                       # 45 Harvester unit, isolation & E2E tests
+│   └── tests/                       # 52 Harvester unit, quality-guard, isolation & E2E tests
 ├── vault/projects/<slug>/           # Per-project Git MemFS memory (ANCHOR_SPEC, LESSONS, DEAD_ENDS, ledger/runs)
 ├── tests/                           # 40 ZRC core unit, status, isolation, hygiene & ratchet tests
 ├── docs/                            # Complete architecture specs, SOTA surveys, red-team audits, benchmarks & visual assets

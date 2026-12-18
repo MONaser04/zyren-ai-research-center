@@ -4,6 +4,11 @@ prompt: 'Path tracing variance reduction, multiple importance sampling (MIS), Re
   differentiable rendering (Mitsuba 3, Slang, SlangPy), and 3D Gaussian Splatting (3DGS)
   algorithms, papers, course slides, technical talks, and open-source implementations.
   '
+scope_exclusions:
+- Non-optical wave modalities (RF, 5G/6G wireless channels, SAR/FMCW radar, underwater or imaging sonar, medical ultrasound, room acoustics, nuclear particle transport)
+- Pure statistics, probability theory, Bayesian inference, or MCMC importance sampling and variance reduction with no computer graphics or light-transport rendering context
+- Consumer gaming mods, ReShade add-ons, OptiScaler or DLSS game injectors, GPU FPS benchmarks, and gameplay showcases
+- Unmodified repository forks or verbatim clones, empty placeholder repos, and non-original course homework templates
 seed_youtube_channels:
 - name: Two Minute Papers
   channel_id: UCbfYPyITQ-7l4upoX8nvctg

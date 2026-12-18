@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -152,18 +153,20 @@ def test_tier0_zrc_vault_dedup(tmp_path: Path) -> None:
 
 
 def test_hybrid_ranker_enforces_relevance_floor_and_cold_start() -> None:
+    recent_date = (date.today() - timedelta(days=1)).isoformat()
+    today_date = date.today().isoformat()
     candidates = [
         {
             "item_id": "good_new",
             "modality": "paper",
-            "published_date": "2026-12-06",
+            "published_date": recent_date,
             "raw_impact": 0,
             "rerank_prob": 0.88,
         },
         {
             "item_id": "viral_noise",
             "modality": "code",
-            "published_date": "2026-12-07",
+            "published_date": today_date,
             "raw_impact": 50000,
             "rerank_prob": 0.20,  # Below relevance_floor -> MUST be rejected despite 50k stars!
         },

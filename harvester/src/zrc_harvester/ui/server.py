@@ -166,6 +166,8 @@ def _load_recent_items(
                 except json.JSONDecodeError:
                     meta = {}
                 d["summary"] = meta.get("triage_summary") or ""
+                d["scope_tier"] = str(meta.get("scope_tier") or "CORE").upper()
+                d["pillar"] = str(meta.get("pillar") or "general")
                 d["scores"] = meta.get("scores") or {
                     "final": d.get("final_score") or 0.0,
                     "rerank_prob": d.get("rerank_prob") or 0.0,
@@ -231,6 +233,8 @@ def _load_pending_items(
             except json.JSONDecodeError:
                 meta = {}
             d["summary"] = meta.get("triage_summary") or meta.get("abstract", "")[:260] or ""
+            d["scope_tier"] = str(meta.get("scope_tier") or "CORE").upper()
+            d["pillar"] = str(meta.get("pillar") or "general")
             d["scores"] = meta.get("scores") or {
                 "final": d.get("final_score") or 0.0,
                 "rerank_prob": d.get("rerank_prob") or 0.0,

@@ -940,6 +940,98 @@ class HarvesterStore:
                 ).fetchall()
             return [dict(r) for r in rows]
 
+    def find_committed_by_normalized_title(
+        self, title: str, *, modality: str = "paper", topic_slug: str | None = None
+    ) -> dict[str, Any] | None:
+        """Exact normalized-title lookup for cross-source paper deduplication (arXiv vs OpenAlex vs OpenReview)."""
+        import re as _re
+
+        target = _re.sub(r"[^a-z0-9]+", " ", (title or "").lower()).strip()
+        if len(target) < 25:
+            return None
+        with self.connect() as conn:
+            if topic_slug:
+                rows = conn.execute(
+                    """
+                    SELECT item_id, canonical_id, title, work_cluster_id, source
+                    FROM items
+                    WHERE topic_slug = ? AND modality = ? AND state IN ('COMMITTED', 'PROMOTED')
+                    """,
+                    (topic_slug, modality),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT item_id, canonical_id, title, work_cluster_id, source
+                    FROM items
+                    WHERE modality = ? AND state IN ('COMMITTED', 'PROMOTED')
+                    """,
+                    (modality,),
+                ).fetchall()
+            for r in rows:
+                norm = _re.sub(r"[^a-z0-9]+", " ", (r["title"] or "").lower()).strip()
+                if norm == target:
+                    return dict(r)
+            return None
+
+    def load_committed_github_readme_shingles(self, topic_slug: str | None = None) -> list[dict[str, Any]]:
+        """Load cached README 5-gram shingles for committed GitHub repos (used for >=0.92 verbatim clone detection)."""
+        out: list[dict[str, Any]] = []
+        with self.connect() as conn:
+            if topic_slug:
+                rows = conn.execute(
+                    """
+                    SELECT item_id, title, work_cluster_id, meta_json
+                    FROM items
+                    WHERE topic_slug = ? AND source = 'github' AND state IN ('COMMITTED', 'PROMOTED')
+                    """,
+                    (topic_slug,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT item_id, title, work_cluster_id, meta_json
+                    FROM items
+                    WHERE source = 'github' AND state IN ('COMMITTED', 'PROMOTED')
+                    """
+                ).fetchall()
+            for r in rows:
+                try:
+                    meta = json.loads(r["meta_json"] or "{}")
+                except json.JSONDecodeError:
+                    continue
+                sh = meta.get("readme_shingles")
+                if isinstance(sh, list) and len(sh) >= 15:
+                    out.append(
+                        {
+                            "item_id": r["item_id"],
+                            "title": r["title"],
+                            "work_cluster_id": r["work_cluster_id"],
+                            "shingles": sh,
+                        }
+                    )
+        return out
+
+    def count_queued_items_by_pillar(self, topic_slug: str | None = None) -> dict[str, int]:
+        """Count QUEUED items grouped by pillar tag so a busy pillar (e.g. 3DGS) never freezes rare pillars."""
+        counts: dict[str, int] = {}
+        with self.connect() as conn:
+            if topic_slug:
+                rows = conn.execute(
+                    "SELECT meta_json FROM items WHERE state = 'QUEUED' AND (topic_slug = ? OR topic_slug = '')",
+                    (topic_slug,),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT meta_json FROM items WHERE state = 'QUEUED'").fetchall()
+            for r in rows:
+                try:
+                    meta = json.loads(r["meta_json"] or "{}")
+                except json.JSONDecodeError:
+                    meta = {}
+                pillar = str(meta.get("pillar") or "general").strip().lower() or "general"
+                counts[pillar] = counts.get(pillar, 0) + 1
+        return counts
+
     # --- Durable Producer-Consumer Queue (ZERO dropped #11+ items + Crash Recovery) ---
 
     def enqueue_item(self, candidate: dict[str, Any], topic_slug: str = "") -> bool:
@@ -1047,9 +1139,56 @@ class HarvesterStore:
             conn.execute("BEGIN IMMEDIATE")
             try:
                 selected_rows: list[sqlite3.Row] = []
-                picked_ids: set[str] = set()
+                picked_ids: set[tuple[str, str]] = set()
 
-                # Reserve balanced modality quotas first (Videos <= 4, Code <= 3, Web <= 2) when limit >= 6
+                def _pillar_of(row: sqlite3.Row) -> str:
+                    try:
+                        m = json.loads(row["meta_json"] or "{}")
+                    except json.JSONDecodeError:
+                        return "general"
+                    return str(m.get("pillar") or "general").strip().lower() or "general"
+
+                def _pick_round_robin(pool_rows: list[sqlite3.Row], cap: int) -> None:
+                    """Deficit Round-Robin across topic pillars so high-volume pillars (e.g. 3DGS) never starve rare ones."""
+                    if cap <= 0 or not pool_rows:
+                        return
+                    by_pillar: dict[str, list[sqlite3.Row]] = {}
+                    for r in pool_rows:
+                        rk = (r["topic_slug"], r["item_id"])
+                        if rk in picked_ids:
+                            continue
+                        p = _pillar_of(r)
+                        by_pillar.setdefault(p, []).append(r)
+                    if not by_pillar:
+                        return
+                    # Order pillars by their highest-scoring available item first, then round-robin 1 per pillar
+                    pillar_order = sorted(
+                        by_pillar.keys(),
+                        key=lambda p: (float(by_pillar[p][0]["final_score"] or 0.0), p),
+                        reverse=True,
+                    )
+                    taken = 0
+                    while taken < cap and len(selected_rows) < limit:
+                        progressed = False
+                        for p in pillar_order:
+                            bucket = by_pillar[p]
+                            while bucket:
+                                cand_row = bucket.pop(0)
+                                rk = (cand_row["topic_slug"], cand_row["item_id"])
+                                if rk in picked_ids:
+                                    continue
+                                selected_rows.append(cand_row)
+                                picked_ids.add(rk)
+                                taken += 1
+                                progressed = True
+                                break
+                            if taken >= cap or len(selected_rows) >= limit:
+                                break
+                        if not progressed:
+                            break
+
+                # Reserve balanced modality quotas first (Videos <= 4, Code <= 3, Web <= 2) when limit >= 6,
+                # round-robining across pillars within each modality!
                 if limit >= 6:
                     quotas = (("video", min(4, limit // 3)), ("code", min(3, limit // 4)), ("web", min(2, limit // 5)))
                     for mod, q_cap in quotas:
@@ -1063,15 +1202,11 @@ class HarvesterStore:
                             ORDER BY final_score DESC, created_at ASC
                             LIMIT ?
                             """,
-                            (mod, *topic_params, q_cap),
+                            (mod, *topic_params, max(q_cap * 8, 40)),
                         ).fetchall()
-                        for r in rows_mod:
-                            rk = (r["topic_slug"], r["item_id"])
-                            if rk not in picked_ids and len(selected_rows) < limit:
-                                selected_rows.append(r)
-                                picked_ids.add(rk)
+                        _pick_round_robin(rows_mod, q_cap)
 
-                # Fill remaining slots strictly by highest final_score DESC across all modalities
+                # Fill remaining slots via Per-Pillar Deficit Round-Robin across all modalities
                 rem = limit - len(selected_rows)
                 if rem > 0:
                     rows_all = conn.execute(
@@ -1082,13 +1217,9 @@ class HarvesterStore:
                         ORDER BY final_score DESC, created_at ASC
                         LIMIT ?
                         """,
-                        (*topic_params, limit + len(picked_ids)),
+                        (*topic_params, max((limit + len(picked_ids)) * 8, 120)),
                     ).fetchall()
-                    for r in rows_all:
-                        rk = (r["topic_slug"], r["item_id"])
-                        if rk not in picked_ids and len(selected_rows) < limit:
-                            selected_rows.append(r)
-                            picked_ids.add(rk)
+                    _pick_round_robin(rows_all, rem)
 
                 claimed: list[dict[str, Any]] = []
                 for r in selected_rows:

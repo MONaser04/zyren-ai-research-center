@@ -8,8 +8,8 @@
 [![Isolation](https://img.shields.io/badge/Isolation-Schema%20v2%20%7C%20ZRC%20v1.1%20--project-8B5CF6?style=for-the-badge)]()
 [![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-3776AB?style=for-the-badge)]()
 [![Free Sources](https://img.shields.io/badge/Free%20APIs-12%2B%20Multi--Modal%20Sources-10B981?style=for-the-badge)]()
-[![Models](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20(High%20Reasoning)-76B900?style=for-the-badge)]()
-[![Tests](https://img.shields.io/badge/Tests-45%2F45%20Passing-10B981?style=for-the-badge)]()
+[![Models](https://img.shields.io/badge/Intelligence-Model--Agnostic%20Rerank%20%2B%20Triage-76B900?style=for-the-badge)]()
+[![Tests](https://img.shields.io/badge/Tests-52%2F52%20Passing-10B981?style=for-the-badge)]()
 [![License](https://img.shields.io/badge/License-MIT-0B101E?style=for-the-badge)]()
 
 </div>
@@ -26,9 +26,9 @@ Unlike fragile single-page scrapers or paywalled aggregators, **ŽYREN Harvester
 
 - **100% Free Multi-Modal Discovery (`12+` Active Sources):** Covers Academic Papers, Technical Videos/Talks (universal **3-Pass YouTube Search** + gaming/mod noise filter + Cross-Modal `oEmbed`), Open-Source Code/Models (GitHub official `/readme` API + HF Hub), and Engineering Communities (full-body+answers Stack Exchange v2.3, strict-acronym HN, Lobste.rs, Blogs RSS) concurrently with zero paid tiers or channel hardcoding.
 - **Dual-Direction Discovery (*Forward Watch + User-Configurable Backward Historical Drill*):** Simultaneously monitors brand-new publications as they drop (*Forward*) while methodically excavating archives backwards to your chosen **`Dig Back To Year`** (`1970–2026`, default `2018-01-01`) using persistent SQLite `crawl_cursors` and **Fair Least-Recently-Polled Modality Round-Robin** scheduling (so papers and code never starve web/Q&A sources).
-- **Relevance-First Hybrid Intelligence (`NVIDIA Nemotron 3.5`):** Uses **Per-Pillar Max-Score Cross-Encoder Reranking** (`<= 8` topic pillars, `HTTP 422` bisection, `>= 0.72` smart-skip), **Fail-Closed `triage_llm`** (re-queuing omitted/errored items safely), source-aware `seen_candidates` (stubs never poison rich primary sources), and recency-neutral historical scoring (`65%` relevance + `35%` impact) so landmark older papers and talks are never penalized for age.
-- **Modality-Stratified Durable SQLite WAL Queue (Zero Dropped Items):** Persists `100%` of relevant discoveries (`#1`, `#11`, `#50`, `#100`...) in `SQLite WAL` with backpressure, per-item atomic crash recovery, `v1`-safe arXiv dedup, promotion watermark safety (never advancing past failed slots), and modality quotas so papers never starve videos, code, or articles.
-- **Local ŽYREN FRAME Mission Control UI (`127.0.0.1:8787`):** Offline, zero-CDN `FastAPI` + `SSE` dashboard with a **Navbar Project Switcher** (`POST /api/topics/switch`, cleanly pausing any active cycle before switching), topic-isolated Live Status / Research Feed / Pending Sync counts by default plus an opt-in **`Scope: All Topics`** view, real-time moving per-query drill dates & progress bars, interactive **`Dig Back To Year`** control, uncapped full-library Research Feed (`total_feed_items` + `10–90`/page pagination), 7-mode sorting, topic editing, and CSRF-protected controls.
+- **Relevance-First Hybrid Intelligence & 3-Tier Non-Destructive Triage (`models.yaml`):** Uses **Per-Pillar Max-Score Cross-Encoder Reranking** (`<= 8` topic pillars, `HTTP 422` bisection, `>= 0.72` smart-skip), **Fail-Closed 3-Tier Triage (`CORE` | `ADJACENT` | `REJECT`)** with topic-level `scope_exclusions` (isolating downstream adjacent-domain applications from Core Vault promotion without deleting them), **content-first zero-star-bias GitHub README pre-triage & verbatim clone dedup (`Jaccard >= 0.92`)**, source-aware `seen_candidates`, and recency-neutral historical scoring (`65%` relevance + `35%` impact).
+- **Per-Pillar Deficit Round-Robin & Modality-Stratified Durable SQLite WAL Queue (Zero Dropped Items):** Persists `100%` of relevant discoveries in `SQLite WAL` with per-pillar backfill throttling and **Per-Pillar Deficit Round-Robin** claiming (preventing high-volume pillars from starving rare high-value pillars), cross-source exact normalized-title paper deduplication (`DROP_TIER3_TITLE` + OpenAlex `ids.arxiv` unification), per-item atomic crash recovery, and promotion watermark safety.
+- **Local ŽYREN FRAME Mission Control UI (`127.0.0.1:8787`):** Offline, zero-CDN `FastAPI` + `SSE` dashboard with a **Navbar Project Switcher** (`POST /api/topics/switch`, cleanly pausing any active cycle before switching), **Tier Filter (`Core Research` / `Adjacent / Shallow` / `All Collected`)**, topic-isolated Live Status / Research Feed / Pending Sync counts by default plus an opt-in **`Scope: All Topics`** view, real-time moving per-query drill dates & progress bars, interactive **`Dig Back To Year`** control, uncapped full-library Research Feed (`total_feed_items` + `10–90`/page pagination), 7-mode sorting, topic editing, and CSRF-protected controls.
 
 ---
 
@@ -67,16 +67,16 @@ Every enabled source is verified free with built-in per-domain politeness pacing
 | Modality | Source | Auth / Cost | Discovery Strategy & Signal |
 | :--- | :--- | :--- | :--- |
 | **Papers** | **arXiv** | Free, zero key | Forward Watch (`6h`) + adaptive reverse `submittedDate` windows (`3.5s` shared pacer) + full LaTeX `.tar.gz` downloads. |
-| **Papers** | **OpenAlex** | Free key (`$1.00/day` grant) | Forward Watch + native `cursor=*` Backward Drill with `$0.90/day` hard ceiling (20% reserved for Forward Watch). |
+| **Papers** | **OpenAlex** | Free key (`$1.00/day` grant) | Forward Watch + native `cursor=*` Backward Drill with `$0.90/day` hard ceiling + `ids.arxiv` canonical unification for zero arXiv/OpenAlex duplicates. |
 | **Papers** | **Hugging Face Papers** | Free, zero key (opt. `HF_TOKEN`) | Community upvotes solve `0`-citation cold-start for brand-new papers + auto-spawns linked official GitHub repos into `Code`. |
-| **Papers** | **OpenReview API v2** | Free, zero key | Peer-reviewed top-venue papers (`ICLR`, `NeurIPS`, `ICML`, `TMLR`, `CoRL`) with `3.0s` polite pacing and metadata/abstract cards. |
+| **Papers** | **OpenReview API v2** | Free, zero key | Peer-reviewed top-venue submissions (`ICLR`, `NeurIPS`, `ICML`, `TMLR`, `CoRL`) with strict submission-only filtering (`replyto is None` & `id == forum`) and `3.0s` polite pacing. |
 | **Papers** | **Crossref REST Polite** | Free, zero key (`mailto`) | Native `cursor=*` coverage for `ACM SIGGRAPH`, `IEEE`, `Eurographics`, and `Nature` DOIs with lexical precision guard. |
 | **Videos** | **YouTube Topic Search** | Free, zero key (`yt-dlp`) | Topic-driven newest-first Forward Watch (`sp=CAI%3D`) + universal **3-Pass Backward Drill** (`ytsearch50`, `lecture OR talk`, `conference OR tutorial`), consumer gaming/FPS/mod noise filter, `180s–10800s` Shorts/livestream filter, exact `publishDate` enrichment, Top-K `VTT` transcripts (accurate quota charging), and split caption vs. search circuit breakers. |
-| **Videos** | **Cross-Modal Promotion** | Free, zero key (`oEmbed`) | Automatically reclassifies YouTube URLs found on HN/Lobste.rs/Blogs as `video_transcript` AND resolves YouTube demo links embedded inside paper abstracts & GitHub READMEs via `youtube.com/oembed`. |
+| **Videos** | **Cross-Modal Promotion** | Free, zero key (`oEmbed`) | Automatically reclassifies YouTube URLs found on HN/Lobste.rs/Blogs as `video_transcript` AND resolves YouTube demo links embedded inside paper abstracts & GitHub READMEs via `youtube.com/oembed`, scored strictly on their own truthful video metadata through the live reranker. |
 | **Videos** | **media.ccc.de** | Free, zero key | Public conference talk JSON API covering systems, graphics, ML, math, and security lectures. |
 | **Videos** | **PeerTube (`SepiaSearch`)** | Free, zero key | Federated open-science, `FOSDEM`, and `Blender` English-language technical talks. |
 | **Videos** | **YouTube RSS + Data API v3** | Free (opt. `YOUTUBE_API_KEY`) | Optional seed-channel monitoring with automatic `playlistItems.list` fallback (`1` quota unit). |
-| **Code** | **GitHub** | Free (rec. `GITHUB_TOKEN`) | Forward Watch + immutable `created:` date-slice Backward Drill bypassing the `1,000`-result cap (`2.5s` auth / `6.5s` unauth pacer) + official `/repos/{owner}/{repo}/readme` API capture with `main`/`master` fallback. |
+| **Code** | **GitHub** | Free (rec. `GITHUB_TOKEN`) | Forward Watch + immutable `created:` date-slice Backward Drill (`fork:false`, `size > 0`, zero star-count cutoff — preserves `0–2`-star original repos) + pre-triage `/repos/{owner}/{repo}/readme` inspection & `>= 0.92` verbatim clone dedup. |
 | **Code** | **Hugging Face Hub** | Free, zero key (opt. `HF_TOKEN`) | Models & interactive Spaces (`sort=likes`, `likes >= 3`, anti-quant-spam filter) with raw `README.md` capture. |
 | **Web / Q&A** | **Hacker News Algolia** | Free, zero key | Forward Watch + infinite `created_at_i<` epoch keyset Backward Drill + smart URL modality reclassification. |
 | **Web / Q&A** | **Stack Exchange v2.3** | Free (`300/d` anon, `10k/d` key) | Domain-allowlisted technical Q&A sites (`computergraphics`, `scicomp`, `ai`, `cs`, `stats`, etc.) fetching full question bodies (`filter=withbody`) + top 2 answers, honoring JSON `backoff` & quota guard. |
@@ -170,7 +170,7 @@ uv run --package zrc-harvester zrc-harvest promote --since-watermark --topic pat
 
 ### 4. Run Automated Tests
 ```bash
-# Run all 45 Harvester tests (or `uv run pytest -q` at root for all 83 unified tests)
+# Run all 52 Harvester tests (or `uv run pytest -q` at root for all 92 unified tests)
 uv run pytest harvester/tests -q
 ```
 
@@ -210,7 +210,7 @@ uv run pytest harvester/tests -q
 │   └── ui/
 │       ├── server.py            # Localhost-only FastAPI + SSE Pub/Sub + topic-scoped RO WAL & /api/topics/switch
 │       └── static/              # Offline ŽYREN FRAME UI (index.html, app.js, styles.css, brand assets)
-└── tests/                       # 45 automated unit, isolation & E2E tests (pytest + respx)
+└── tests/                       # 52 automated unit, quality-guard, isolation & E2E tests (pytest + respx)
 ```
 
 ---

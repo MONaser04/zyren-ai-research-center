@@ -272,6 +272,11 @@
         </div>
         <div class="feed-controls">
           <input id="feed-search" class="input search-input" type="search" placeholder="Search titles, topics, or summaries..." oninput="onFeedControlChange()" />
+          <select id="feed-tier" class="input input-sm" onchange="onFeedControlChange()" aria-label="Filter by relevance tier">
+            <option value="CORE" selected>Tier: Core Research</option>
+            <option value="ADJACENT">Tier: Adjacent / Shallow</option>
+            <option value="ALL">Tier: All Collected</option>
+          </select>
           <select id="feed-source" class="input input-sm" onchange="onFeedControlChange()" aria-label="Filter by source">
             <option value="all">All Sources</option>
           </select>

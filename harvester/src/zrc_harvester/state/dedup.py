@@ -36,6 +36,31 @@ def compute_normalized_text_hash(text: str) -> str:
     return hashlib.sha256(norm.encode("utf-8")).hexdigest()
 
 
+def normalize_paper_title(title: str) -> str:
+    """Canonical lowercase alphanumeric form for exact paper title deduplication across sources."""
+    return re.sub(r"[^a-z0-9]+", " ", (title or "").lower()).strip()
+
+
+def compute_readme_shingles(readme_text: str, *, max_shingles: int = 80) -> list[str]:
+    """Deterministic 5-word shingle fingerprint of a GitHub README (The Stack v2 clone-detection spec)."""
+    cleaned = re.sub(r"https?://\S+", " ", readme_text or "")
+    words = re.findall(r"[a-z0-9]+", cleaned.lower())
+    if len(words) < 30:
+        return []
+    shingles = sorted({" ".join(words[i : i + 5]) for i in range(0, min(len(words) - 4, 500), 2)})
+    return shingles[:max_shingles]
+
+
+def readme_jaccard(shingles_a: list[str] | set[str], shingles_b: list[str] | set[str]) -> float:
+    """Compute Jaccard similarity between two README 5-gram shingle sets."""
+    if not shingles_a or not shingles_b:
+        return 0.0
+    sa = set(shingles_a)
+    sb = set(shingles_b)
+    union = len(sa | sb)
+    return (len(sa & sb) / union) if union else 0.0
+
+
 def extract_canonical_identity(
     url: str,
     arxiv_id: str | None = None,
@@ -311,6 +336,22 @@ class DedupEngine:
                     work_cluster_id=txt_hit.get("work_cluster_id") or cluster_id,
                     matched_item_id=txt_hit["item_id"],
                 )
+
+        # Tier 3B: Cross-source exact normalized title deduplication for papers (e.g., arXiv vs OpenAlex vs OpenReview)
+        if modality == "paper":
+            norm_title = normalize_paper_title(title)
+            if len(norm_title) >= 25:
+                title_hit = self.store.find_committed_by_normalized_title(title, modality="paper", topic_slug=scope)
+                if title_hit and title_hit["item_id"] != item_id:
+                    ord_a = extract_title_ordinals(title)
+                    ord_b = extract_title_ordinals(title_hit["title"])
+                    if not ((ord_a or ord_b) and ord_a != ord_b):
+                        return DedupDecision(
+                            action="DROP_TIER3_TITLE",
+                            reason=f"Exact normalized paper title already committed ({title_hit['item_id']})",
+                            work_cluster_id=title_hit.get("work_cluster_id") or cluster_id,
+                            matched_item_id=title_hit["item_id"],
+                        )
 
         # Tier 4: Modality-Partitioned Soft Clustering (strictly topic-scoped; NEVER drops across modalities!)
         if embedding is not None and embed_model_id and embedding.size > 0:

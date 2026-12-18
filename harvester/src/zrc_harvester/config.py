@@ -134,6 +134,7 @@ class RankingWeightsConfig(BaseModel):
 class TopicConfig(BaseModel):
     slug: str
     prompt: str
+    scope_exclusions: list[str] = Field(default_factory=list)
     seed_youtube_channels: list[SeedChannel] = Field(default_factory=list)
     seed_blog_feeds: list[str] = Field(default_factory=list)
     cadence: CadenceConfig = Field(default_factory=CadenceConfig)
